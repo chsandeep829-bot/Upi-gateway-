@@ -59,7 +59,7 @@ export default function Home() {
             setWebsite(profile.website);
           }
         }).catch(() => {
-          setProfileMessage("Could not load your merchant profile. Check Firestore setup and rules.");
+          setProfileMessage("Could not load your merchant profile. Check Turso and server environment settings.");
         });
       } else {
         setMerchant(null);
@@ -88,7 +88,7 @@ export default function Home() {
     }
   }
 
-  async function handleProfileSave(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!user) return;\n    setProfileBusy(true);\n    setProfileMessage("");\n    try {\n      const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };\n      await saveMerchantProfile(profile);\n      setMerchant(profile);\n      setProfileMessage("Merchant profile saved.");\n    } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save profile. Check Firestore rules."); }\n    finally { setProfileBusy(false); }\n  }\n\n  async function handleGoogleSignIn() {
+  async function handleProfileSave(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!user) return;\n    setProfileBusy(true);\n    setProfileMessage("");\n    try {\n      const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };\n      await saveMerchantProfile(profile);\n      setMerchant(profile);\n      setProfileMessage("Merchant profile saved.");\n    } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save profile. Check Turso and server environment settings."); }\n    finally { setProfileBusy(false); }\n  }\n\n  async function handleGoogleSignIn() {
     setError("");
     setBusy(true);
     try {
