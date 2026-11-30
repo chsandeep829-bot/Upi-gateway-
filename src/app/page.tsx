@@ -51,6 +51,21 @@ export default function Home() {
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
+      if (currentUser) {
+        getMerchantProfile(currentUser.uid).then((profile) => {
+          setMerchant(profile);
+          if (profile) {
+            setBusinessName(profile.businessName);
+            setWebsite(profile.website);
+          }
+        }).catch(() => {
+          setProfileMessage("Could not load your merchant profile. Check Firestore setup and rules.");
+        });
+      } else {
+        setMerchant(null);
+        setBusinessName("");
+        setWebsite("");
+      }
     });
   }, []);
 
