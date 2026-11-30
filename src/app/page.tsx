@@ -171,7 +171,17 @@ export default function Home() {
             <div><div className="eyebrow">MERCHANT CONSOLE</div><h1>Welcome, {user.displayName || user.email || "Merchant"}</h1><p>Your workspace is ready to configure.</p></div>
             <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
           </div>
-          <section className="profile-setup">\n            <div><div className="eyebrow">MERCHANT ONBOARDING</div><h2>{merchant ? "Business profile" : "Set up your merchant profile"}</h2><p>This creates your workspace profile only. It does not activate payment processing or verify a business with a provider.</p></div>\n            <form onSubmit={handleProfileSave} className="profile-form">\n              <label className="field-label">Business / project name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={100} required placeholder="Your business name" /></label>\n              <label className="field-label">Website (optional)<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://example.com" /></label>\n              <div className="profile-meta"><span>Country: India</span><span>Currency: INR</span><span>Account: {user.email}</span></div>\n              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save merchant profile"}</button>\n              {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}\n            </form>\n          </section>\n          <div className="profile-card">
+          <section className="profile-setup">
+            <div><div className="eyebrow">MERCHANT ONBOARDING</div><h2>{merchant ? "Business profile" : "Set up your merchant profile"}</h2><p>This creates your workspace profile only. It does not activate payment processing or verify a business with a provider.</p></div>
+            <form onSubmit={handleProfileSave} className="profile-form">
+              <label className="field-label">Business / project name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={100} required placeholder="Your business name" /></label>
+              <label className="field-label">Website (optional)<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://example.com" /></label>
+              <div className="profile-meta"><span>Country: India</span><span>Currency: INR</span><span>Account: {user.email}</span></div>
+              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save merchant profile"}</button>
+              {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
+            </form>
+          </section>
+          <div className="profile-card">
             {user.photoURL && <img src={user.photoURL} alt="" className="avatar" />}
             <div><strong>{user.displayName || "Merchant account"}</strong><p>{user.email}</p><small>Firebase UID: {user.uid}</small></div>
             <span className="connected">Signed in</span>
