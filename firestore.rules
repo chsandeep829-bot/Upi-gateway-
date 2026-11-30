@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validMerchantProfile(uid) {
+      return request.resource.data.uid == uid
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() >= 2
+        && request.resource.data.businessName.size() <= 100
+        && request.resource.data.contactName is string
+        && request.resource.data.contactEmail is string
+        && request.resource.data.website is string
+        && request.resource.data.country == "IN"
+        && request.resource.data.currency == "INR"
+        && request.resource.data.onboardingStatus in ["profile_incomplete", "profile_complete"];
+    }
+
+    match /merchants/{uid} {
+      allow read: if signedInAs(uid);
+      allow create: if signedInAs(uid)
+        && validMerchantProfile(uid)
+        && request.resource.data.keys().hasOnly([
+          "uid", "businessName", "contactName", "contactEmail", "website",
+          "country", "currency", "onboardingStatus", "createdAt", "updatedAt"
+        ]);
+      allow update: if signedInAs(uid)
+        && validMerchantProfile(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "businessName", "contactName", "contactEmail", "website",
+          "country", "currency", "onboardingStatus", "updatedAt"
+        ]);
+      allow delete: if false;
+    }
+
+    // Provider credentials, API keys, webhook secrets and transactions
+    // are server-managed only. Never expose secret material to browser clients.
+    match /providerSecrets/{document=**} { allow read, write: if false; }
+    match /apiKeys/{document=**} { allow read, write: if false; }
+    match /webhookSecrets/{document=**} { allow read, write: if false; }
+    match /transactions/{document=**} { allow read, write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
