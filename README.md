@@ -1,27 +1,22 @@
 # UPI Gateway
 
-A merchant-facing UPI payment integration console built with Next.js, Firebase Authentication and Cloud Firestore.
+A merchant-facing UPI payment integration console built with Next.js, Firebase Authentication, Turso (libSQL), and private Backblaze B2 object storage.
 
-## Current implementation (Phase 1 foundation)
-- Email/password registration and login.
-- Google sign-in.
-- Authenticated merchant dashboard.
-- Owner-scoped merchant profile stored in Firestore.
-- Firestore rules deny browser access to provider secrets, API keys, webhook secrets and transaction records.
-- Mobile-responsive dashboard and onboarding form.
+## Architecture
+- **Firebase Authentication:** email/password and Google sign-in.
+- **Turso:** merchant records, provider connection metadata, API-key hashes, webhook configuration, payment orders, transaction records and audit events.
+- **Backblaze B2:** private object storage for non-sensitive merchant assets. Use short-lived presigned URLs; never store payment credentials or UPI PINs in B2.
+- **Next.js server routes:** verify Firebase ID tokens, enforce merchant ownership, access Turso, encrypt provider secrets, and communicate with approved payment providers.
 
-## Not enabled yet
-- Live payment processing, collection, payouts or settlement.
-- Provider credential storage or provider API calls.
-- Production API-key issuance and webhook signing.
-- Refunds, transaction reconciliation or production analytics.
-
-Do not present the current app as a live payment gateway. Provider integrations must use approved merchant accounts, provider-issued credentials and the provider's permitted settlement flow.
+## Current status
+The authentication UI and merchant dashboard foundation exist. The current merchant-profile implementation still contains Firestore calls and must be migrated to the Turso server API before this app can be described as Turso-backed. Payment processing is not enabled.
 
 ## Requirements
 - Node.js 20+
-- A Firebase project with Authentication and Cloud Firestore enabled
-- A GitHub repository and a deployment environment for Next.js
+- Firebase project with Email/Password and Google Authentication enabled
+- Turso database
+- Backblaze B2 private bucket with an application key
+- Deployment environment for Next.js
 
 ## Local development
 ```bash
@@ -30,36 +25,39 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set the Firebase web-app values in `.env.local`. Never commit `.env.local`.
+Fill in the environment variables locally and in the deployment platform. Never commit `.env.local`, Turso auth tokens, Firebase Admin private keys, B2 application keys, or the encryption key.
 
 ## Firebase setup
-1. In Firebase Console → Authentication → Sign-in method, enable **Email/Password** and **Google**.
-2. Add `localhost` and your deployed hostname under Authentication → Settings → Authorized domains.
-3. Create a **Cloud Firestore** database.
-4. Deploy the repository's `firestore.rules` file to the same Firebase project (Firestore → Rules). Do not leave Firestore in test mode.
-5. Configure the six `NEXT_PUBLIC_FIREBASE_*` environment variables from `.env.example` in your local and deployment environments.
-6. Redeploy the app after setting environment variables.
+1. Enable **Email/Password** and **Google** under Firebase Authentication → Sign-in method.
+2. Add localhost and the deployed hostname under Authentication → Settings → Authorized domains.
+3. Configure the Firebase web-app values in the `NEXT_PUBLIC_FIREBASE_*` variables.
+4. Create a Firebase service account for server-side ID-token verification and configure its credentials only as server secrets. Do not commit a service-account JSON file.
 
-The merchant profile is stored at `merchants/{Firebase UID}`. Rules allow a signed-in user to read and update only their own profile. Provider secrets, API keys, webhook secrets and transactions are intentionally server-only and denied to browser clients.
+## Turso setup
+1. Create a database in Turso and generate an auth token.
+2. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the deployment environment.
+3. Apply `database/schema.sql` to initialize the schema.
+4. Keep all database access on the server. Browser clients must never receive the Turso auth token.
 
-Firebase documentation:
-- Authentication: https://firebase.google.com/docs/auth
-- Firestore setup: https://firebase.google.com/docs/firestore/quickstart
-- Firestore security rules: https://firebase.google.com/docs/firestore/security/get-started
+## Backblaze B2 setup
+1. Create a **private** bucket and an application key scoped to that bucket.
+2. Copy the S3-compatible endpoint, region, bucket name, key ID and application key into server-side environment variables.
+3. Generate upload/download presigned URLs on the server with short expirations and validate object ownership and content type.
+4. Do not store payment credentials, UPI PINs, bank passwords, or other payment secrets in object storage.
 
-## Security requirements for Phase 2
-- Verify Firebase ID tokens on every server-side merchant API request.
-- Enforce merchant ownership on every database query and mutation.
-- Store provider credentials only in a server-side secret store or encrypted vault; never return secret values to the browser.
-- Generate and hash API keys server-side; show the full key only once.
-- Sign outgoing webhooks and verify incoming provider webhook signatures.
+## Security requirements
+- Verify Firebase ID tokens on every merchant API request.
+- Enforce merchant ownership in every database query and mutation.
+- Encrypt provider credentials at rest with authenticated encryption; never return plaintext secrets to the browser.
+- Generate API keys server-side, store only a cryptographic hash, and show the raw key once.
+- Sign outgoing webhooks and verify provider webhook signatures.
 - Add idempotency, replay protection, rate limits, audit logs and sandbox tests.
 - Do not store card data or UPI PINs.
-- Use only provider-authorized APIs and supported settlement arrangements.
+- Use only provider-authorized APIs and supported settlement arrangements. Provider onboarding and settlement rules still apply.
 
 ## Two-phase roadmap
 ### Phase 1 — Core merchant platform
-Authentication, merchant profile, provider connection scaffolding, API key lifecycle, webhook configuration and dashboard.
+Migrate merchant profiles from Firestore to Turso; implement provider connection scaffolding, API-key lifecycle, webhook configuration, private B2 asset uploads and dashboard data.
 
 ### Phase 2 — Payment processing and production readiness
-Provider adapters (sandbox first), order creation/status verification, webhook processing, transaction ledger, refunds where supported, reconciliation, observability and deployment validation.
+Provider adapters (sandbox first), order creation/status verification, signed webhook processing, transaction ledger, refunds where supported, reconciliation, observability and deployment validation.
