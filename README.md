@@ -9,7 +9,7 @@ A merchant-facing UPI payment integration console built with Next.js, Firebase A
 - **Next.js server routes:** verify Firebase ID tokens, enforce merchant ownership, access Turso, encrypt provider secrets, and communicate with approved payment providers.
 
 ## Current status
-The authentication UI and merchant dashboard foundation exist. The current merchant-profile implementation still contains Firestore calls and must be migrated to the Turso server API before this app can be described as Turso-backed. Payment processing is not enabled.
+The authentication UI and merchant dashboard foundation exist. Merchant profile reads and writes now go through Firebase ID-token-verified server routes backed by Turso. Backblaze B2 upload URL generation is server-side and scopes object keys to the authenticated merchant. Configure and validate your own Turso and B2 settings before use. Payment processing is not enabled.
 
 ## Requirements
 - Node.js 20+
