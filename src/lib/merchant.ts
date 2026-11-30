@@ -1,5 +1,6 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+"use client";
+
+import { auth } from "@/lib/firebase";
 
 export type MerchantProfile = {
   uid: string;
@@ -12,22 +13,28 @@ export type MerchantProfile = {
   onboardingStatus: "profile_incomplete" | "profile_complete";
 };
 
-function requireDb() {
-  if (!db) throw new Error("Firebase Firestore is not configured.");
-  return db;
+async function request<T>(method: "GET" | "PUT", body?: MerchantProfile): Promise<T> {
+  const user = auth?.currentUser;
+  if (!user) throw new Error("Please sign in again.");
+  const token = await user.getIdToken();
+  const response = await fetch("/api/merchant/profile", {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || "Merchant profile request failed.");
+  return payload as T;
 }
 
-export async function getMerchantProfile(uid: string): Promise<MerchantProfile | null> {
-  const snapshot = await getDoc(doc(requireDb(), "merchants", uid));
-  return snapshot.exists() ? snapshot.data() as MerchantProfile : null;
+export async function getMerchantProfile(_uid: string): Promise<MerchantProfile | null> {
+  const result = await request<{ profile: MerchantProfile | null }>("GET");
+  return result.profile;
 }
 
-export async function saveMerchantProfile(profile: MerchantProfile) {
-  const ref = doc(requireDb(), "merchants", profile.uid);
-  const existing = await getDoc(ref);
-  await setDoc(ref, {
-    ...profile,
-    ...(existing.exists() ? {} : { createdAt: serverTimestamp() }),
-    updatedAt: serverTimestamp()
-  }, { merge: true });
+export async function saveMerchantProfile(profile: MerchantProfile): Promise<void> {
+  await request<{ ok: true }>("PUT", profile);
 }
