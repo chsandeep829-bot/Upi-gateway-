@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createClient } from "@libsql/client";
 
 let client: ReturnType<typeof createClient> | null = null;
