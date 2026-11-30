@@ -1,7 +1,6 @@
 "use client";
 
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
 import {
   createUserWithEmailAndPassword,
   getAuth,
@@ -33,7 +32,6 @@ const app = firebaseReady
   : null;
 
 export const auth = app ? getAuth(app) : null;
-export const db = app ? getFirestore(app) : null;
 
 function requireAuth() {
   if (!auth) throw new Error("Firebase is not configured. Add Firebase settings to your environment variables.");
