@@ -30,7 +30,7 @@ export function getB2Client() {
   return client;
 }
 
-export async function createMerchantUploadUrl(uid: string, filename: string, contentType: string) {
+export async function createMerchantUploadUrl(uid: string, filename: string, contentType: string, size: number) {
   const config = getB2Config();
   const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100) || "upload";
   const key = `merchants/${uid}/assets/${crypto.randomUUID()}-${safeName}`;
@@ -38,6 +38,7 @@ export async function createMerchantUploadUrl(uid: string, filename: string, con
     Bucket: config.bucket,
     Key: key,
     ContentType: contentType,
+    ContentLength: size,
     Metadata: { "merchant-uid": uid }
   });
   const uploadUrl = await getSignedUrl(getB2Client(), command, { expiresIn: 300 });
