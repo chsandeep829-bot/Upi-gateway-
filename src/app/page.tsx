@@ -1,13 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { onAuthStateChanged, getRedirectResult, type User } from "firebase/auth";
-import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook } from "lucide-react";
-import { auth, firebaseReady, signInWithGoogle, signOutUser } from "@/lib/firebase";
+import { FormEvent, useEffect, useState } from "react";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook, Eye, EyeOff } from "lucide-react";
+import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
+
+type AuthMode = "login" | "register";
+
+function friendlyAuthError(error: unknown) {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code: unknown }).code)
+    : "";
+  const messages: Record<string, string> = {
+    "auth/email-already-in-use": "An account with this email already exists. Please sign in.",
+    "auth/invalid-email": "Enter a valid email address.",
+    "auth/weak-password": "Choose a password with at least 6 characters.",
+    "auth/invalid-credential": "Email or password is incorrect.",
+    "auth/user-disabled": "This account has been disabled.",
+    "auth/popup-closed-by-user": "The Google sign-in window was closed before completing.",
+    "auth/popup-blocked": "Your browser blocked the Google sign-in window. Allow popups and try again.",
+    "auth/unauthorized-domain": "This domain is not authorized in Firebase Authentication.",
+    "auth/operation-not-allowed": "This sign-in method is not enabled in Firebase Authentication.",
+    "auth/network-request-failed": "Network error. Check your connection and try again."
+  };
+  return messages[code] || (error instanceof Error ? error.message : "Authentication failed. Please try again.");
+}
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -15,21 +42,39 @@ export default function Home() {
       setLoading(false);
       return;
     }
-    getRedirectResult(auth).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Google sign-in could not be completed.");
-    });
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
     });
   }, []);
 
+  function changeMode(next: AuthMode) {
+    setMode(next);
+    setError("");
+  }
+
+  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      if (mode === "register") await registerWithEmail(name, email, password);
+      else await loginWithEmail(email, password);
+    } catch (err) {
+      setError(friendlyAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleGoogleSignIn() {
     setError("");
+    setBusy(true);
     try {
       await signInWithGoogle();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to start Google sign-in.");
+      setError(friendlyAuthError(err));
+      setBusy(false);
     }
   }
 
@@ -39,6 +84,8 @@ export default function Home() {
     { label: "Webhooks", detail: "Configure event notifications", icon: Webhook },
     { label: "Analytics", detail: "View transaction summaries", icon: BarChart3 }
   ];
+
+  if (loading) return <main className="shell"><div className="loading-screen">Loading your secure workspace…</div></main>;
 
   return (
     <main className="shell">
@@ -56,15 +103,44 @@ export default function Home() {
             <div className="feature-line"><Code2 size={18} /> API-first merchant tools</div>
             <div className="feature-line"><Webhook size={18} /> Event-driven notifications</div>
           </div>
+
           <div className="login-card">
             <div className="login-icon"><KeyRound size={23} /></div>
-            <h2>Welcome back</h2>
-            <p>Sign in to open your merchant console.</p>
-            <button className="google-button" onClick={handleGoogleSignIn} disabled={!firebaseReady || loading}>
+            <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+            <p>{mode === "login" ? "Sign in to open your merchant console." : "Register to create your merchant workspace."}</p>
+
+            <div className="auth-tabs">
+              <button type="button" className={mode === "login" ? "auth-tab active" : "auth-tab"} onClick={() => changeMode("login")}>Login</button>
+              <button type="button" className={mode === "register" ? "auth-tab active" : "auth-tab"} onClick={() => changeMode("register")}>Create account</button>
+            </div>
+
+            <form className="auth-form" onSubmit={handleEmailSubmit}>
+              {mode === "register" && (
+                <label className="field-label">Full name
+                  <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" required />
+                </label>
+              )}
+              <label className="field-label">Email address
+                <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
+              </label>
+              <label className="field-label">Password
+                <span className="password-wrap">
+                  <input type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" required />
+                  <button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                </span>
+              </label>
+              <button className="submit-button" type="submit" disabled={!firebaseReady || busy}>
+                {busy ? "Please wait…" : mode === "login" ? "Sign in with email" : "Create account"} <ArrowUpRight size={16} />
+              </button>
+            </form>
+
+            <div className="separator"><span>OR</span></div>
+            <button className="google-button" onClick={handleGoogleSignIn} disabled={!firebaseReady || busy}>
               <span className="google-g">G</span> Continue with Google <ArrowUpRight size={16} />
             </button>
-            {!firebaseReady && <p className="hint">Add Firebase settings to .env.local to enable sign-in.</p>}
-            {error && <p className="error">{error}</p>}
+
+            {!firebaseReady && <p className="hint">Firebase configuration is missing. Add the NEXT_PUBLIC_FIREBASE values to your deployment environment.</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="secure-note"><ShieldCheck size={14} /> Authentication powered by Firebase</div>
           </div>
         </section>
