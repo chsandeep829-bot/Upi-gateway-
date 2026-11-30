@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     if (!filename || filename.length > 180) return NextResponse.json({ error: "Invalid filename." }, { status: 400 });
     if (!allowedTypes.has(contentType)) return NextResponse.json({ error: "Only JPEG, PNG, WebP and PDF files are accepted." }, { status: 400 });
     if (!Number.isInteger(size) || size <= 0 || size > maxBytes) return NextResponse.json({ error: "File must be between 1 byte and 5 MB." }, { status: 400 });
-    const result = await createMerchantUploadUrl(identity.uid, filename, contentType);
+    const result = await createMerchantUploadUrl(identity.uid, filename, contentType, size);
     return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Upload URL could not be created.";
