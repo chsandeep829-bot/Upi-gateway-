@@ -37,3 +37,19 @@ button{font:inherit;cursor:pointer}
 footer{padding:20px 0 5px;text-align:center;color:#70809a;font-size:11px}
 @media(max-width:800px){.shell{padding:18px}.auth-layout{grid-template-columns:1fr;gap:35px;padding:50px 0}.intro h1{font-size:43px}.login-card{padding:25px}.grid{grid-template-columns:repeat(2,1fr)}.welcome-row{align-items:flex-start;flex-direction:column}.profile-card{flex-wrap:wrap}.profile-card .connected{margin-left:0}}
 @media(max-width:420px){.grid{grid-template-columns:1fr}.status{font-size:10px}.intro h1{font-size:37px}}
+
+.loading-screen{flex:1;display:grid;place-items:center;color:var(--muted);min-height:60vh}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;background:#0a1221;border:1px solid var(--line);border-radius:11px;margin:22px 0 18px}
+.auth-tab{border:0;border-radius:8px;padding:10px;background:transparent;color:var(--muted);font-weight:600;font-size:13px}
+.auth-tab.active{background:#243b61;color:#fff;box-shadow:0 2px 8px #0003}
+.auth-form{display:flex;flex-direction:column;gap:14px}
+.field-label{display:flex;flex-direction:column;gap:7px;color:#c6d4e9;font-size:12px;font-weight:600}
+.field-label input{width:100%;min-width:0;background:#0a1221;border:1px solid #34435e;border-radius:9px;padding:12px 13px;color:var(--text);font:inherit;font-size:13px;outline:none}
+.field-label input:focus{border-color:#659cff;box-shadow:0 0 0 3px #4d8dff20}
+.password-wrap{position:relative;display:flex;align-items:center}
+.password-wrap input{padding-right:43px}
+.password-toggle{position:absolute;right:10px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);padding:5px}
+.submit-button{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:13px;margin-top:3px;border:0;border-radius:10px;background:linear-gradient(100deg,#397de7,#7258e8);color:white;font-weight:700}
+.submit-button:disabled{opacity:.55;cursor:not-allowed}
+.separator{display:flex;align-items:center;gap:12px;margin:18px 0;color:#72829d;font-size:10px;letter-spacing:1px}
+.separator:before,.separator:after{content:"";height:1px;flex:1;background:var(--line)}
