@@ -53,3 +53,12 @@ footer{padding:20px 0 5px;text-align:center;color:#70809a;font-size:11px}
 .submit-button:disabled{opacity:.55;cursor:not-allowed}
 .separator{display:flex;align-items:center;gap:12px;margin:18px 0;color:#72829d;font-size:10px;letter-spacing:1px}
 .separator:before,.separator:after{content:"";height:1px;flex:1;background:var(--line)}
+
+.profile-setup{display:grid;grid-template-columns:1fr 1.1fr;gap:28px;padding:24px;margin:26px 0;background:#111a2c;border:1px solid var(--line);border-radius:18px}
+.profile-setup h2{font:600 21px 'Space Grotesk';margin:13px 0 8px}
+.profile-setup>div>p{font-size:13px;line-height:1.7;color:var(--muted)}
+.profile-form{display:flex;flex-direction:column;gap:13px}
+.profile-meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:11px}
+.profile-meta span{padding:6px 9px;background:#0a1221;border:1px solid var(--line);border-radius:8px}
+.profile-message{font-size:12px;color:#8ee0b7;margin:0}
+@media(max-width:800px){.profile-setup{grid-template-columns:1fr}}
