@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
+import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
 import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook, Eye, EyeOff } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 
@@ -36,6 +37,11 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [merchant, setMerchant] = useState<MerchantProfile | null>(null);
+  const [businessName, setBusinessName] = useState("");
+  const [website, setWebsite] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileMessage, setProfileMessage] = useState("");
 
   useEffect(() => {
     if (!auth) {
@@ -67,7 +73,7 @@ export default function Home() {
     }
   }
 
-  async function handleGoogleSignIn() {
+  async function handleProfileSave(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    if (!user) return;\n    setProfileBusy(true);\n    setProfileMessage("");\n    try {\n      const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };\n      await saveMerchantProfile(profile);\n      setMerchant(profile);\n      setProfileMessage("Merchant profile saved.");\n    } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save profile. Check Firestore rules."); }\n    finally { setProfileBusy(false); }\n  }\n\n  async function handleGoogleSignIn() {
     setError("");
     setBusy(true);
     try {
@@ -150,7 +156,7 @@ export default function Home() {
             <div><div className="eyebrow">MERCHANT CONSOLE</div><h1>Welcome, {user.displayName || user.email || "Merchant"}</h1><p>Your workspace is ready to configure.</p></div>
             <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
           </div>
-          <div className="profile-card">
+          <section className="profile-setup">\n            <div><div className="eyebrow">MERCHANT ONBOARDING</div><h2>{merchant ? "Business profile" : "Set up your merchant profile"}</h2><p>This creates your workspace profile only. It does not activate payment processing or verify a business with a provider.</p></div>\n            <form onSubmit={handleProfileSave} className="profile-form">\n              <label className="field-label">Business / project name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={100} required placeholder="Your business name" /></label>\n              <label className="field-label">Website (optional)<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://example.com" /></label>\n              <div className="profile-meta"><span>Country: India</span><span>Currency: INR</span><span>Account: {user.email}</span></div>\n              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save merchant profile"}</button>\n              {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}\n            </form>\n          </section>\n          <div className="profile-card">
             {user.photoURL && <img src={user.photoURL} alt="" className="avatar" />}
             <div><strong>{user.displayName || "Merchant account"}</strong><p>{user.email}</p><small>Firebase UID: {user.uid}</small></div>
             <span className="connected">Signed in</span>
