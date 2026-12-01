@@ -59,7 +59,9 @@ Fill in the environment variables locally and in the deployment platform. Never 
 ### Phase 1 — Core merchant platform
 - [x] Firebase email/password and Google authentication
 - [x] Turso merchant profile API and schema
-- [x] API-key creation, listing and revocation (raw key shown once)
+- [x] API-key creation, listing and revocation (test keys; raw key shown once)
+- [x] Merchant transaction history and security audit-log read APIs
+- [x] Record audit events for API-key, provider, webhook and asset-management changes
 - [x] Encrypted provider-credential storage and status listing
 - [x] Webhook endpoint registration, enable/disable and removal (secret shown once)
 - [x] Private B2 presigned upload URL API
