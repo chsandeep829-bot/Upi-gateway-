@@ -45,6 +45,22 @@ Fill in the environment variables locally and in the deployment platform. Never 
 3. Allow your deployed application origin in the B2 bucket CORS rules for browser PUT uploads. Generate upload/download presigned URLs on the server with short expirations and validate object ownership and content type.
 4. Do not store payment credentials, UPI PINs, bank passwords, or other payment secrets in object storage.
 
+## Test-only order API
+
+The platform includes a deliberately non-payment test adapter. It is useful for validating API authentication, order creation, idempotency, and merchant-scoped retrieval before a provider is selected.
+
+Create a test order:
+
+```bash
+curl -X POST "https://YOUR_APP_DOMAIN/api/v1/orders" \
+  -H "Authorization: Bearer upg_test_YOUR_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-demo-0001" \
+  -d '{"amountMinor":1250,"currency":"INR","description":"Development test"}'
+```
+
+Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. Amounts are in paise. The adapter always reports `mode: "test"` and `paymentInitiated: false`; it does not create a UPI intent, contact a bank, accept customer money, or mark an order paid. Reusing an idempotency key with a different amount returns a conflict.
+
 ## Security requirements
 - Verify Firebase ID tokens on every merchant API request.
 - Enforce merchant ownership in every database query and mutation.
@@ -66,8 +82,10 @@ Fill in the environment variables locally and in the deployment platform. Never 
 - [x] Webhook endpoint registration, enable/disable and removal (secret shown once)
 - [x] Private B2 presigned upload URL API
 - [x] Dashboard file upload to private B2 with server-side object ownership verification and Turso metadata
-- [ ] Connect B2 upload flow to the dashboard and persist uploaded asset metadata
-- [ ] Add rate limits, audit-event writes, and integration tests
+- [x] Connect B2 upload flow to the dashboard and persist uploaded asset metadata
+- [x] Add merchant-scoped test API key authentication and idempotent test-order creation/retrieval
+- [x] Display recent transaction records and security audit activity in the dashboard
+- [ ] Add rate limits and automated integration tests
 
 ### Phase 2 — Payment processing and production readiness
-Provider adapters (sandbox first), order creation/status verification, signed webhook delivery and provider signature verification, transaction ledger, refunds where supported, reconciliation, observability and production validation.
+Provider adapters (sandbox first), real provider order creation/status verification, signed webhook delivery and provider signature verification, transaction ledger, refunds where supported, reconciliation, observability and production validation. The demo order API is not a payment processor and must remain isolated from production payment flows.
