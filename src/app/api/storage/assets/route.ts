@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { verifyMerchantObject } from "@/lib/b2";
+import { recordAuditEvent } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
       sql: "INSERT INTO merchant_assets (id, merchant_uid, object_key, filename, content_type, size_bytes) VALUES (?, ?, ?, ?, ?, ?)",
       args: [id, identity.uid, key, filename, contentType, size]
     });
+    await recordAuditEvent(identity.uid, identity.uid, "asset.uploaded", { assetId: id, contentType, size });
     return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not register asset.";
