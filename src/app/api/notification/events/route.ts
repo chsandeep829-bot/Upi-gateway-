@@ -28,6 +28,14 @@ export async function POST(request: Request) {
     });
     if (!allowed.rows[0]) return NextResponse.json({ error: "Notification source is not enabled for this merchant device." }, { status: 403 });
 
+    const recent = await db.execute({
+      sql: "SELECT COUNT(*) AS total FROM notification_events WHERE merchant_uid = ? AND device_id = ? AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 minute')",
+      args: [identity.uid, deviceId]
+    });
+    if (Number(recent.rows[0]?.total ?? 0) >= 120) {
+      return NextResponse.json({ error: "Notification event rate limit reached. Try again shortly." }, { status: 429 });
+    }
+
     await db.execute({
       sql: "INSERT OR IGNORE INTO notification_events (event_id, merchant_uid, device_id, category, package_name, posted_at) VALUES (?, ?, ?, ?, ?, ?)",
       args: [eventId, identity.uid, deviceId, category, packageName, postedAt]
