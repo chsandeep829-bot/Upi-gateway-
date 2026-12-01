@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, FileUp } from "lucide-react";
+import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, FileUp, Bell } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
 type Provider = { provider_code: string; display_name: string; status: string; configured: number; updated_at: string };
@@ -10,6 +10,7 @@ type Webhook = { id: string; url: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
 type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
+type NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; receivedAt: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -28,6 +29,7 @@ export default function MerchantTools() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Production server");
   const [providerCode, setProviderCode] = useState("my_provider");
@@ -41,13 +43,14 @@ export default function MerchantTools() {
   const [tab, setTab] = useState<"keys" | "providers" | "webhooks">("keys");
 
   const refresh = useCallback(async () => {
-    const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
+    const [keyData, providerData, webhookData, assetData, transactionData, auditData, notificationData] = await Promise.all([
       api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
       api<{ providers: Provider[] }>("/api/merchant/providers"),
       api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
       api<{ assets: Asset[] }>("/api/storage/assets"),
       api<{ transactions: Transaction[] }>("/api/merchant/transactions?limit=10"),
-      api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
+      api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),
+      api<{ events: NotificationEvent[] }>("/api/notification/events")
     ]);
     setKeys(keyData.keys);
     setProviders(providerData.providers);
@@ -55,6 +58,7 @@ export default function MerchantTools() {
     setAssets(assetData.assets);
     setTransactions(transactionData.transactions);
     setAuditEvents(auditData.events);
+    setNotificationEvents(notificationData.events);
   }, []);
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
@@ -134,6 +138,11 @@ export default function MerchantTools() {
     <div className="asset-section">
       <div className="asset-heading"><strong>Recent test orders and transactions</strong><span>{transactions.length} records</span></div>
       {transactions.length === 0 ? <p className="empty-state">No transactions yet. Test orders will appear here after a test integration creates records.</p> : transactions.map(tx => <div className="asset-item" key={tx.id}><span>{tx.id} · {tx.status}</span><small>{tx.currency} {(tx.amount_minor / 100).toFixed(2)} · {tx.provider_code} · {new Date(tx.created_at).toLocaleString()}</small></div>)}
+    </div>
+    <div className="asset-section">
+      <div className="asset-heading"><strong><Bell size={15}/> Notification listener events</strong><span>{notificationEvents.length} recent events</span></div>
+      <p className="tool-help">Metadata received from the Android app. These events are informational signals only and are never payment confirmation.</p>
+      {notificationEvents.length === 0 ? <p className="empty-state">No notification events received yet. Sign in to the Android app, configure source package lists and grant notification access.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.category === "upi" ? "UPI app" : "Payment-provider app"} · {event.packageName}</span><small>Posted {new Date(event.postedAt).toLocaleString()} · Received {new Date(event.receivedAt).toLocaleString()}</small></div>)}
     </div>
     <div className="asset-section">
       <div className="asset-heading"><strong>Security activity</strong><span>{auditEvents.length} recent events</span></div>
