@@ -45,12 +45,16 @@ export default function MerchantTools() {
       api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
       api<{ providers: Provider[] }>("/api/merchant/providers"),
       api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
-      api<{ assets: Asset[] }>("/api/storage/assets")
+      api<{ assets: Asset[] }>("/api/storage/assets"),
+      api<{ transactions: Transaction[] }>("/api/merchant/transactions?limit=10"),
+      api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
     ]);
     setKeys(keyData.keys);
     setProviders(providerData.providers);
     setWebhooks(webhookData.webhooks);
-    setAssets(assetData.assets);\n    setTransactions(transactionData.transactions);\n    setAuditEvents(auditData.events);
+    setAssets(assetData.assets);
+    setTransactions(transactionData.transactions);
+    setAuditEvents(auditData.events);
   }, []);
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
