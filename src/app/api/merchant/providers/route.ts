@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
+import { recordAuditEvent } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -46,6 +47,7 @@ export async function PUT(request: Request) {
               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
       args: [randomUUID(), identity.uid, providerCode, displayName, ciphertext]
     });
+    await recordAuditEvent(identity.uid, identity.uid, "provider.credentials_saved", { providerCode });
     return NextResponse.json({ ok: true, status: "pending", message: "Credentials encrypted and saved. Provider authorization and sandbox verification are still required." });
   } catch (error) { return fail(error); }
 }
@@ -60,6 +62,7 @@ export async function DELETE(request: Request) {
       sql: "DELETE FROM provider_connections WHERE merchant_uid = ? AND provider_code = ?",
       args: [identity.uid, providerCode]
     });
+    if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "provider.removed", { providerCode });
     return NextResponse.json({ ok: true, changes: Number(result.rowsAffected) });
   } catch (error) { return fail(error); }
 }
