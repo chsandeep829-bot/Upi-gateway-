@@ -50,7 +50,7 @@ export default function MerchantTools() {
       api<{ assets: Asset[] }>("/api/storage/assets"),
       api<{ transactions: Transaction[] }>("/api/merchant/transactions?limit=10"),
       api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),
-      api<{ events: NotificationEvent[] }>("/api/notification/events")
+      api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] }))
     ]);
     setKeys(keyData.keys);
     setProviders(providerData.providers);
