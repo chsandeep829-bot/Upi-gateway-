@@ -1,6 +1,6 @@
 import "server-only";
 
-import { S3Client } from "@aws-sdk/client-s3";
+import { HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 
@@ -43,4 +43,12 @@ export async function createMerchantUploadUrl(uid: string, filename: string, con
   });
   const uploadUrl = await getSignedUrl(getB2Client(), command, { expiresIn: 300 });
   return { uploadUrl, key, expiresIn: 300 };
+}
+
+export async function verifyMerchantObject(uid: string, key: string, expectedSize: number, expectedType: string) {
+  const config = getB2Config();
+  const result = await getB2Client().send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+  if (result.Metadata?.["merchant-uid"] !== uid) throw new Error("Uploaded object ownership could not be verified.");
+  if (result.ContentLength !== expectedSize || result.ContentType !== expectedType) throw new Error("Uploaded object metadata does not match the requested upload.");
+  return { size: result.ContentLength, contentType: result.ContentType };
 }
