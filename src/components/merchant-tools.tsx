@@ -8,6 +8,8 @@ type ApiKey = { id: string; label: string; key_prefix: string; created_at: strin
 type Provider = { provider_code: string; display_name: string; status: string; configured: number; updated_at: string };
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
+type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
+type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -24,6 +26,8 @@ export default function MerchantTools() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Production server");
   const [providerCode, setProviderCode] = useState("my_provider");
@@ -37,7 +41,7 @@ export default function MerchantTools() {
   const [tab, setTab] = useState<"keys" | "providers" | "webhooks">("keys");
 
   const refresh = useCallback(async () => {
-    const [keyData, providerData, webhookData, assetData] = await Promise.all([
+    const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
       api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
       api<{ providers: Provider[] }>("/api/merchant/providers"),
       api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
@@ -46,7 +50,7 @@ export default function MerchantTools() {
     setKeys(keyData.keys);
     setProviders(providerData.providers);
     setWebhooks(webhookData.webhooks);
-    setAssets(assetData.assets);
+    setAssets(assetData.assets);\n    setTransactions(transactionData.transactions);\n    setAuditEvents(auditData.events);
   }, []);
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
