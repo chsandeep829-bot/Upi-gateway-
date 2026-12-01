@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
+import { recordAuditEvent } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       sql: "INSERT INTO webhook_endpoints (id, merchant_uid, url, secret_ciphertext, enabled) VALUES (?, ?, ?, ?, 1)",
       args: [id, identity.uid, url, encryptSecret(secret)]
     });
+    await recordAuditEvent(identity.uid, identity.uid, "webhook.created", { webhookId: id });
     return NextResponse.json({ id, url, secret, warning: "Copy this signing secret now. It cannot be displayed again. Webhook delivery is not enabled until event delivery is implemented." }, { status: 201 });
   } catch (error) { return fail(error); }
 }
@@ -57,6 +59,8 @@ export async function PATCH(request: Request) {
       sql: "UPDATE webhook_endpoints SET enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
       args: [body.enabled ? 1 : 0, id, identity.uid]
     });
+    if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "webhook.updated", { webhookId: id, enabled: body.enabled });
+    if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "webhook.deleted", { webhookId: id });
     return NextResponse.json({ ok: true, changes: Number(result.rowsAffected) });
   } catch (error) { return fail(error); }
 }
