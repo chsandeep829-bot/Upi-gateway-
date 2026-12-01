@@ -40,7 +40,9 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,7 +69,6 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun GatewayApp() {
     val context = LocalContext.current
-    val activity = context as Activity
     val auth = remember { if (FirebaseApp.getApps(context).isNotEmpty()) FirebaseAuth.getInstance() else null }
     val scope = rememberCoroutineScope()
     var currentUser by remember { mutableStateOf(auth?.currentUser) }
@@ -234,7 +235,7 @@ private suspend fun syncSources(token: String, deviceId: String, upi: Set<String
         .put("deviceId", deviceId)
         .put("upiPackages", JSONArray(upi.toList()))
         .put("providerPackages", JSONArray(provider.toList()))
-    with(kotlinx.coroutines.Dispatchers.IO) {
+    withContext(Dispatchers.IO) {
         val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/sources").openConnection() as HttpURLConnection)
         try {
             connection.requestMethod = "PUT"
