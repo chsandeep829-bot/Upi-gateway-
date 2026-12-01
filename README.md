@@ -9,7 +9,7 @@ A merchant-facing UPI payment integration console built with Next.js, Firebase A
 - **Next.js server routes:** verify Firebase ID tokens, enforce merchant ownership, access Turso, encrypt provider secrets, and communicate with approved payment providers.
 
 ## Current status
-The authentication UI and merchant dashboard foundation exist. Merchant profile reads and writes now go through Firebase ID-token-verified server routes backed by Turso. Backblaze B2 upload URL generation is server-side and scopes object keys to the authenticated merchant. Configure and validate your own Turso and B2 settings before use. Payment processing is not enabled.
+The authentication UI and merchant dashboard include merchant profiles, API-key lifecycle management, encrypted provider-credential storage, and webhook endpoint configuration. These features use Firebase ID-token-verified server routes backed by Turso. Backblaze B2 upload URL generation is server-side and scopes object keys to the authenticated merchant. Provider records remain pending until an approved provider adapter and sandbox verification are implemented. Webhook secrets can be created and managed, but event delivery and signature verification are not yet active. Payment processing is not enabled.
 
 ## Requirements
 - Node.js 20+
@@ -57,7 +57,14 @@ Fill in the environment variables locally and in the deployment platform. Never 
 
 ## Two-phase roadmap
 ### Phase 1 — Core merchant platform
-Migrate merchant profiles from Firestore to Turso; implement provider connection scaffolding, API-key lifecycle, webhook configuration, private B2 asset uploads and dashboard data.
+- [x] Firebase email/password and Google authentication
+- [x] Turso merchant profile API and schema
+- [x] API-key creation, listing and revocation (raw key shown once)
+- [x] Encrypted provider-credential storage and status listing
+- [x] Webhook endpoint registration, enable/disable and removal (secret shown once)
+- [x] Private B2 presigned upload URL API
+- [ ] Connect B2 upload flow to the dashboard and persist uploaded asset metadata
+- [ ] Add rate limits, audit-event writes, and integration tests
 
 ### Phase 2 — Payment processing and production readiness
-Provider adapters (sandbox first), order creation/status verification, signed webhook processing, transaction ledger, refunds where supported, reconciliation, observability and deployment validation.
+Provider adapters (sandbox first), order creation/status verification, signed webhook delivery and provider signature verification, transaction ledger, refunds where supported, reconciliation, observability and production validation.
