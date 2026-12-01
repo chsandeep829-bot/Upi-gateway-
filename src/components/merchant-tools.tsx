@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, Eye, EyeOff } from "lucide-react";
+import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, FileUp } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
 type Provider = { provider_code: string; display_name: string; status: string; configured: number; updated_at: string };
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
+type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -22,6 +23,8 @@ export default function MerchantTools() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Production server");
   const [providerCode, setProviderCode] = useState("my_provider");
   const [providerName, setProviderName] = useState("My payment provider");
@@ -34,14 +37,14 @@ export default function MerchantTools() {
   const [tab, setTab] = useState<"keys" | "providers" | "webhooks">("keys");
 
   const refresh = useCallback(async () => {
-    const [keyData, providerData, webhookData] = await Promise.all([
+    const [keyData, providerData, webhookData, assetData] = await Promise.all([
       api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
       api<{ providers: Provider[] }>("/api/merchant/providers"),
       api<{ webhooks: Webhook[] }>("/api/merchant/webhooks")
     ]);
     setKeys(keyData.keys);
     setProviders(providerData.providers);
-    setWebhooks(webhookData.webhooks);
+    setWebhooks(webhookData.webhooks);\n    setAssets(assetData.assets);
   }, []);
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
@@ -66,6 +69,19 @@ export default function MerchantTools() {
       try { parsed = JSON.parse(credentials); } catch { throw new Error("Provider credentials must be valid JSON."); }
       await api("/api/merchant/providers", "PUT", { providerCode, displayName: providerName, credentials: parsed });
       setNotice("Encrypted provider credentials saved. This does not mean the provider account is authorized or connected.");
+    });
+  }
+
+  async function uploadAsset() {
+    if (!selectedFile) return;
+    await perform(async () => {
+      const file = selectedFile;
+      const signed = await api<{ uploadUrl: string; key: string }>("/api/storage/upload-url", "POST", { filename: file.name, contentType: file.type, size: file.size });
+      const uploaded = await fetch(signed.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+      if (!uploaded.ok) throw new Error("B2 upload failed. Check the bucket CORS configuration and B2 credentials.");
+      await api("/api/storage/assets", "POST", { key: signed.key, filename: file.name, contentType: file.type, size: file.size });
+      setSelectedFile(null);
+      setNotice("File uploaded to private B2 storage and its ownership verified.");
     });
   }
 
@@ -100,5 +116,10 @@ export default function MerchantTools() {
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
       {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled" : "Disabled"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: !hook.enabled }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
     </div>}
+    <div className="asset-section">
+      <div className="asset-heading"><strong><FileUp size={15}/> Private merchant files</strong><span>{assets.length} recent files</span></div>
+      <div className="inline-create"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setSelectedFile(e.target.files?.[0] || null)}/><button disabled={busy || !selectedFile} onClick={uploadAsset}>Upload to B2</button></div>
+      {assets.map(asset => <div className="asset-item" key={asset.id}><span>{asset.filename}</span><small>{asset.content_type} · {(asset.size_bytes / 1024).toFixed(1)} KB</small></div>)}
+    </div>
   </section>;
 }
