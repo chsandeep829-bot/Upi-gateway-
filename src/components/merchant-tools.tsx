@@ -40,11 +40,13 @@ export default function MerchantTools() {
     const [keyData, providerData, webhookData, assetData] = await Promise.all([
       api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
       api<{ providers: Provider[] }>("/api/merchant/providers"),
-      api<{ webhooks: Webhook[] }>("/api/merchant/webhooks")
+      api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
+      api<{ assets: Asset[] }>("/api/storage/assets")
     ]);
     setKeys(keyData.keys);
     setProviders(providerData.providers);
-    setWebhooks(webhookData.webhooks);\n    setAssets(assetData.assets);
+    setWebhooks(webhookData.webhooks);
+    setAssets(assetData.assets);
   }, []);
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
