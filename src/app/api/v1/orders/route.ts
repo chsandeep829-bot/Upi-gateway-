@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const amountMinor = body.amountMinor;
     const currency = typeof body.currency === "string" ? body.currency.toUpperCase() : "INR";
     const description = typeof body.description === "string" ? body.description.trim().slice(0, 120) : "";
-    if (!Number.isSafeInteger(amountMinor) || Number(amountMinor) < 100 || Number(amountMinor) > 100000000) {
+    if (typeof amountMinor !== "number" || !Number.isSafeInteger(amountMinor) || amountMinor < 100 || Number(amountMinor) > 100000000) {
       return NextResponse.json({ error: "amountMinor must be an integer from 100 to 100000000 (paise)." }, { status: 400 });
     }
     if (currency !== "INR") return NextResponse.json({ error: "The test adapter currently supports INR only." }, { status: 400 });
