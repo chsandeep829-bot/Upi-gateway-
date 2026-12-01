@@ -91,3 +91,14 @@ CREATE INDEX IF NOT EXISTS idx_webhooks_merchant ON webhook_endpoints(merchant_u
 CREATE INDEX IF NOT EXISTS idx_orders_merchant_created ON payment_orders(merchant_uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_transactions_merchant_created ON transactions(merchant_uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_merchant_created ON audit_events(merchant_uid, created_at);
+
+CREATE TABLE IF NOT EXISTS merchant_assets (
+  id TEXT PRIMARY KEY,
+  merchant_uid TEXT NOT NULL REFERENCES merchants(uid) ON DELETE CASCADE,
+  object_key TEXT NOT NULL UNIQUE,
+  filename TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_merchant_assets_owner ON merchant_assets(merchant_uid, created_at);
