@@ -5,6 +5,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
 import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook, Eye, EyeOff } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
+import MerchantTools from "@/components/merchant-tools";
 
 type AuthMode = "login" | "register";
 
@@ -203,6 +204,7 @@ export default function Home() {
           <div className="grid">
             {cards.map(({ label, detail, icon: Icon }) => <article className="metric-card" key={label}><div className="card-icon"><Icon size={19} /></div><h3>{label}</h3><p>{detail}</p><span className="coming">Setup required</span></article>)}
           </div>
+          <MerchantTools />
           <div className="notice"><ShieldCheck size={18} /><div><strong>Payment processing is not enabled</strong><p>This preview does not collect or move money. Connect an approved provider integration and complete required security and compliance checks before production.</p></div></div>
         </section>
       )}
