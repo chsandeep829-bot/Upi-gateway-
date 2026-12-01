@@ -131,5 +131,13 @@ export default function MerchantTools() {
       <div className="inline-create"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setSelectedFile(e.target.files?.[0] || null)}/><button disabled={busy || !selectedFile} onClick={uploadAsset}>Upload to B2</button></div>
       {assets.map(asset => <div className="asset-item" key={asset.id}><span>{asset.filename}</span><small>{asset.content_type} · {(asset.size_bytes / 1024).toFixed(1)} KB</small></div>)}
     </div>
+    <div className="asset-section">
+      <div className="asset-heading"><strong>Recent test orders and transactions</strong><span>{transactions.length} records</span></div>
+      {transactions.length === 0 ? <p className="empty-state">No transactions yet. Test orders will appear here after a test integration creates records.</p> : transactions.map(tx => <div className="asset-item" key={tx.id}><span>{tx.id} · {tx.status}</span><small>{tx.currency} {(tx.amount_minor / 100).toFixed(2)} · {tx.provider_code} · {new Date(tx.created_at).toLocaleString()}</small></div>)}
+    </div>
+    <div className="asset-section">
+      <div className="asset-heading"><strong>Security activity</strong><span>{auditEvents.length} recent events</span></div>
+      {auditEvents.length === 0 ? <p className="empty-state">No security events recorded yet.</p> : auditEvents.map(event => <div className="asset-item" key={event.id}><span>{event.event_type}</span><small>{new Date(event.created_at).toLocaleString()}</small></div>)}
+    </div>
   </section>;
 }
