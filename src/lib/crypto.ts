@@ -24,7 +24,7 @@ export function decryptSecret(payload: string) {
 }
 
 export function createApiKey() {
-  const raw = `upg_live_${randomBytes(32).toString("base64url")}`;
+  const raw = `upg_test_${randomBytes(32).toString("base64url")}`;
   const hash = createHash("sha256").update(raw).digest("hex");
   return { raw, hash, prefix: raw.slice(0, 16) };
 }
