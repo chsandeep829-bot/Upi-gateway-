@@ -61,6 +61,14 @@ curl -X POST "https://YOUR_APP_DOMAIN/api/v1/orders" \
 
 Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. Amounts are in paise. The adapter always reports `mode: "test"` and `paymentInitiated: false`; it does not create a UPI intent, contact a bank, accept customer money, or mark an order paid. Reusing an idempotency key with a different amount returns a conflict.
 
+## Combined Android app
+
+The `android/` project provides one Android app with a Notification Listener module and a link to the existing merchant web dashboard. It uses the same Firebase project and the Next.js API. Android setup, Firebase configuration, build secrets and notification privacy behavior are documented in [android/README.md](android/README.md).
+
+Before using notification synchronization, apply `database/migrations/002_notification_listener.sql` to Turso. The listener uploads only app package name, category, event timestamp, device ID and generated event ID; it never reads notification text or other notification content. These events are not payment confirmation.
+
+GitHub Actions builds a debug APK from the `combined-android-app` branch and uploads it as an artifact. Configure the Android Firebase secrets and `ANDROID_API_BASE_URL` repository variable as described in the Android README.
+
 ## Security requirements
 - Verify Firebase ID tokens on every merchant API request.
 - Enforce merchant ownership in every database query and mutation.
