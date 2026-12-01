@@ -42,7 +42,7 @@ Fill in the environment variables locally and in the deployment platform. Never 
 ## Backblaze B2 setup
 1. Create a **private** bucket and an application key scoped to that bucket.
 2. Copy the S3-compatible endpoint, region, bucket name, key ID and application key into server-side environment variables.
-3. Generate upload/download presigned URLs on the server with short expirations and validate object ownership and content type.
+3. Allow your deployed application origin in the B2 bucket CORS rules for browser PUT uploads. Generate upload/download presigned URLs on the server with short expirations and validate object ownership and content type.
 4. Do not store payment credentials, UPI PINs, bank passwords, or other payment secrets in object storage.
 
 ## Security requirements
@@ -63,6 +63,7 @@ Fill in the environment variables locally and in the deployment platform. Never 
 - [x] Encrypted provider-credential storage and status listing
 - [x] Webhook endpoint registration, enable/disable and removal (secret shown once)
 - [x] Private B2 presigned upload URL API
+- [x] Dashboard file upload to private B2 with server-side object ownership verification and Turso metadata
 - [ ] Connect B2 upload flow to the dashboard and persist uploaded asset metadata
 - [ ] Add rate limits, audit-event writes, and integration tests
 
