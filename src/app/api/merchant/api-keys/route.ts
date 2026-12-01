@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { createApiKey } from "@/lib/crypto";
+import { recordAuditEvent } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
       sql: "INSERT INTO api_keys (id, merchant_uid, label, key_prefix, key_hash) VALUES (?, ?, ?, ?, ?)",
       args: [id, identity.uid, label, key.prefix, key.hash]
     });
+    await recordAuditEvent(identity.uid, identity.uid, "api_key.created", { keyId: id, label });
     return NextResponse.json({ id, label, prefix: key.prefix, secret: key.raw, warning: "Copy this key now. It cannot be displayed again." }, { status: 201 });
   } catch (error) {
     const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
@@ -49,6 +51,7 @@ export async function DELETE(request: Request) {
       sql: "UPDATE api_keys SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ? AND revoked_at IS NULL",
       args: [id, identity.uid]
     });
+    if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "api_key.revoked", { keyId: id });
     return NextResponse.json({ ok: true, changes: Number(result.rowsAffected) });
   } catch (error) {
     const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
