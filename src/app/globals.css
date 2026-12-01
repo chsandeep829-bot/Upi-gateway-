@@ -79,3 +79,7 @@ footer{padding:20px 0 5px;text-align:center;color:#70809a;font-size:11px}
 .secret-once{display:flex;flex-direction:column;gap:9px;padding:14px;border:1px solid #826c35;border-radius:11px;background:#2b2618}.secret-once strong{font-size:12px;color:#f5d68b}.secret-once code{font-size:12px}.secret-once button{align-self:flex-start}
 .empty-state{font-size:12px;color:var(--muted);padding:12px 0}
 @media(max-width:600px){.tools-panel{padding:16px}.inline-create{flex-direction:column}.tool-row{align-items:flex-start;flex-direction:column}.row-actions{width:100%}.tools-heading{gap:8px}}
+
+.asset-section{display:flex;flex-direction:column;gap:10px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.asset-heading{display:flex;justify-content:space-between;align-items:center;color:#c9d8ee;font-size:12px}.asset-heading strong{display:flex;align-items:center;gap:8px}.asset-heading svg{color:#8db5ff}.asset-heading span,.asset-item small{font-size:11px;color:var(--muted)}
+.asset-item{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;background:#0d1728;border:1px solid var(--line);border-radius:8px;font-size:12px}.asset-item span{overflow-wrap:anywhere}
