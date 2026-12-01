@@ -1,0 +1,107 @@
+import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { getTurso } from "@/lib/turso";
+import { authenticateTestApiKey } from "@/lib/api-auth";
+import { recordAuditEvent } from "@/lib/audit";
+
+export const runtime = "nodejs";
+
+function errorResponse(error: unknown) {
+  const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
+  return NextResponse.json(
+    { error: unauthorized ? "A valid, active test API key is required." : error instanceof Error ? error.message : "Request failed." },
+    { status: unauthorized ? 401 : 400 }
+  );
+}
+
+/**
+ * Creates a test-only order. This endpoint never initiates a UPI payment,
+ * contacts a bank, or moves funds.
+ */
+export async function POST(request: Request) {
+  try {
+    const identity = await authenticateTestApiKey(request);
+    const idempotencyKey = request.headers.get("idempotency-key") || "";
+    if (!/^[A-Za-z0-9._:-]{8,100}$/.test(idempotencyKey)) {
+      return NextResponse.json({ error: "Provide an Idempotency-Key header (8–100 safe characters)." }, { status: 400 });
+    }
+
+    const body = await request.json().catch(() => ({})) as { amountMinor?: unknown; currency?: unknown; description?: unknown };
+    const amountMinor = body.amountMinor;
+    const currency = typeof body.currency === "string" ? body.currency.toUpperCase() : "INR";
+    const description = typeof body.description === "string" ? body.description.trim().slice(0, 120) : "";
+    if (!Number.isSafeInteger(amountMinor) || Number(amountMinor) < 100 || Number(amountMinor) > 100000000) {
+      return NextResponse.json({ error: "amountMinor must be an integer from 100 to 100000000 (paise)." }, { status: 400 });
+    }
+    if (currency !== "INR") return NextResponse.json({ error: "The test adapter currently supports INR only." }, { status: 400 });
+
+    const db = getTurso();
+    const proposedId = randomUUID();
+    await db.execute({
+      sql: `INSERT INTO payment_orders
+            (id, merchant_uid, provider_code, amount_minor, currency, status, idempotency_key)
+            VALUES (?, ?, 'demo', ?, 'INR', 'test_created', ?)
+            ON CONFLICT(merchant_uid, idempotency_key) DO NOTHING`,
+      args: [proposedId, identity.merchantUid, Number(amountMinor), idempotencyKey]
+    });
+
+    const result = await db.execute({
+      sql: "SELECT id, amount_minor, currency, status, provider_code, created_at FROM payment_orders WHERE merchant_uid = ? AND idempotency_key = ? LIMIT 1",
+      args: [identity.merchantUid, idempotencyKey]
+    });
+    const order = result.rows[0];
+    if (!order) throw new Error("Could not create or retrieve the test order.");
+    if (Number(order.amount_minor) !== Number(amountMinor)) {
+      return NextResponse.json({ error: "This idempotency key was already used with a different amount." }, { status: 409 });
+    }
+    if (String(order.id) === proposedId) {
+      await recordAuditEvent(identity.merchantUid, identity.merchantUid, "test_order.created", {
+        orderId: proposedId,
+        amountMinor: Number(amountMinor),
+        description
+      });
+    }
+    return NextResponse.json({
+      order: {
+        id: order.id,
+        amountMinor: Number(order.amount_minor),
+        currency: order.currency,
+        status: order.status,
+        mode: "test",
+        paymentInitiated: false,
+        createdAt: order.created_at
+      }
+    }, { status: 201 });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+/** Retrieves only the authenticated merchant's test order. */
+export async function GET(request: Request) {
+  try {
+    const identity = await authenticateTestApiKey(request);
+    const id = new URL(request.url).searchParams.get("id") || "";
+    if (!id || id.length > 80) return NextResponse.json({ error: "A valid order id query parameter is required." }, { status: 400 });
+    const result = await getTurso().execute({
+      sql: "SELECT id, amount_minor, currency, status, provider_code, created_at, updated_at FROM payment_orders WHERE id = ? AND merchant_uid = ? AND provider_code = 'demo' LIMIT 1",
+      args: [id, identity.merchantUid]
+    });
+    const order = result.rows[0];
+    if (!order) return NextResponse.json({ error: "Test order not found." }, { status: 404 });
+    return NextResponse.json({
+      order: {
+        id: order.id,
+        amountMinor: Number(order.amount_minor),
+        currency: order.currency,
+        status: order.status,
+        mode: "test",
+        paymentInitiated: false,
+        createdAt: order.created_at,
+        updatedAt: order.updated_at
+      }
+    });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
