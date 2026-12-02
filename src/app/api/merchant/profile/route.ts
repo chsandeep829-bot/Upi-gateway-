@@ -9,6 +9,9 @@ type ProfileInput = {
   contactName?: unknown;
   contactEmail?: unknown;
   website?: unknown;
+  upiId?: unknown;
+  merchantId?: unknown;
+  paymentMerchantName?: unknown;
 };
 
 function validate(input: ProfileInput) {
@@ -18,12 +21,18 @@ function validate(input: ProfileInput) {
   const website = typeof input.website === "string" ? input.website.trim().slice(0, 500) : "";
   if (businessName.length < 2 || businessName.length > 100) throw new Error("Business name must contain 2–100 characters.");
   if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new Error("Enter a valid contact email.");
+  const upiId = typeof input.upiId === "string" ? input.upiId.trim() : "";
+  const merchantId = typeof input.merchantId === "string" ? input.merchantId.trim() : "";
+  const paymentMerchantName = typeof input.paymentMerchantName === "string" ? input.paymentMerchantName.trim() : "";
+  if (upiId && !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) throw new Error("Enter a valid UPI ID, such as name@bank.");
+  if (merchantId && !/^[A-Za-z0-9_-]{3,40}$/.test(merchantId)) throw new Error("Merchant ID must be 3–40 letters, numbers, underscores or hyphens.");
+  if (paymentMerchantName && (paymentMerchantName.length < 2 || paymentMerchantName.length > 100)) throw new Error("Merchant name must contain 2–100 characters.");
   if (website) {
     let parsed: URL;
     try { parsed = new URL(website); } catch { throw new Error("Website must be a valid URL."); }
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Website must use HTTP or HTTPS.");
   }
-  return { businessName, contactName, contactEmail, website };
+  return { businessName, contactName, contactEmail, website, upiId, merchantId, paymentMerchantName };
 }
 
 function errorResponse(error: unknown) {
@@ -36,7 +45,7 @@ export async function GET(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
     const result = await getTurso().execute({
-      sql: "SELECT uid, business_name, contact_name, contact_email, website, country, currency, onboarding_status FROM merchants WHERE uid = ? LIMIT 1",
+      sql: "SELECT uid, business_name, contact_name, contact_email, website, upi_id, public_merchant_id, payment_merchant_name, country, currency, onboarding_status FROM merchants WHERE uid = ? LIMIT 1",
       args: [identity.uid]
     });
     const row = result.rows[0];
@@ -47,6 +56,9 @@ export async function GET(request: Request) {
       contactName: String(row.contact_name),
       contactEmail: String(row.contact_email),
       website: String(row.website),
+      upiId: String(row.upi_id || ""),
+      merchantId: String(row.public_merchant_id || ""),
+      paymentMerchantName: String(row.payment_merchant_name || ""),
       country: String(row.country),
       currency: String(row.currency),
       onboardingStatus: String(row.onboarding_status) as "profile_incomplete" | "profile_complete"
@@ -61,16 +73,19 @@ export async function PUT(request: Request) {
     const profile = validate(body);
     const onboardingStatus = profile.businessName.length >= 2 ? "profile_complete" : "profile_incomplete";
     await getTurso().execute({
-      sql: `INSERT INTO merchants (uid, business_name, contact_name, contact_email, website, country, currency, onboarding_status)
-            VALUES (?, ?, ?, ?, ?, 'IN', 'INR', ?)
+      sql: `INSERT INTO merchants (uid, business_name, contact_name, contact_email, website, upi_id, public_merchant_id, payment_merchant_name, country, currency, onboarding_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'IN', 'INR', ?)
             ON CONFLICT(uid) DO UPDATE SET
               business_name = excluded.business_name,
               contact_name = excluded.contact_name,
               contact_email = excluded.contact_email,
               website = excluded.website,
+              upi_id = excluded.upi_id,
+              public_merchant_id = excluded.public_merchant_id,
+              payment_merchant_name = excluded.payment_merchant_name,
               onboarding_status = excluded.onboarding_status,
               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
-      args: [identity.uid, profile.businessName, profile.contactName, profile.contactEmail || identity.email || "", profile.website, onboardingStatus]
+      args: [identity.uid, profile.businessName, profile.contactName, profile.contactEmail || identity.email || "", profile.website, profile.upiId, profile.merchantId, profile.paymentMerchantName, onboardingStatus]
     });
     return NextResponse.json({ ok: true });
   } catch (error) { return errorResponse(error); }
