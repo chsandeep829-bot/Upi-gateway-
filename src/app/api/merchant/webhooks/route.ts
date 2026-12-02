@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { randomBytes, randomUUID } from "node:crypto";
-import { isIP } from "node:net";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
@@ -27,9 +26,11 @@ function validateWebhookUrl(value: unknown) {
   let url: URL;
   try { url = new URL(value); } catch { throw new WebhookInputError("Enter a valid HTTPS webhook URL."); }
   if (url.protocol !== "https:" || url.username || url.password) throw new WebhookInputError("Webhook URL must use HTTPS and cannot contain embedded credentials.");
-  const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const hostname = url.hostname.toLowerCase().replace("[", "").replace("]", "");
+  const hostParts = hostname.split(".");
+  const isIpLiteral = hostname.includes(":") || (hostParts.length === 4 && hostParts.every(part => part.length > 0 && [...part].every(char => char >= "0" && char <= "9")));
   if (
-    isIP(hostname) !== 0 ||
+    isIpLiteral ||
     !hostname.includes(".") ||
     hostname === "localhost" ||
     hostname.endsWith(".localhost") ||
