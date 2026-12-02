@@ -241,7 +241,7 @@ class MainActivity : Activity() {
         space(14)
         root.addView(text("PRIVACY FIRST", 11, true, cyan))
         space(5)
-        root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Message text, account details, amounts, UTRs and payment status are never uploaded. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
+        root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Raw message text, account details, UTRs and payment status are never uploaded. A detected incoming amount may be sent to Telegram only, marked NOT VERIFIED. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
         root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.6.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
@@ -269,7 +269,7 @@ class MainActivity : Activity() {
         listOf(botToken, chatId, webhook, webhookSecret).forEach { form.addView(it, matchWrap()) }
         AlertDialog.Builder(this)
             .setTitle("External forwarding")
-            .setMessage("Telegram uses your bot token and group/chat ID. The HTTPS endpoint must accept a JSON POST. Only notification metadata is sent—never message text, OTPs, passwords, amounts or UTRs. Use destinations you own or are authorized to configure.")
+            .setMessage("Telegram uses your bot token and group/chat ID. The HTTPS endpoint must accept a JSON POST. Only metadata is sent to the dashboard/webhook. Telegram may additionally receive a locally detected incoming amount marked NOT VERIFIED; raw message text, OTPs, passwords and UTRs are never sent. Use destinations you own or are authorized to configure.")
             .setView(form)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save securely") { _, _ ->
