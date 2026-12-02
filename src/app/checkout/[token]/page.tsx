@@ -31,11 +31,18 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
     return <main className="shell"><section className="payment-not-found"><h1>Payment link unavailable</h1><p>This link has expired or has been cancelled. Contact the merchant for a new link.</p></section></main>;
   }
 
-  const amount = (Number(link.amount_minor) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const amountFixed = (Number(link.amount_minor) / 100).toFixed(2);
-  const merchantName = String(link.payment_merchant_name);
-  const upiId = String(link.upi_id);
-  const orderRef = String(link.order_ref);
+  const amountMinor = Number(link.amount_minor);
+  const merchantName = String(link.payment_merchant_name || "").trim();
+  const upiId = String(link.upi_id || "").trim();
+  const orderRef = String(link.order_ref || "").trim();
+  const validUpiId = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId);
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 100000000 ||
+      !validUpiId || merchantName.length < 2 || merchantName.length > 100 ||
+      !/^UPI-[A-F0-9]{10}$/.test(orderRef)) {
+    return <main className="shell"><section className="payment-not-found"><h1>Payment link unavailable</h1><p>The merchant payment details are incomplete or invalid. Contact the merchant for assistance.</p></section></main>;
+  }
+  const amount = (amountMinor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amountFixed = (amountMinor / 100).toFixed(2);
   const upiUri = "upi://pay?" + new URLSearchParams({
     pa: upiId,
     pn: merchantName,
@@ -50,7 +57,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
     <main className="shell">
       <section className="payment-page checkout-page">
         <div className="payment-page-brand"><span className="payment-page-brand-mark">U</span><span>UPI Gateway</span></div>
-        <div className="eyebrow">SECURE MERCHANT PAYMENT LINK</div>
+        <div className="eyebrow">MERCHANT UPI PAYMENT REQUEST</div>
         <h1>{merchantName}</h1>
         <div className="checkout-amount"><span>Amount requested</span><strong>₹{amount}</strong></div>
         {String(link.description || "") && <div className="payment-detail"><span>Description</span><strong>{String(link.description)}</strong></div>}

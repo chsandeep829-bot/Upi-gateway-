@@ -91,23 +91,23 @@ Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. A
 - [x] Display recent transaction records and security audit activity in the dashboard
 - [x] Add transaction search, status filters and paginated merchant-scoped history
 - [x] Add per-test-API-key rate limits (60 requests per minute; requires migration 0002)
-- [ ] Add automated integration tests
+- [ ] Add automated integration tests for checkout, notification metadata, webhook retries and merchant-scoped API access
 
 ### Phase 2 — Payment processing and production readiness
-Provider adapters (sandbox first), real provider order creation/status verification, signed webhook delivery and provider signature verification, transaction ledger, refunds where supported, reconciliation, observability and production validation. The demo order API is not a payment processor and must remain isolated from production payment flows.
+Authorized provider adapters (sandbox first), real provider order creation/status verification, provider webhook signature verification, transaction ledger, refunds where supported, bank/provider reconciliation, observability and production validation. Outbound merchant notification webhooks are a separate feature and do not verify incoming payment settlement. The direct UPI handoff and demo order API are not payment processors and must remain isolated from production payment flows.
 
 
 ## Merchant UPI details page
 
-Merchants can enter a UPI ID, public merchant ID, and display name from the hamburger menu under **UPI details**. The app publishes a read-only details page at `/pay/<merchant-id>`. Only these three configured display fields are shown publicly. The page does not initiate a UPI payment, verify payment notifications, or mark orders paid. The notification-listener app remains a separate informational source and is not payment confirmation.
+Merchants can enter a UPI ID, public merchant ID, and display name from the hamburger menu under **UPI details**. The app publishes a read-only details page at `/pay/<merchant-id>`. Only these three configured display fields are shown publicly. The details page is read-only and does not initiate a payment. The separate checkout page creates a direct UPI handoff for a specific active payment link. Neither the details page nor the notification-listener app verifies settlement or marks orders paid.
 
 
 ## Merchant checkout (direct UPI handoff)
 
 - Create a merchant payment link from the dashboard after configuring the merchant display name, public merchant ID and UPI ID.
-- The public checkout page generates a standard `upi://pay` request with the merchant VPA, fixed amount, INR currency and order reference. It also renders a QR containing the same UPI URI.
+- The public checkout page generates a standard `upi://pay` request with the merchant VPA, fixed amount, INR currency and order reference. It also renders a QR containing the same UPI URI. Expired or cancelled links do not show a payment action.
 - Customers should verify the payee name and amount in their UPI app before authorizing the transfer.
 - Funds are sent directly to the merchant's UPI account. This platform does not collect, pool, hold, route or settle those funds.
-- A UPI-app return, screenshot, customer claim, SMS or Android notification is not settlement proof. The dashboard must keep the order pending until the receiving bank account or an authorized payment provider independently confirms the credit.
+- A UPI-app return, screenshot, customer claim, SMS or Android notification is not settlement proof. The order must remain pending until the merchant independently confirms the credit in the receiving bank account or an authorized payment provider. This confirmation is currently a manual operational step; automatic bank/provider settlement verification is not implemented.
 - The current notification listener uploads selected-app metadata only. It does not upload notification contents or infer payment amounts. Do not advertise SMS-based automatic confirmation as available until an explicit opt-in, privacy-reviewed local parser and robust reconciliation workflow have been implemented and tested.
 - Live commercial use for other merchants requires an eligible adult business representative to complete provider/bank onboarding and applicable legal/compliance review. Keep provider APIs in sandbox until those requirements are met.
