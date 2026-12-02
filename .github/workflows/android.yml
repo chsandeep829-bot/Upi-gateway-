@@ -1,7 +1,7 @@
 name: Build UPI Gateway Android
 on:
   push:
-    branches: [main, combined-android-app]
+    branches: [main, combined-android-app, "feature/**"]
     paths:
       - "android/**"
       - ".github/workflows/android.yml"

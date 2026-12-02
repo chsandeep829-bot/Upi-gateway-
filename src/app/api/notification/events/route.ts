@@ -76,6 +76,7 @@ export async function POST(request: Request) {
     });
 
     let queued = 0;
+    let telegramQueued = 0;
     if (Number(inserted.rowsAffected) > 0) {
       const endpoints = await db.execute({
         sql: "SELECT id FROM webhook_endpoints WHERE merchant_uid = ? AND enabled = 1",
@@ -94,6 +95,21 @@ export async function POST(request: Request) {
         });
         if (Number(delivery.rowsAffected) > 0) queued += 1;
       }
+
+      // Queue only generic metadata. Raw notification text, amounts, account
+      // identifiers and payment references are never included.
+      const telegramDestinations = await db.execute({
+        sql: "SELECT id FROM telegram_destinations WHERE merchant_uid = ? AND enabled = 1",
+        args: [identity.uid]
+      });
+      const telegramPayload = { eventId, sourceType: category, packageName, postedAt };
+      for (const destination of telegramDestinations.rows) {
+        const delivery = await db.execute({
+          sql: "INSERT OR IGNORE INTO telegram_deliveries (id, destination_id, merchant_uid, event_id, payload_json) VALUES (?, ?, ?, ?, ?)",
+          args: [randomUUID(), String(destination.id), identity.uid, eventId, JSON.stringify(telegramPayload)]
+        });
+        if (Number(delivery.rowsAffected) > 0) telegramQueued += 1;
+      }
     }
 
     return NextResponse.json({
@@ -102,6 +118,7 @@ export async function POST(request: Request) {
       eventUid,
       sourceCategory: category,
       webhookDeliveriesQueued: queued,
+      telegramDeliveriesQueued: telegramQueued,
       contentStored: false,
       amountMetadataStored: false
     });
