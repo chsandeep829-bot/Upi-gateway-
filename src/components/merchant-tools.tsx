@@ -10,7 +10,8 @@ type ApiKey = { id: string; label: string; key_prefix: string; created_at: strin
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
-type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };\ntype NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; receivedAt: string };
+type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
+type NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; receivedAt: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -30,7 +31,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [transactionQuery, setTransactionQuery] = useState("");
   const [transactionStatus, setTransactionStatus] = useState("");
   const [transactionTotal, setTransactionTotal] = useState(0);
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);\n  const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Test server integration");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -52,14 +54,16 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
         api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
         api<{ assets: Asset[] }>("/api/storage/assets"),
         api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
-        api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),\n        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] }))
+        api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),
+        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] }))
       ]);
       setKeys(keyData.keys);
       setWebhooks(webhookData.webhooks);
       setAssets(assetData.assets);
       setTransactions(transactionData.transactions);
       setTransactionTotal(transactionData.pagination?.total ?? transactionData.transactions.length);
-      setAuditEvents(auditData.events);\n      setNotificationEvents(notificationData.events);
+      setAuditEvents(auditData.events);
+      setNotificationEvents(notificationData.events);
       setLastRefreshed(new Date());
       setError("");
     } finally {
