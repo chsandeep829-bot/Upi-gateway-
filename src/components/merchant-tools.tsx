@@ -27,6 +27,9 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [transactionQuery, setTransactionQuery] = useState("");
+  const [transactionStatus, setTransactionStatus] = useState("");
+  const [transactionTotal, setTransactionTotal] = useState(0);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Production server");
@@ -52,7 +55,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
         api<{ providers: Provider[] }>("/api/merchant/providers"),
         api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
         api<{ assets: Asset[] }>("/api/storage/assets"),
-        api<{ transactions: Transaction[] }>("/api/merchant/transactions?limit=10"),
+        api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
         api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
       ]);
       setKeys(keyData.keys);
@@ -60,6 +63,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
       setWebhooks(webhookData.webhooks);
       setAssets(assetData.assets);
       setTransactions(transactionData.transactions);
+      setTransactionTotal(transactionData.pagination?.total ?? transactionData.transactions.length);
       setAuditEvents(auditData.events);
       setLastRefreshed(new Date());
       setError("");
@@ -75,6 +79,23 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
     try { await action(); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Action failed."); }
     finally { setBusy(false); }
+  }
+
+  async function searchTransactions() {
+    setBusy(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ limit: "25", offset: "0" });
+      if (transactionQuery.trim()) params.set("q", transactionQuery.trim());
+      if (transactionStatus) params.set("status", transactionStatus);
+      const result = await api<{ transactions: Transaction[]; pagination?: { total: number } }>(`/api/merchant/transactions?${params.toString()}`);
+      setTransactions(result.transactions);
+      setTransactionTotal(result.pagination?.total ?? result.transactions.length);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not search transactions.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function createKey() {
@@ -143,8 +164,16 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
       {assets.map(asset => <div className="asset-item" key={asset.id}><span>{asset.filename}</span><small>{asset.content_type} · {(asset.size_bytes / 1024).toFixed(1)} KB</small></div>)}
     </div>
     <div className="asset-section" id="transactions">
-      <div className="asset-heading"><strong>Recent test orders and transactions</strong><span>{transactions.length} records</span></div>
-      {transactions.length === 0 ? <p className="empty-state">No transactions yet. Test orders will appear here after a test integration creates records.</p> : transactions.map(tx => <div className="asset-item" key={tx.id}><span>{tx.id} · {tx.status}</span><small>{tx.currency} {(tx.amount_minor / 100).toFixed(2)} · {tx.provider_code} · {new Date(tx.created_at).toLocaleString()}</small></div>)}
+      <div className="asset-heading"><strong>Transactions</strong><span>{transactionTotal} matching records</span></div>
+      <div className="inline-create transaction-filters">
+        <input value={transactionQuery} onChange={e => setTransactionQuery(e.target.value)} maxLength={100} placeholder="Search transaction or order ID" aria-label="Search transactions"/>
+        <select value={transactionStatus} onChange={e => setTransactionStatus(e.target.value)} aria-label="Filter transaction status">
+          <option value="">All statuses</option><option value="created">Created</option><option value="pending">Pending</option><option value="processing">Processing</option><option value="succeeded">Succeeded</option><option value="paid">Paid</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option><option value="refunded">Refunded</option><option value="test_created">Test created</option>
+        </select>
+        <button disabled={busy} onClick={searchTransactions}>Search</button>
+      </div>
+      {transactions.length === 0 ? <p className="empty-state">No matching transactions. Try another search or status filter.</p> : transactions.map(tx => <div className="asset-item" key={tx.id}><span>{tx.id} · {tx.status}</span><small>{tx.currency} {(tx.amount_minor / 100).toFixed(2)} · {tx.provider_code} · {new Date(tx.created_at).toLocaleString()}</small></div>)}
+      {transactionTotal > transactions.length && <p className="tool-help">Showing the first {transactions.length} of {transactionTotal}. Narrow your search to find a specific record.</p>}
     </div>
     <div className="asset-section" id="security-activity">
       <div className="asset-heading"><strong>Security activity</strong><span>{auditEvents.length} recent events</span></div>
