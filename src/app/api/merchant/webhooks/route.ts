@@ -8,18 +8,43 @@ import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 
 export const runtime = "nodejs";
 
+class WebhookInputError extends Error {}
+
 function fail(error: unknown) {
-  const message = error instanceof Error ? error.message : "Request failed.";
-  const status = message === "UNAUTHORIZED" ? 401 : 400;
-  return NextResponse.json({ error: status === 401 ? "Please sign in again." : message }, { status });
+  if (error instanceof Error && error.message === "UNAUTHORIZED") {
+    return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  }
+  if (error instanceof WebhookInputError) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+  console.error("Webhook endpoint request failed:", error);
+  return NextResponse.json({ error: "Webhook endpoint request failed. Check server configuration and logs." }, { status: 500 });
 }
 
 function validateWebhookUrl(value: unknown) {
-  if (typeof value !== "string" || value.length > 500) throw new Error("Enter a valid HTTPS webhook URL.");
+  if (typeof value !== "string" || value.length > 500) throw new WebhookInputError("Enter a valid HTTPS webhook URL.");
   let url: URL;
-  try { url = new URL(value); } catch { throw new Error("Enter a valid HTTPS webhook URL."); }
-  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Webhook URL must use HTTPS and cannot contain embedded credentials.");
-  if (["localhost", "127.0.0.1", "::1"].includes(url.hostname.toLowerCase())) throw new Error("Local webhook addresses are not allowed.");
+  try { url = new URL(value); } catch { throw new WebhookInputError("Enter a valid HTTPS webhook URL."); }
+  if (url.protocol !== "https:" || url.username || url.password) throw new WebhookInputError("Webhook URL must use HTTPS and cannot contain embedded credentials.");
+  const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  if (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    hostname.endsWith(".test") ||
+    hostname.endsWith(".invalid") ||
+    hostname.endsWith(".example") ||
+    /^127\\./.test(hostname) ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1" ||
+    hostname === "::" ||
+    hostname.startsWith("fc") ||
+    hostname.startsWith("fd") ||
+    hostname.startsWith("fe80:")
+  ) throw new WebhookInputError("Local, private and reserved webhook hosts are not allowed.");
+  if (url.port && url.port !== "443") throw new WebhookInputError("Webhook URLs must use the standard HTTPS port.");
+  if (url.hash) throw new WebhookInputError("Webhook URLs cannot contain fragments.");
   return url.toString();
 }
 
@@ -43,7 +68,7 @@ export async function POST(request: Request) {
     const id = randomUUID();
     const secret = `UPI_GATEWAY_WEBHOOK_${randomBytes(32).toString("base64url")}`;
     await getTurso().execute({
-      sql: "INSERT INTO webhook_endpoints (id, merchant_uid, url, secret_ciphertext, enabled) VALUES (?, ?, ?, ?, 1)",
+      sql: "INSERT INTO webhook_endpoints (id, merchant_uid, url, secret_ciphertext, enabled) VALUES (?, ?, ?, ?, 0)",
       args: [id, identity.uid, url, encryptSecret(secret)]
     });
     await recordAuditEvent(identity.uid, identity.uid, "webhook.created", { webhookId: id });
@@ -59,7 +84,7 @@ export async function PATCH(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     const body = await request.json() as { id?: unknown; enabled?: unknown; rotateSecret?: unknown };
     const id = typeof body.id === "string" ? body.id : "";
-    if (!id) throw new Error("Webhook ID is required.");
+    if (!id) throw new WebhookInputError("Webhook ID is required.");
     if (body.rotateSecret === true) {
       const secret = `UPI_GATEWAY_WEBHOOK_${randomBytes(32).toString("base64url")}`;
       const result = await getTurso().execute({
@@ -72,7 +97,8 @@ export async function PATCH(request: Request) {
       }
       return NextResponse.json({ error: "Webhook endpoint not found." }, { status: 404 });
     }
-    if (typeof body.enabled !== "boolean") throw new Error("Provide an enabled state or request secret rotation.");
+    if (typeof body.enabled !== "boolean") throw new WebhookInputError("Provide an enabled state or request secret rotation.");
+    if (body.enabled === true) return NextResponse.json({ error: "Webhook delivery is not implemented yet. This endpoint cannot be enabled." }, { status: 409 });
     const result = await getTurso().execute({
       sql: "UPDATE webhook_endpoints SET enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
       args: [body.enabled ? 1 : 0, id, identity.uid]
