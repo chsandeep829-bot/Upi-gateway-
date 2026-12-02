@@ -140,7 +140,16 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     });
   }
 
-  async function createTelegramDestination() {\n    await perform(async () => {\n      await api("/api/merchant/telegram", "POST", { chatId: telegramChatId, botToken: telegramBotToken });\n      setTelegramBotToken("");\n      setTelegramChatId("");\n      setNotice("Telegram bot verified and saved. Enable it when the bot can receive messages in this chat.");\n    });\n  }\n\n  async function createWebhook() {
+  async function createTelegramDestination() {
+    await perform(async () => {
+      await api("/api/merchant/telegram", "POST", { chatId: telegramChatId, botToken: telegramBotToken });
+      setTelegramBotToken("");
+      setTelegramChatId("");
+      setNotice("Telegram bot verified and saved. Enable it when the bot can receive messages in this chat.");
+    });
+  }
+
+  async function createWebhook() {
     await perform(async () => {
       const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "POST", { url: webhookUrl });
       setOneTimeSecret(result.secret); setNotice(result.warning); setWebhookUrl("");
@@ -172,7 +181,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
         <div className="inline-create">
           <input value={telegramBotToken} onChange={e => setTelegramBotToken(e.target.value)} type="password" autoComplete="off" placeholder="Telegram bot token" aria-label="Telegram bot token"/>
           <input value={telegramChatId} onChange={e => setTelegramChatId(e.target.value)} inputMode="numeric" placeholder="Numeric chat ID" aria-label="Telegram numeric chat ID"/>
-          <button disabled={busy || !telegramBotToken.trim() || !/^-?\\d{5,20}$/.test(telegramChatId.trim())} onClick={createTelegramDestination}><Plus size={15}/> Add Telegram</button>
+          <button disabled={busy || !telegramBotToken.trim() || !/^-?\d{5,20}$/.test(telegramChatId.trim())} onClick={createTelegramDestination}><Plus size={15}/> Add Telegram</button>
         </div>
         {telegramDestinations.length === 0 ? <p className="empty-state">No Telegram destinations configured.</p> : telegramDestinations.map(destination => <div className="tool-row" key={destination.id}><div><strong>Telegram chat {destination.chat_id}</strong><p>{destination.enabled ? "Enabled · metadata-only alerts" : "Disabled"} · Added {new Date(destination.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/telegram", "PATCH", { id: destination.id, enabled: !destination.enabled }); })}>{destination.enabled ? "Disable" : "Enable"}</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/telegram", "DELETE", { id: destination.id }); })}><Trash2 size={15}/></button></div></div>)}
       </div>
