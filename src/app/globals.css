@@ -239,27 +239,37 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 @media(max-width:640px){.api-doc-card{padding:14px}.api-doc-meta{align-items:flex-start;flex-direction:column;gap:5px}.api-doc-meta code{text-align:left}}
 
 
-/* Connect App pairing card: prevent the copy column collapsing beside its actions */
-.connect-app-page{width:100%;max-width:760px;min-width:0}
-.pairing-card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:start;gap:17px}
-.pairing-card .listener-copy{width:auto;min-width:0;flex:initial}
-.pairing-card .listener-copy h2{max-width:100%;overflow-wrap:normal;word-break:normal}
-.pairing-card .listener-copy p{max-width:100%;overflow-wrap:anywhere}
-.pairing-card>.listener-open{align-self:start;margin:0;white-space:nowrap}
-.pairing-code-display{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
-.pairing-code-display code{font-size:20px;font-weight:800;letter-spacing:2px;color:#eef5ff}
-.pairing-code-display .signout{margin:0}
-@media(max-width:720px){
-  .connect-app-page{padding:18px}
-  .pairing-card{grid-template-columns:48px minmax(0,1fr);gap:13px;padding:17px}
-  .pairing-card .listener-copy{grid-column:2;min-width:0}
-  .pairing-card>.listener-open{grid-column:2;justify-self:start;width:max-content;max-width:100%;margin:0}
-}
-@media(max-width:420px){
-  .connect-app-page{padding:14px}
-  .pairing-card{grid-template-columns:1fr;gap:12px}
-  .pairing-card .listener-icon,.pairing-card .listener-copy,.pairing-card>.listener-open{grid-column:1}
-  .pairing-card .listener-icon{width:48px;height:48px}
-  .pairing-card .listener-copy h2{font-size:19px}
+/* Mobile-first layout hardening: keep the pairing content readable at every viewport width. */
+.connect-app-page{width:100%;max-width:900px;min-width:0;margin-inline:auto}
+.pairing-card{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:16px;width:100%;min-width:0}
+.pairing-card .listener-icon{grid-column:1;grid-row:1;width:48px;height:48px}
+.pairing-card .listener-copy{grid-column:2;grid-row:1;min-width:0;width:100%;flex:initial}
+.pairing-card .listener-copy h2{max-width:100%;overflow-wrap:break-word;word-break:normal}
+.pairing-card .listener-copy p{max-width:100%;overflow-wrap:anywhere;line-height:1.75}
+.pairing-card>.listener-open{grid-column:2;grid-row:2;justify-self:start;align-self:start;width:auto;max-width:100%;margin:0;white-space:normal}
+.pairing-code-display{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;min-width:0}
+.pairing-code-display code{font-size:20px;font-weight:800;letter-spacing:2px;color:#eef5ff;overflow-wrap:anywhere}
+.pairing-code-display .signout{margin:0;white-space:normal}
+.dashboard,.dashboard>*{min-width:0}
+.profile-page,.listener-home-card,.tool-row,.tools-panel,.payment-links-panel{min-width:0;max-width:100%}
+@media(max-width:600px){
+  .shell{width:100%;max-width:100%;padding:14px 14px 20px;overflow-x:clip}
+  .dashboard{width:100%;padding:28px 0}
+  .connect-app-page{padding:16px}
+  .pairing-card{grid-template-columns:1fr;gap:12px;padding:16px}
+  .pairing-card .listener-icon,.pairing-card .listener-copy,.pairing-card>.listener-open{grid-column:1;grid-row:auto}
+  .pairing-card .listener-copy h2{font-size:20px}
   .pairing-card>.listener-open{width:100%;justify-content:center}
+  .pairing-code-display{align-items:flex-start}
+  .pairing-code-display .signout{width:100%;justify-content:center}
+  .listener-home-card:not(.pairing-card){align-items:flex-start;flex-wrap:wrap}
+  .listener-home-card:not(.pairing-card) .listener-copy{flex:1 1 calc(100% - 66px)}
+  .listener-home-card:not(.pairing-card) .listener-open{width:100%;justify-content:center;margin:0}
+}
+@media(max-width:380px){
+  .shell{padding-inline:10px}
+  .connect-app-page{padding:12px}
+  .pairing-card{padding:13px}
+  .brand{font-size:15px}
+  .status{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
