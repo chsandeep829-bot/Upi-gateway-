@@ -46,32 +46,33 @@ class NotificationCaptureService : NotificationListenerService() {
 
         LocalEventStore.append(this, record)
 
-        // Forward metadata only. No title, preview, amount, UTR, or payment status
-        // is extracted or sent to the server.
-        if (prefs.getString("device_token", null).isNullOrBlank()) return
-        val deviceId = prefs.getString("device_id", null) ?: return
+        // Metadata only: never include title, preview, OTP, amount, UTR or payment status.
         val eventId = UUID.randomUUID().toString()
         val metadata = JSONObject()
             .put("eventId", eventId)
-            // Stable across WorkManager retries; the server enforces device/event_uid uniqueness.
             .put("eventUid", eventId)
-            .put("deviceId", deviceId)
+            .put("deviceId", prefs.getString("device_id", "local-device") ?: "local-device")
             .put("packageName", packageName)
-            .put("sourceType", "upi")
+            .put("sourceType", "notification")
             .put("postedAt", sbn.postTime)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val upload = OneTimeWorkRequestBuilder<NotificationMetadataWorker>()
+        val workManager = WorkManager.getInstance(applicationContext)
+        if (!prefs.getString("device_token", null).isNullOrBlank()) {
+            val gatewayUpload = OneTimeWorkRequestBuilder<NotificationMetadataWorker>()
+                .setInputData(workDataOf("event_json" to metadata.toString()))
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build()
+            workManager.enqueueUniqueWork("notification-metadata-$eventId", ExistingWorkPolicy.KEEP, gatewayUpload)
+        }
+        val externalUpload = OneTimeWorkRequestBuilder<DestinationDeliveryWorker>()
             .setInputData(workDataOf("event_json" to metadata.toString()))
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
-            "notification-metadata-$eventId",
-            ExistingWorkPolicy.KEEP,
-            upload
-        )
+        workManager.enqueueUniqueWork("external-destination-$eventId", ExistingWorkPolicy.KEEP, externalUpload)
     }
 
     companion object {
