@@ -425,3 +425,38 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .snapshot-activity-row time{text-align:right}
 .snapshot-disclaimer{margin:13px 0 0;color:#9eabc0;font-size:10px;line-height:1.6}
 @media(max-width:650px){.snapshot-metrics{grid-template-columns:1fr}.snapshot-metric{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 12px}.snapshot-metric>strong{grid-column:2;grid-row:1/3}.snapshot-activity-row{grid-template-columns:10px minmax(0,1fr)}.snapshot-activity-row time{grid-column:2;text-align:left}.snapshot-heading{align-items:flex-start}}
+
+
+/* Website payment-button builder — demo-only widget preview */
+.button-builder-panel{margin-top:22px;padding:22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#111f34,#10192b)}
+.button-builder-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.button-builder-heading h2{margin:5px 0;font:700 22px 'Space Grotesk'}
+.button-builder-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.button-builder-mark{display:grid;place-items:center;width:42px;height:42px;border:1px solid #35527a;border-radius:12px;background:#172b48;color:#9fc5ff}
+.button-builder-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px, .9fr);gap:18px;margin-top:20px}
+.button-builder-controls{display:flex;flex-direction:column;gap:13px;min-width:0}
+.button-builder-controls .field-label{display:flex;flex-direction:column;gap:7px;color:#c6d5ea;font-size:11px}
+.button-builder-controls input,.button-builder-controls select{width:100%;min-height:43px;padding:10px 12px;border:1px solid #304563;border-radius:9px;background:#0b1729;color:#f0f5ff;font:inherit}
+.button-builder-preview{display:flex;flex-direction:column;gap:9px;min-width:0}
+.button-preview-label{color:#8eadd8;font-size:9px;font-weight:800;letter-spacing:1.3px}
+.button-preview-card{display:flex;min-height:225px;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;border:1px solid #2c4261;border-radius:14px;background:radial-gradient(circle at 50% 0%,#1b3150,#0b1526 70%);text-align:center}
+.button-preview-brand{display:flex;align-items:center;gap:7px;color:#c5d7f2;font-size:11px;font-weight:700}
+.button-preview-brand>span{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:white}
+.button-preview-card>strong{font:700 26px 'Space Grotesk';color:#f5f8ff}
+.button-preview-card>small,.button-preview-caption{color:#94a6c1;font-size:10px}
+.gateway-demo-button{min-width:190px;max-width:100%;margin-top:6px;padding:13px 18px;border:0;border-radius:10px;color:#fff;font-size:12px;font-weight:750;cursor:pointer}
+.gateway-demo-button.blue{background:linear-gradient(110deg,#2563eb,#3b82f6)}
+.gateway-demo-button.purple{background:linear-gradient(110deg,#6d28d9,#8b5cf6)}
+.gateway-demo-button.dark{background:linear-gradient(110deg,#172033,#334155)}
+.gateway-demo-button:disabled{opacity:.45;cursor:not-allowed}
+.button-code-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+.button-code-heading>div{display:flex;flex-direction:column;gap:4px}
+.button-code-heading strong{font-size:12px}
+.button-code-heading span{color:var(--muted);font-size:10px}
+.button-code-heading button{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #3b5275;border-radius:8px;background:#172a44;color:#e2edff;font-size:11px}
+.button-code-heading button:disabled{opacity:.5}
+.button-embed-code{overflow-x:auto;margin:10px 0 0;padding:15px;border:1px solid #293f60;border-radius:10px;background:#07111f;color:#c7dcff;font-size:10px;line-height:1.7;white-space:pre}
+.button-builder-safety{display:flex;align-items:flex-start;gap:10px;margin-top:15px;padding:12px;border:1px solid #66502d;border-radius:10px;background:#302719;color:#f0d8a5}
+.button-builder-safety svg{flex:0 0 auto;margin-top:2px}
+.button-builder-safety p{margin:0;font-size:11px;line-height:1.65}
+@media(max-width:650px){.button-builder-panel{padding:15px}.button-builder-grid{grid-template-columns:1fr}.button-preview-card{min-height:205px}.button-code-heading{align-items:flex-start;flex-direction:column}.button-code-heading button{width:100%;justify-content:center}}
