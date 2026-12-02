@@ -81,6 +81,23 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
     finally { setBusy(false); }
   }
 
+  async function loadMoreTransactions() {
+    setBusy(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ limit: "25", offset: String(transactions.length) });
+      if (transactionQuery.trim()) params.set("q", transactionQuery.trim());
+      if (transactionStatus) params.set("status", transactionStatus);
+      const result = await api<{ transactions: Transaction[]; pagination?: { total: number } }>(`/api/merchant/transactions?${params.toString()}`);
+      setTransactions(current => [...current, ...result.transactions]);
+      setTransactionTotal(result.pagination?.total ?? transactionTotal);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load more transactions.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function searchTransactions() {
     setBusy(true);
     setError("");
@@ -173,7 +190,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
         <button disabled={busy} onClick={searchTransactions}>Search</button>
       </div>
       {transactions.length === 0 ? <p className="empty-state">No matching transactions. Try another search or status filter.</p> : transactions.map(tx => <div className="asset-item" key={tx.id}><span>{tx.id} · {tx.status}</span><small>{tx.currency} {(tx.amount_minor / 100).toFixed(2)} · {tx.provider_code} · {new Date(tx.created_at).toLocaleString()}</small></div>)}
-      {transactionTotal > transactions.length && <p className="tool-help">Showing the first {transactions.length} of {transactionTotal}. Narrow your search to find a specific record.</p>}
+      {transactionTotal > transactions.length && <><p className="tool-help">Showing {transactions.length} of {transactionTotal} matching records.</p><button className="load-more-button" disabled={busy} onClick={loadMoreTransactions}>{busy ? "Loading…" : "Load more transactions"}</button></>}
     </div>
     <div className="asset-section" id="security-activity">
       <div className="asset-heading"><strong>Security activity</strong><span>{auditEvents.length} recent events</span></div>
