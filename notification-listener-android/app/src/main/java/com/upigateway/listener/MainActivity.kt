@@ -14,6 +14,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.Toast
+import android.text.InputFilter
+import android.text.InputType
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -21,6 +25,11 @@ import android.widget.TextView
 import org.json.JSONArray
 import java.text.DateFormat
 import java.util.Date
+import java.util.UUID
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences(NotificationCaptureService.PREFS, MODE_PRIVATE) }
@@ -77,6 +86,52 @@ class MainActivity : Activity() {
         space(7)
         root.addView(text("Choose exactly which apps can share notification previews with this device.", 15, false, muted))
         space(20)
+
+        if (prefs.getString("device_token", null).isNullOrBlank()) {
+            card {
+                addView(text("CONNECT TO UPI GATEWAY", 11, true, cyan))
+                space(8)
+                addView(text("Enter the 8-digit one-time code generated in your UPI Gateway merchant dashboard. No separate login is needed.", 14, false, muted))
+                space(10)
+                val codeInput = EditText(this@MainActivity).apply {
+                    hint = "8-digit pairing code"
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    filters = arrayOf(InputFilter.LengthFilter(8))
+                    setSingleLine(true)
+                    textSize = 18f
+                    setTextColor(white)
+                    setHintTextColor(muted)
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = rounded(Color.rgb(25, 37, 64), 12)
+                }
+                addView(codeInput, matchWrap())
+                space(10)
+                actionButton("Verify and connect", true) {
+                    val code = codeInput.text?.toString()?.trim().orEmpty()
+                    if (!code.matches(Regex("[0-9]{8}"))) {
+                        Toast.makeText(this@MainActivity, "Enter the 8-digit code.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        verifyAndPair(code)
+                    }
+                }
+                space(5)
+                addView(text("Codes expire after 5 minutes and can be used once. Incorrect or expired codes show a verification error.", 12, false, muted))
+            }
+        } else {
+            card {
+                addView(text("GATEWAY CONNECTION", 11, true, cyan))
+                space(8)
+                addView(text("Connected successfully", 18, true, white))
+                space(5)
+                addView(text("This device is paired with your merchant workspace. Selected-app notification metadata can now sync.", 13, false, muted))
+                space(10)
+                actionButton("Disconnect from gateway", false) {
+                    prefs.edit().remove("device_token").remove("device_id").apply()
+                    render()
+                }
+            }
+        }
+        space(14)
 
         card {
             addView(text("LISTENER STATUS", 11, true, muted))
@@ -167,6 +222,75 @@ class MainActivity : Activity() {
         root.addView(text("UPI Gateway • Notification Listener • v1.0.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
+
+    private fun verifyAndPair(code: String) {
+        Toast.makeText(this, "Verifying pairing code…", Toast.LENGTH_SHORT).show()
+        Executors.newSingleThreadExecutor().execute {
+            var failure: String? = null
+            var token: String? = null
+            val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString()
+            try {
+                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection)
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 12000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    val payload = JSONObject().put("action", "verify").put("code", code).put("deviceId", deviceId)
+                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                    val response = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+                    val json = JSONObject(response)
+                    if (connection.responseCode in 200..299 && json.optBoolean("verified")) token = json.optString("deviceToken")
+                    else failure = json.optString("error", "Verification failed. Check your code and try again.")
+                } finally { connection.disconnect() }
+            } catch (error: Exception) {
+                failure = error.message ?: "Could not connect to the gateway. Check your internet connection."
+            }
+            runOnUiThread {
+                if (!token.isNullOrBlank()) {
+                    prefs.edit().putString("device_id", deviceId).putString("device_token", token).apply()
+                    Toast.makeText(this, "Device connected successfully.", Toast.LENGTH_LONG).show()
+                    syncSelectedApps()
+                    render()
+                } else {
+                    Toast.makeText(this, failure ?: "Verification failed. Check your code.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun syncSelectedApps() {
+        val token = prefs.getString("device_token", null) ?: return
+        val deviceId = prefs.getString("device_id", null) ?: return
+        val selected = getLaunchableApps().filter { prefs.getBoolean("selected_" + it.second, false) }.map { it.second }
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                val payload = JSONObject()
+                    .put("deviceId", deviceId)
+                    .put("upiPackages", JSONArray(selected))
+                    .put("providerPackages", JSONArray())
+                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/sources").openConnection() as HttpURLConnection)
+                try {
+                    connection.requestMethod = "PUT"
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 12000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Authorization", "Device " + token)
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    if (connection.responseCode !in 200..299) {
+                        val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        android.util.Log.w("GatewayPairing", "Could not sync app selection: HTTP " + connection.responseCode + " " + detail)
+                    }
+                } finally { connection.disconnect() }
+            } catch (error: Exception) {
+                android.util.Log.w("GatewayPairing", "Could not sync selected apps", error)
+            }
+        }
+    }
+
     private fun showAppChooser() {
         val apps = getLaunchableApps()
         if (apps.isEmpty()) {
@@ -189,6 +313,7 @@ class MainActivity : Activity() {
                 apps.forEachIndexed { i, app ->
                     prefs.edit().putBoolean("selected_" + app.second, checked[i]).apply()
                 }
+                syncSelectedApps()
                 render()
             }
             .show()
