@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes, randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
@@ -28,21 +29,16 @@ function validateWebhookUrl(value: unknown) {
   if (url.protocol !== "https:" || url.username || url.password) throw new WebhookInputError("Webhook URL must use HTTPS and cannot contain embedded credentials.");
   const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
   if (
+    isIP(hostname) !== 0 ||
+    !hostname.includes(".") ||
     hostname === "localhost" ||
     hostname.endsWith(".localhost") ||
     hostname.endsWith(".local") ||
     hostname.endsWith(".internal") ||
     hostname.endsWith(".test") ||
     hostname.endsWith(".invalid") ||
-    hostname.endsWith(".example") ||
-    /^127\\./.test(hostname) ||
-    hostname === "0.0.0.0" ||
-    hostname === "::1" ||
-    hostname === "::" ||
-    hostname.startsWith("fc") ||
-    hostname.startsWith("fd") ||
-    hostname.startsWith("fe80:")
-  ) throw new WebhookInputError("Local, private and reserved webhook hosts are not allowed.");
+    hostname.endsWith(".example")
+  ) throw new WebhookInputError("Use a public DNS hostname; IP literals and local or reserved hosts are not allowed.");
   if (url.port && url.port !== "443") throw new WebhookInputError("Webhook URLs must use the standard HTTPS port.");
   if (url.hash) throw new WebhookInputError("Webhook URLs cannot contain fragments.");
   return url.toString();
@@ -74,7 +70,6 @@ export async function POST(request: Request) {
     await recordAuditEvent(identity.uid, identity.uid, "webhook.created", { webhookId: id });
     return NextResponse.json({ id, url, secret, warning: "Copy this signing secret now. It cannot be displayed again. Event delivery is not yet implemented, so this endpoint will not receive payment events." }, { status: 201 });
   } catch (error) {
-    console.error("Webhook endpoint creation failed:", error);
     return fail(error);
   }
 }
@@ -113,7 +108,7 @@ export async function DELETE(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     const body = await request.json().catch(() => ({})) as { id?: unknown };
     const id = typeof body.id === "string" ? body.id : "";
-    if (!id) throw new Error("Webhook ID is required.");
+    if (!id) throw new WebhookInputError("Webhook ID is required.");
     const result = await getTurso().execute({
       sql: "DELETE FROM webhook_endpoints WHERE id = ? AND merchant_uid = ?",
       args: [id, identity.uid]
