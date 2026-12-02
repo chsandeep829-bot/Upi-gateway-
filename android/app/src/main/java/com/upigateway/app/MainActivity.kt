@@ -83,7 +83,10 @@ private fun GatewayApp() {
     var password by remember { mutableStateOf("") }
     var upiPackages by remember { mutableStateOf("") }
     var providerPackages by remember { mutableStateOf("") }
-    var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }\n    var showAppPicker by remember { mutableStateOf(false) }\n    var pickerCategory by remember { mutableStateOf("upi") }\n    var pickerSelection by remember { mutableStateOf(setOf<String>()) }
+    var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }
+    var showAppPicker by remember { mutableStateOf(false) }
+    var pickerCategory by remember { mutableStateOf("upi") }
+    var pickerSelection by remember { mutableStateOf(setOf<String>()) }
     var status by remember { mutableStateOf("Sign in to connect your merchant account.") }
     var busy by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("gateway_sources", android.content.Context.MODE_PRIVATE) }
