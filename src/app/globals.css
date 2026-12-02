@@ -298,3 +298,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .sandbox-qr-panel small{grid-column:1/-1}
 .sandbox-qr-frame{display:grid;place-items:center;padding:10px;border-radius:12px;background:#fff}
 @media(max-width:520px){.sandbox-qr-panel{grid-template-columns:1fr}.sandbox-qr-frame{justify-self:center}.sandbox-qr-panel small{grid-column:1}}
+
+
+/* Sandbox UPI handoff preview */
+.sandbox-upi-action{margin-top:18px}
+.sandbox-upi-action .primary-button,.sandbox-upi-dialog .secondary-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 20px;border:1px solid #5289f5;border-radius:11px;background:linear-gradient(120deg,#2563eb,#6941c6);color:#fff;font:700 14px inherit;cursor:pointer}
+.sandbox-upi-action .primary-button{width:100%}
+.sandbox-upi-caption{margin:7px 0 0;color:var(--muted);font-size:10px;text-align:center}
+.sandbox-upi-dialog{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#020817d9}
+.sandbox-upi-dialog-card{width:min(100%,420px);padding:22px;border:1px solid #38547d;border-radius:16px;background:#101c30;box-shadow:0 24px 80px #0009}
+.sandbox-upi-dialog-card h2{margin:9px 0;font:700 21px 'Space Grotesk'}
+.sandbox-upi-dialog-card>p{color:#b9c9df;font-size:12px;line-height:1.7}
+.sandbox-upi-dialog-card .payment-detail{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sandbox-upi-dialog-card .payment-detail span{color:var(--muted);font-size:11px}
+.sandbox-upi-dialog-card .payment-detail strong{font-size:12px;text-align:right;overflow-wrap:anywhere}
+.sandbox-upi-dialog-card .sandbox-upi-warning{margin:14px 0;padding:11px;border:1px solid #66502d;border-radius:9px;background:#302719;color:#f0d8a5}
+.sandbox-upi-dialog .secondary-button{width:100%;margin-top:8px;background:#1c2b43;border-color:#425b7d}
