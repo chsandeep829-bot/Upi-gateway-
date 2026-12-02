@@ -115,7 +115,8 @@ export async function POST(request: Request) {
       });
       return NextResponse.json({ claimed: true, deviceId: String(pending.device_id) });
     }
-\n    if (body.action === "create") {
+
+    if (body.action === "create") {
       const identity = await verifyFirebaseBearer(request);
       const db = getTurso();
       const merchant = await db.execute({ sql: "SELECT uid FROM merchants WHERE uid = ? LIMIT 1", args: [identity.uid] });
