@@ -100,3 +100,28 @@ footer{padding:20px 0 5px;text-align:center;color:#70809a;font-size:11px}
 .drawer-footer{display:flex;align-items:center;gap:9px;margin-top:auto;padding:18px 10px 5px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}
 html{scroll-behavior:smooth;scroll-padding-top:20px}
 @media(max-width:600px){.menu-trigger{margin-right:8px}.topbar{height:54px}.brand{font-size:17px}}
+
+/* Premium polish: preserve the original UPI Gateway palette and layout */
+:root{--surface-glass:rgba(17,26,44,.82);--glow-blue:rgba(77,141,255,.16);--glow-purple:rgba(134,100,255,.14)}
+body{background-image:radial-gradient(ellipse at 12% 4%,rgba(39,91,174,.22),transparent 38%),radial-gradient(ellipse at 92% 72%,rgba(105,63,190,.17),transparent 34%),linear-gradient(180deg,#080d19 0%,#0a1020 55%,#080d19 100%)}
+.topbar{position:relative;isolation:isolate}
+.brand-mark{box-shadow:0 5px 20px rgba(77,141,255,.28),inset 0 1px 0 rgba(255,255,255,.24)}
+.login-card,.profile-card,.metric-card,.notice,.profile-setup,.tools-panel{backdrop-filter:blur(16px);box-shadow:0 18px 55px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.035)}
+.login-card{position:relative;overflow:hidden}
+.login-card:before,.profile-setup:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(125,169,255,.65),rgba(164,132,255,.55),transparent);pointer-events:none}
+.metric-card{position:relative;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.metric-card:after{content:"";position:absolute;width:120px;height:120px;right:-60px;top:-70px;border-radius:50%;background:var(--glow-blue);filter:blur(18px);pointer-events:none}
+.metric-card:hover{transform:translateY(-3px);border-color:#46618a;box-shadow:0 22px 48px rgba(0,0,0,.3),0 0 24px rgba(77,141,255,.07)}
+.card-icon{background:linear-gradient(145deg,rgba(77,141,255,.22),rgba(134,100,255,.15));border:1px solid rgba(125,169,255,.15)}
+.submit-button,.inline-create button,.tool-form button{box-shadow:0 8px 22px rgba(64,112,220,.2);transition:filter .18s ease,transform .18s ease,box-shadow .18s ease}
+.submit-button:hover:not(:disabled),.inline-create button:hover:not(:disabled),.tool-form button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 11px 26px rgba(64,112,220,.3)}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #83b2ff;outline-offset:3px}
+.profile-setup{position:relative;overflow:hidden}
+.profile-card{background:linear-gradient(110deg,rgba(24,43,72,.92),rgba(17,26,44,.88));}
+.tools-panel{background:linear-gradient(145deg,rgba(21,31,51,.96),rgba(12,20,36,.96))}
+.tool-row,.asset-item{transition:border-color .18s ease,background .18s ease}
+.tool-row:hover,.asset-item:hover{border-color:#405879;background:#111f35}
+.app-drawer{backdrop-filter:blur(18px);background:rgba(10,18,33,.97)}
+.drawer-backdrop{backdrop-filter:blur(5px)}
+@media(max-width:600px){.shell{padding:14px}.dashboard{padding:34px 0}.welcome-row h1{font-size:30px;overflow-wrap:anywhere}.profile-setup{padding:17px}.metric-card{padding:17px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
