@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       args: [id, identity.uid, url, encryptSecret(secret)]
     });
     await recordAuditEvent(identity.uid, identity.uid, "webhook.created", { webhookId: id });
-    return NextResponse.json({ id, url, secret, warning: "Copy this signing secret now. It cannot be displayed again. Event delivery is not yet implemented, so this endpoint will not receive payment events." }, { status: 201 });
+    return NextResponse.json({ id, url, secret, warning: "Copy this signing secret now. It cannot be displayed again. This endpoint receives notification.received metadata only; it never receives payment-confirmed events." }, { status: 201 });
   } catch (error) {
     return fail(error);
   }
@@ -94,7 +94,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Webhook endpoint not found." }, { status: 404 });
     }
     if (typeof body.enabled !== "boolean") throw new WebhookInputError("Provide an enabled state or request secret rotation.");
-    if (body.enabled === true) return NextResponse.json({ error: "Webhook delivery is not implemented yet. This endpoint cannot be enabled." }, { status: 409 });
+    if (body.enabled === true && (process.env.WEBHOOK_DISPATCH_SECRET || "").length < 32) return NextResponse.json({ error: "Webhook delivery is not configured yet. Set WEBHOOK_DISPATCH_SECRET and deploy the scheduled dispatcher first." }, { status: 503 });
     const result = await getTurso().execute({
       sql: "UPDATE webhook_endpoints SET enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
       args: [body.enabled ? 1 : 0, id, identity.uid]
