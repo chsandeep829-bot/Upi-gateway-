@@ -69,6 +69,7 @@ export async function POST(request: Request) {
         description
       });
     }
+    const created = String(order.id) === proposedId;
     return NextResponse.json({
       order: {
         id: order.id,
@@ -78,8 +79,15 @@ export async function POST(request: Request) {
         mode: "test",
         paymentInitiated: false,
         createdAt: order.created_at
+      },
+      idempotentReplay: !created
+    }, {
+      status: created ? 201 : 200,
+      headers: {
+        "X-RateLimit-Limit": String(rate.limit),
+        "X-RateLimit-Remaining": String(rate.remaining)
       }
-    }, { status: 201 });
+    });
   } catch (error) {
     return errorResponse(error);
   }
@@ -114,6 +122,11 @@ export async function GET(request: Request) {
         paymentInitiated: false,
         createdAt: order.created_at,
         updatedAt: order.updated_at
+      }
+    }, {
+      headers: {
+        "X-RateLimit-Limit": String(rate.limit),
+        "X-RateLimit-Remaining": String(rate.remaining)
       }
     });
   } catch (error) {
