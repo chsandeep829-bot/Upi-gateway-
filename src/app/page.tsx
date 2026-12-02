@@ -3,13 +3,13 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
+import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, Download, KeyRound, LayoutDashboard, Link2, LogOut, Menu, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links";
+type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "connect-app";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -107,6 +107,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
+          <button type="button" onClick={() => navigate("connect-app")}><Smartphone size={17}/> Connect App</button>
           <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
           <button type="button" onClick={() => navigate("upi")}><CreditCard size={17}/> UPI details</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
@@ -163,7 +164,7 @@ export default function Home() {
             <section className="listener-home-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
               <div className="listener-copy"><div className="eyebrow">ANDROID COMPANION APP</div><h2>Notification Listener</h2><p>Use the separate UPI Gateway Listener app to select which installed apps may share notification previews. Previews remain on the phone unless a separate sync feature is deliberately added.</p><div className="listener-status"><span className="status-dot"/>Separate Android app · pairing/sync not connected yet</div></div>
-              <button className="listener-open" onClick={() => navigate("tools")}>View activity <ArrowUpRight size={15}/></button>
+              <button className="listener-open" onClick={() => navigate("connect-app")}>Connect app <ArrowUpRight size={15}/></button>
             </section>
             <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Payment status safety</strong><p>Notification previews are informational only. They can be delayed, incomplete or spoofed, so this dashboard will not treat a notification by itself as verified payment or mark an order paid from it.</p></div></div>
           </>}
@@ -200,6 +201,31 @@ export default function Home() {
           {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Review payment links, transactions, private files and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="operations" activeTab="links" onTabChange={() => {}} /></>}
           {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and webhook settings, and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
+          {view === "connect-app" && <section className="profile-page connect-app-page">
+            <div className="eyebrow">ANDROID COMPANION</div>
+            <h1>Connect App</h1>
+            <p>Install the UPI Gateway Notification Listener on your Android device, sign in with the same Firebase account, and choose which apps may send notification event metadata to this merchant workspace.</p>
+            <div className="listener-home-card">
+              <div className="listener-icon"><Smartphone size={23}/></div>
+              <div className="listener-copy">
+                <div className="eyebrow">RELEASE APK</div>
+                <h2>UPI Gateway Notification Listener</h2>
+                <p>Download the signed Android release from the project’s GitHub Release.</p>
+                <div className="listener-status"><span className="status-dot"/>Release asset: app-release.apk</div>
+              </div>
+              <a className="listener-open" href="https://github.com/chsandeep829-bot/Upi-gateway-/releases/download/Upi/app-release.apk" target="_blank" rel="noreferrer"><Download size={15}/> Download APK</a>
+            </div>
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Before connecting</strong><p>Only install APKs from a release you trust. Android may ask you to approve installation from your browser or file manager.</p></div></div>
+            <div className="home-section-heading"><div><div className="eyebrow">SETUP GUIDE</div><h2>Connect your device</h2></div></div>
+            <div className="tool-content">
+              <div className="tool-row"><div><strong>1. Install the APK</strong><p>Download app-release.apk and complete Android’s installation prompts.</p></div></div>
+              <div className="tool-row"><div><strong>2. Sign in</strong><p>Open the listener app and sign in with the same Firebase account used for this merchant dashboard.</p></div></div>
+              <div className="tool-row"><div><strong>3. Select source apps</strong><p>Choose the installed apps whose notification event metadata you want to sync, then save your selection.</p></div></div>
+              <div className="tool-row"><div><strong>4. Grant notification access</strong><p>Enable UPI Gateway Listener in Android Settings when prompted, then return to the app.</p></div></div>
+              <div className="tool-row"><div><strong>5. Check incoming events</strong><p>Return to Transactions & tools and review Android notification events.</p></div></div>
+            </div>
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment status</strong><p>The current integration uploads app/package metadata, source category, device ID and timestamps—not notification message text. A notification is not proof of payment and cannot mark an order as paid.</p></div></div>
+          </section>}
         </section>
       )}
       <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
