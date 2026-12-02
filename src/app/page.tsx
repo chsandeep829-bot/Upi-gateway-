@@ -50,6 +50,8 @@ export default function Home() {
   const [pairingCode, setPairingCode] = useState("");
   const [pairingBusy, setPairingBusy] = useState(false);
   const [pairingMessage, setPairingMessage] = useState("");
+  const [pairedDeviceCount, setPairedDeviceCount] = useState(0);
+  const [deviceStatusMessage, setDeviceStatusMessage] = useState("");
 
   useEffect(() => {
     if (!auth) { setLoading(false); return; }
@@ -111,6 +113,20 @@ export default function Home() {
       setPairingMessage(err instanceof Error ? err.message : "Could not generate a pairing code.");
     } finally {
       setPairingBusy(false);
+    }
+  }
+
+  async function refreshPairingStatus() {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/notification/pair", { headers: { Authorization: "Bearer " + token } });
+      const data = await response.json() as { devices?: { deviceId: string; lastSeenAt: string }[]; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not check device status.");
+      setPairedDeviceCount(data.devices?.length || 0);
+      setDeviceStatusMessage(data.devices?.length ? "Connected device found. Last activity: " + new Date(data.devices[0].lastSeenAt).toLocaleString() : "No notification listener device is paired yet.");
+    } catch (err) {
+      setDeviceStatusMessage(err instanceof Error ? err.message : "Could not check device status.");
     }
   }
 
@@ -241,6 +257,10 @@ export default function Home() {
               <button className="listener-open" type="button" onClick={generatePairingCode} disabled={pairingBusy}>{pairingBusy ? "Generating…" : "Generate code"}</button>
             </div>
             <p className="hint">Codes expire after 5 minutes, work once, and are protected by server-side attempt limits. Generating another code invalidates the previous unused code.</p>
+            <div className="tool-row">
+              <div><strong>Device connection status</strong><p>{pairedDeviceCount > 0 ? "Connected" : "Not connected"}{deviceStatusMessage ? " · " + deviceStatusMessage : ""}</p></div>
+              <button type="button" className="signout" onClick={refreshPairingStatus}>Check status</button>
+            </div>
             <h1>Connect App</h1>
             <p>Install the UPI Gateway Notification Listener on your Android device, pair it with the one-time code above, and choose which apps may send notification event metadata to this merchant workspace.</p>
             <div className="listener-home-card">
