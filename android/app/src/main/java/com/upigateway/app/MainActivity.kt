@@ -82,7 +82,8 @@ private fun GatewayApp() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var upiPackages by remember { mutableStateOf("") }
-    var providerPackages by remember { mutableStateOf("") }\n    var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }\n    var showAppPicker by remember { mutableStateOf(false) }\n    var pickerCategory by remember { mutableStateOf("upi") }\n    var pickerSelection by remember { mutableStateOf(setOf<String>()) }
+    var providerPackages by remember { mutableStateOf("") }
+    var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }\n    var showAppPicker by remember { mutableStateOf(false) }\n    var pickerCategory by remember { mutableStateOf("upi") }\n    var pickerSelection by remember { mutableStateOf(setOf<String>()) }
     var status by remember { mutableStateOf("Sign in to connect your merchant account.") }
     var busy by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("gateway_sources", android.content.Context.MODE_PRIVATE) }
@@ -199,6 +200,10 @@ private fun GatewayApp() {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Notification Listener", style = MaterialTheme.typography.titleLarge)
                             Text("Choose installed apps separately for UPI and payment-provider notifications.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { openAppPicker("upi") }, modifier = Modifier.weight(1f)) { Text("Choose UPI apps") }
+                                Button(onClick = { openAppPicker("provider") }, modifier = Modifier.weight(1f)) { Text("Choose provider apps") }
+                            }
                             OutlinedTextField(
                                 upiPackages, { upiPackages = it },
                                 label = { Text("UPI app package names (comma separated)") },
