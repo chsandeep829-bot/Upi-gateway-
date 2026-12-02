@@ -25,7 +25,8 @@ try {
     "0004_merchant_upi_details.sql",
     "0005_disable_webhooks_until_delivery.sql",
     "0006_payment_links.sql",
-    "0007_notification_webhooks.sql"
+    "0007_notification_webhooks.sql",
+    "0008_notification_device_pairing.sql"
   ];
 
   for (const filename of migrations) {
