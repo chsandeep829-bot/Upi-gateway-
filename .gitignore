@@ -6,3 +6,8 @@ out/
 .env.*.local
 .DS_Store
 *.log
+
+# Cloudflare OpenNext build output
+.open-next/
+.wrangler/
+cloudflare-env.d.ts
