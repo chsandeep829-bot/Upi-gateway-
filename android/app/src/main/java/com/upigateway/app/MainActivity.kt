@@ -85,6 +85,7 @@ private fun GatewayApp() {
     var providerPackages by remember { mutableStateOf("") }
     var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }
     var showAppPicker by remember { mutableStateOf(false) }
+    var showUpiTestDialog by remember { mutableStateOf(false) }
     var pickerCategory by remember { mutableStateOf("upi") }
     var pickerSelection by remember { mutableStateOf(setOf<String>()) }
     var status by remember { mutableStateOf("Sign in to connect your merchant account.") }
@@ -201,6 +202,16 @@ private fun GatewayApp() {
 
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Pay by UPI App", style = MaterialTheme.typography.titleLarge)
+                            Text("Test-mode preview for the checkout experience. External UPI app handoff and money transfers are disabled.")
+                            Button(onClick = { showUpiTestDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Pay by UPI App · Test Mode")
+                            }
+                        }
+                    }
+
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Notification Listener", style = MaterialTheme.typography.titleLarge)
                             Text("Choose installed apps separately for UPI and payment-provider notifications.")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,6 +267,18 @@ private fun GatewayApp() {
 
                 Spacer(Modifier.height(4.dp))
                 Text(status, style = MaterialTheme.typography.bodyMedium)
+                if (showUpiTestDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showUpiTestDialog = false },
+                        title = { Text("UPI app payment preview") },
+                        text = {
+                            Text("This is a test-mode preview only. No UPI app will be opened, no payment request will be created, and no money will be transferred. A return from an app or a notification is not proof of payment.")
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showUpiTestDialog = false }) { Text("Close preview") }
+                        }
+                    )
+                }
                 if (showAppPicker) {
                     AlertDialog(
                         onDismissRequest = { showAppPicker = false },
