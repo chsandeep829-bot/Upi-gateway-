@@ -5,11 +5,11 @@ import { verifyApiKey } from "@/lib/crypto";
 
 export async function authenticateTestApiKey(request: Request) {
   const authorization = request.headers.get("authorization") || "";
-  const match = authorization.match(/^Bearer (upg_test_[A-Za-z0-9_-]{30,80})$/);
+  const match = authorization.match(/^Bearer (UPI_GATEWAY_TEST_[A-Za-z0-9_-]{30,80})$/);
   if (!match) throw new Error("UNAUTHORIZED");
 
   const rawKey = match[1];
-  const prefix = rawKey.slice(0, 16);
+  const prefix = rawKey.slice(0, 24);
   const result = await getTurso().execute({
     sql: "SELECT id, merchant_uid, key_hash FROM api_keys WHERE key_prefix = ? AND revoked_at IS NULL LIMIT 5",
     args: [prefix]
