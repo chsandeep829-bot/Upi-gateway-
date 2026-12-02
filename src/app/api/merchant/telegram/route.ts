@@ -4,6 +4,7 @@ import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
 import { recordAuditEvent } from "@/lib/audit";
+import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 
 export const runtime = "nodejs";
 
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
+    await ensureMerchantRecord(identity);
     const body = await request.json() as { chatId?: unknown; botToken?: unknown };
     const chatId = validateChatId(body.chatId);
     const botToken = validateBotToken(body.botToken);
