@@ -38,7 +38,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const identity = await verifyFirebaseBearer(request);
+    const identity = await verifyNotificationIdentity(request);
     const body = await request.json() as Record<string, unknown>;
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     if (!UUID_PATTERN.test(deviceId)) return NextResponse.json({ error: "A valid deviceId is required." }, { status: 400 });
