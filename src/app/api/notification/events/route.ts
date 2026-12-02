@@ -117,7 +117,7 @@ export async function GET(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
     const result = await getTurso().execute({
-      sql: `SELECT event_id, device_id, category, package_name, posted_at, created_at, match_status
+      sql: `SELECT event_id, device_id, category, package_name, posted_at, amount_minor, created_at, match_status
             FROM notification_events
             WHERE merchant_uid = ?
             ORDER BY created_at DESC
@@ -131,6 +131,7 @@ export async function GET(request: Request) {
         category: String(row.category),
         packageName: String(row.package_name),
         postedAt: Number(row.posted_at),
+        amountMinor: row.amount_minor === null || row.amount_minor === undefined ? null : Number(row.amount_minor),
         receivedAt: String(row.created_at),
         matchStatus: String(row.match_status || "UNMATCHED")
       }))
