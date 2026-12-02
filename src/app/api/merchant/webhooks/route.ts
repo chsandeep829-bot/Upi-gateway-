@@ -4,6 +4,7 @@ import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
 import { recordAuditEvent } from "@/lib/audit";
+import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 
 export const runtime = "nodejs";
 
@@ -36,6 +37,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
+    await ensureMerchantRecord(identity);
     const body = await request.json() as { url?: unknown };
     const url = validateWebhookUrl(body.url);
     const id = randomUUID();
@@ -45,8 +47,11 @@ export async function POST(request: Request) {
       args: [id, identity.uid, url, encryptSecret(secret)]
     });
     await recordAuditEvent(identity.uid, identity.uid, "webhook.created", { webhookId: id });
-    return NextResponse.json({ id, url, secret, warning: "Copy this signing secret now. It cannot be displayed again. Webhook delivery is not enabled until event delivery is implemented." }, { status: 201 });
-  } catch (error) { return fail(error); }
+    return NextResponse.json({ id, url, secret, warning: "Copy this signing secret now. It cannot be displayed again. Event delivery is not yet implemented, so this endpoint will not receive payment events." }, { status: 201 });
+  } catch (error) {
+    console.error("Webhook endpoint creation failed:", error);
+    return fail(error);
+  }
 }
 
 export async function PATCH(request: Request) {
