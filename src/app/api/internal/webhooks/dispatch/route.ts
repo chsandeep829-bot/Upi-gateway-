@@ -9,12 +9,12 @@ export const maxDuration = 20;
 function isAllowedDestination(raw: string): URL | null {
   try {
     const url = new URL(raw);
-    const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
     if (url.protocol !== "https:" || url.username || url.password || url.port && url.port !== "443" || url.hash) return null;
     if (!host.includes(".") || host === "localhost" || host.endsWith(".localhost") ||
         host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".test") ||
         host.endsWith(".invalid") || host.endsWith(".example") || host.includes(":") ||
-        /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)) return null;
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return null;
     return url;
   } catch { return null; }
 }
