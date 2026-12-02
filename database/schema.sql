@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS merchants (
   contact_name TEXT NOT NULL DEFAULT '',
   contact_email TEXT NOT NULL,
   website TEXT NOT NULL DEFAULT '',
+  upi_id TEXT NOT NULL DEFAULT '',
+  public_merchant_id TEXT UNIQUE,
+  payment_merchant_name TEXT NOT NULL DEFAULT '',
   country TEXT NOT NULL DEFAULT 'IN',
   currency TEXT NOT NULL DEFAULT 'INR',
   onboarding_status TEXT NOT NULL DEFAULT 'profile_incomplete'
