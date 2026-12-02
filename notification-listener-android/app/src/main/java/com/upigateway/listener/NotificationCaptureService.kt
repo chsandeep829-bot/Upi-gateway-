@@ -47,6 +47,8 @@ class NotificationCaptureService : NotificationListenerService() {
         val eventId = UUID.randomUUID().toString()
         val metadata = JSONObject()
             .put("eventId", eventId)
+            // Stable across WorkManager retries; the server enforces device/event_uid uniqueness.
+            .put("eventUid", eventId)
             .put("deviceId", deviceId)
             .put("packageName", packageName)
             .put("sourceType", "upi")
