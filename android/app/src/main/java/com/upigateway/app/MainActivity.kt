@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,7 +55,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-class MainActivity : ComponentActivity() {
+private data class InstalledApp(val packageName: String, val label: String)\n\nclass MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (FirebaseApp.getApps(this).isEmpty() && !BuildConfig.FIREBASE_API_KEY.startsWith("CONFIGURE_")) {
@@ -75,7 +80,7 @@ private fun GatewayApp() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var upiPackages by remember { mutableStateOf("") }
-    var providerPackages by remember { mutableStateOf("") }
+    var providerPackages by remember { mutableStateOf("") }\n    var installedApps by remember { mutableStateOf(emptyList<InstalledApp>()) }\n    var showAppPicker by remember { mutableStateOf(false) }\n    var pickerCategory by remember { mutableStateOf("upi") }\n    var pickerSelection by remember { mutableStateOf(setOf<String>()) }
     var status by remember { mutableStateOf("Sign in to connect your merchant account.") }
     var busy by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("gateway_sources", android.content.Context.MODE_PRIVATE) }
@@ -84,6 +89,23 @@ private fun GatewayApp() {
         .map { it.trim() }
         .filter { it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) }
         .toSet()
+
+    fun openAppPicker(category: String) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION")
+        val apps = context.packageManager.queryIntentActivities(launcherIntent, 0)
+            .mapNotNull { info ->
+                val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
+                if (packageName == context.packageName) return@mapNotNull null
+                InstalledApp(packageName, info.loadLabel(context.packageManager).toString())
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+        installedApps = apps
+        pickerCategory = category
+        pickerSelection = packageSet(if (category == "upi") upiPackages else providerPackages)
+        showAppPicker = true
+    }
 
     LaunchedEffect(currentUser?.uid) {
         upiPackages = prefs.getStringSet("upi_packages", emptySet()).orEmpty().joinToString(", ")
@@ -174,7 +196,7 @@ private fun GatewayApp() {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Notification Listener", style = MaterialTheme.typography.titleLarge)
-                            Text("Choose package names manually. UPI apps and payment-provider apps are stored separately.")
+                            Text("Choose installed apps separately for UPI and payment-provider notifications.")
                             OutlinedTextField(
                                 upiPackages, { upiPackages = it },
                                 label = { Text("UPI app package names (comma separated)") },
@@ -224,6 +246,44 @@ private fun GatewayApp() {
 
                 Spacer(Modifier.height(4.dp))
                 Text(status, style = MaterialTheme.typography.bodyMedium)
+                if (showAppPicker) {
+                    AlertDialog(
+                        onDismissRequest = { showAppPicker = false },
+                        title = { Text(if (pickerCategory == "upi") "Choose UPI apps" else "Choose payment-provider apps") },
+                        text = {
+                            Column(Modifier.heightIn(max = 420.dp)) {
+                                Text("Select only apps you explicitly want the listener to monitor.")
+                                LazyColumn {
+                                    items(installedApps, key = { it.packageName }) { app ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Checkbox(
+                                                checked = app.packageName in pickerSelection,
+                                                onCheckedChange = { checked ->
+                                                    pickerSelection = if (checked) pickerSelection + app.packageName else pickerSelection - app.packageName
+                                                }
+                                            )
+                                            Column(Modifier.padding(top = 8.dp)) {
+                                                Text(app.label, style = MaterialTheme.typography.bodyMedium)
+                                                Text(app.packageName, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val selected = pickerSelection.sorted().joinToString(", ")
+                                if (pickerCategory == "upi") upiPackages = selected else providerPackages = selected
+                                showAppPicker = false
+                            }) { Text("Use selected apps") }
+                        },
+                        dismissButton = { TextButton(onClick = { showAppPicker = false }) { Text("Cancel") } }
+                    )
+                }
                 Text("A notification is not proof of payment. Never use listener events to mark an order paid; require verified provider confirmation.", style = MaterialTheme.typography.bodySmall)
             }
         }
