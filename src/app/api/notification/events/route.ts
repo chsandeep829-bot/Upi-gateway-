@@ -22,6 +22,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid notification metadata." }, { status: 400 });
     }
 
+    if (identity.device && identity.deviceId !== deviceId) return NextResponse.json({ error: "This device can only upload its own notification events." }, { status: 403 });
+
     const db = getTurso();
     const allowed = await db.execute({
       sql: "SELECT id FROM notification_sources WHERE merchant_uid = ? AND device_id = ? AND category = ? AND package_name = ? AND enabled = 1 LIMIT 1",
