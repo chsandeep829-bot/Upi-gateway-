@@ -30,7 +30,8 @@ try {
     "0008_notification_device_pairing.sql",
     "0009_notification_pairing_rate_limits.sql",
     "0010_notification_reconciliation.sql",
-    "0011_android_generated_device_pairing.sql"
+    "0011_android_generated_device_pairing.sql",
+    "0012_telegram_alert_destinations.sql"
   ];
 
   for (const filename of migrations) {
