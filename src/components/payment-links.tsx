@@ -5,8 +5,8 @@ import { auth } from "@/lib/firebase";
 import { Copy, ExternalLink, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 type PaymentLink = {
-  id: string; url: string; amountMinor: number; currency: string; customerName: string;
-  description: string; status: "active" | "cancelled" | "expired"; expiresAt: string; createdAt: string;
+  id: string; orderRef: string; url: string; amountMinor: number; currency: string; customerName: string;
+  description: string; status: "active" | "cancelled" | "expired"; verificationStatus: string; expiresAt: string; createdAt: string;
 };
 
 async function api<T>(method = "GET", body?: unknown): Promise<T> {
@@ -34,6 +34,7 @@ export default function PaymentLinks() {
   const [description, setDescription] = useState("");
   const [expiry, setExpiry] = useState("24");
   const [newUrl, setNewUrl] = useState("");
+  const [newOrderRef, setNewOrderRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -57,14 +58,15 @@ export default function PaymentLinks() {
     if (!Number.isFinite(numericAmount) || Math.round(numericAmount * 100) < 100 || Math.round(numericAmount * 100) > 100000000) {
       setError("Enter an amount from ₹1 to ₹10,00,000."); return;
     }
-    setBusy(true); setError(""); setNotice(""); setNewUrl("");
+    setBusy(true); setError(""); setNotice(""); setNewUrl(""); setNewOrderRef("");
     try {
       const expiresAt = new Date(Date.now() + Number(expiry) * 60 * 60 * 1000).toISOString();
-      const result = await api<{ link: PaymentLink; mode: string }> ("POST", {
+      const result = await api<{ link: PaymentLink; mode: string }>("POST", {
         amountMinor: Math.round(numericAmount * 100), customerName, description, expiresAt
       });
       setNewUrl(result.link.url);
-      setNotice("Payment link created. Share this URL with the customer.");
+      setNewOrderRef(result.link.orderRef);
+      setNotice("Payment link created. Share this URL and reference with the customer.");
       setAmount(""); setCustomerName(""); setDescription("");
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create payment link."); }
@@ -92,10 +94,10 @@ export default function PaymentLinks() {
     </form>
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
-    {newUrl && <div className="new-payment-link"><strong>Your new payment link</strong><code>{newUrl}</code><div><button type="button" onClick={() => navigator.clipboard.writeText(newUrl)}><Copy size={14}/> Copy link</button><a href={newUrl} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Preview</a></div></div>}
+    {newUrl && <div className="new-payment-link"><strong>Your new payment link</strong>{newOrderRef && <code>Order reference: {newOrderRef}</code>}<code>{newUrl}</code><div><button type="button" onClick={() => navigator.clipboard.writeText(newUrl)}><Copy size={14}/> Copy link</button><a href={newUrl} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Preview</a></div></div>}
     <div className="payment-link-list-heading"><strong><Link2 size={16}/> Recent payment links</strong><span>{links.length} links</span></div>
     {loading ? <p className="empty-state">Loading payment links…</p> : links.length === 0 ? <p className="empty-state">No payment links yet. Create your first link above.</p> : links.map(link => <article className="payment-link-row" key={link.id}>
-      <div className="payment-link-row-main"><strong>{money(link.amountMinor)}</strong><span>{link.description || link.customerName || "Payment link"}</span><small>{link.customerName ? `Customer: ${link.customerName} · ` : ""}Expires {new Date(link.expiresAt).toLocaleString()}</small><code>{link.url}</code></div>
+      <div className="payment-link-row-main"><strong>{money(link.amountMinor)}</strong><span>{link.description || link.customerName || "Payment link"}</span><small>{link.customerName ? `Customer: ${link.customerName} · ` : ""}Expires {new Date(link.expiresAt).toLocaleString()}</small><small>Order reference: <code>{link.orderRef}</code></small><code>{link.url}</code></div>
       <div className="payment-link-row-actions"><span className={`payment-link-status ${link.status}`}>{link.status}</span><button type="button" title="Copy link" onClick={() => navigator.clipboard.writeText(link.url)}><Copy size={14}/></button><a href={link.url} target="_blank" rel="noreferrer" title="Open checkout link"><ExternalLink size={14}/></a>{link.status === "active" && <button type="button" title="Cancel link" disabled={busy} onClick={() => void cancel(link.id)}><Trash2 size={14}/></button>}</div>
     </article>)}
     <p className="payment-link-safety">Test/instructions mode: links do not initiate payments and never mark an order paid. Live processing requires an authorized payment-provider integration and appropriate business onboarding.</p>
