@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -79,14 +80,14 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, 0, 0)
         }
         brandText.addView(text("UPI GATEWAY", 13, true, cyan))
-        brandText.addView(text("NOTIFICATION FORWARDER", 11, true, muted))
+        brandText.addView(text("SMS & NOTIFICATION FORWARDER", 11, true, muted))
         brand.addView(brandText)
         root.addView(brand, matchWrap())
         space(22)
 
-        root.addView(text("Your alerts.\nYour control.", 31, true, white))
+        root.addView(text("Your messages.\nYour control.", 31, true, white))
         space(7)
-        root.addView(text("Choose which apps this device monitors. Forwarding sends event metadata only; notification text stays on your phone.", 15, false, muted))
+        root.addView(text("Choose which apps this device monitors. Notification content stays on your phone. SMS sharing is manual and always reviewed in your SMS app.", 15, false, muted))
         space(20)
 
         if (prefs.getString("device_token", null).isNullOrBlank()) {
@@ -152,6 +153,17 @@ class MainActivity : Activity() {
                 render()
             }
         }
+
+        space(14)
+
+        card {
+            addView(text("MANUAL SMS SHARING", 11, true, muted))
+            space(8)
+            addView(text("Compose an SMS yourself and review it in your phone's messaging app before sending. This app does not read or silently forward incoming SMS messages.", 13, false, muted))
+            space(12)
+            actionButton("Compose and review SMS", true) { openSmsComposer() }
+        }
+
         space(14)
 
         card {
@@ -209,9 +221,51 @@ class MainActivity : Activity() {
         space(5)
         root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Message text, account details, amounts, UTRs and payment status are never uploaded. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
-        root.addView(text("UPI Gateway • Notification Forwarder • v1.3.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.4.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
+
+
+    private fun openSmsComposer() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val recipient = EditText(this).apply {
+            hint = "Recipient phone number"
+            inputType = InputType.TYPE_CLASS_PHONE
+            singleLine = true
+        }
+        val message = EditText(this).apply {
+            hint = "Write your message"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            gravity = Gravity.TOP
+        }
+        form.addView(recipient, matchWrap())
+        form.addView(message, matchWrap())
+        AlertDialog.Builder(this)
+            .setTitle("Compose SMS")
+            .setMessage("You control the recipient and message. Nothing is sent until you review and tap Send in your SMS app.")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Review in SMS app") { _, _ ->
+                val number = recipient.text.toString().trim()
+                val body = message.text.toString().trim()
+                if (number.isBlank() || body.isBlank()) {
+                    Toast.makeText(this, "Enter a recipient and message first.", Toast.LENGTH_LONG).show()
+                } else {
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(number)}"))
+                        .putExtra("sms_body", body)
+                    try {
+                        startActivity(intent)
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "No SMS app is available on this device.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .show()
+    }
 
     private fun createDevicePairingCode() {
         val random = SecureRandom()
