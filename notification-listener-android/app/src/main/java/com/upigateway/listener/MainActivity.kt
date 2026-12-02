@@ -126,8 +126,7 @@ class MainActivity : Activity() {
                 addView(text("This device is paired with your merchant workspace. Selected-app notification metadata can now sync.", 13, false, muted))
                 space(10)
                 actionButton("Disconnect from gateway", false) {
-                    prefs.edit().remove("device_token").remove("device_id").apply()
-                    render()
+                    disconnectGateway()
                 }
             }
         }
@@ -260,6 +259,34 @@ class MainActivity : Activity() {
                     codeInput.error = failure ?: "Verification failed. Check your code."
                     Toast.makeText(this, failure ?: "Verification failed. Check your code.", Toast.LENGTH_LONG).show()
                 }
+            }
+        }
+    }
+
+
+    private fun disconnectGateway() {
+        val token = prefs.getString("device_token", null)
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                if (!token.isNullOrBlank()) {
+                    val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection)
+                    try {
+                        connection.requestMethod = "POST"
+                        connection.connectTimeout = 10000
+                        connection.readTimeout = 10000
+                        connection.doOutput = true
+                        connection.setRequestProperty("Authorization", "Device " + token)
+                        connection.setRequestProperty("Content-Type", "application/json")
+                        connection.outputStream.use { it.write(JSONObject().put("action", "revoke").toString().toByteArray(Charsets.UTF_8)) }
+                        connection.responseCode
+                    } finally { connection.disconnect() }
+                }
+            } catch (error: Exception) {
+                android.util.Log.w("GatewayPairing", "Remote device revocation could not be confirmed", error)
+            }
+            runOnUiThread {
+                prefs.edit().remove("device_token").remove("device_id").apply()
+                render()
             }
         }
     }
