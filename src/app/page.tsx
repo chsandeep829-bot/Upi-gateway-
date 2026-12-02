@@ -47,6 +47,9 @@ export default function Home() {
   const [profileMessage, setProfileMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<View>("overview");
+  const [pairingCode, setPairingCode] = useState("");
+  const [pairingBusy, setPairingBusy] = useState(false);
+  const [pairingMessage, setPairingMessage] = useState("");
 
   useEffect(() => {
     if (!auth) { setLoading(false); return; }
@@ -86,6 +89,29 @@ export default function Home() {
     setError(""); setBusy(true);
     try { await signInWithGoogle(); }
     catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
+  }
+
+  async function generatePairingCode() {
+    if (!user) return;
+    setPairingBusy(true);
+    setPairingMessage("");
+    setPairingCode("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/notification/pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "create" })
+      });
+      const data = await response.json() as { code?: string; error?: string };
+      if (!response.ok || !data.code) throw new Error(data.error || "Could not generate a pairing code.");
+      setPairingCode(data.code);
+      setPairingMessage("Code generated. Enter it in the Android Notification Listener within 5 minutes. It can be used only once.");
+    } catch (err) {
+      setPairingMessage(err instanceof Error ? err.message : "Could not generate a pairing code.");
+    } finally {
+      setPairingBusy(false);
+    }
   }
 
   function navigate(next: View) { setView(next); setMenuOpen(false); }
@@ -203,8 +229,20 @@ export default function Home() {
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "connect-app" && <section className="profile-page connect-app-page">
             <div className="eyebrow">ANDROID COMPANION</div>
+            <div className="listener-home-card pairing-card">
+              <div className="listener-icon"><KeyRound size={23}/></div>
+              <div className="listener-copy">
+                <div className="eyebrow">SECURE DEVICE PAIRING</div>
+                <h2>Generate a connection code</h2>
+                <p>Generate a one-time 8-digit code here, then enter it in the Notification Listener app. The listener app does not need a Firebase login.</p>
+                {pairingCode && <div className="pairing-code-display" aria-live="polite"><code>{pairingCode}</code><button type="button" className="signout" onClick={() => navigator.clipboard?.writeText(pairingCode)}>Copy code</button></div>}
+                {pairingMessage && <p className="profile-message" role="status">{pairingMessage}</p>}
+              </div>
+              <button className="listener-open" type="button" onClick={generatePairingCode} disabled={pairingBusy}>{pairingBusy ? "Generating…" : "Generate code"}</button>
+            </div>
+            <p className="hint">Codes expire after 5 minutes, work once, and are protected by server-side attempt limits. Generating another code invalidates the previous unused code.</p>
             <h1>Connect App</h1>
-            <p>Install the UPI Gateway Notification Listener on your Android device, sign in with the same Firebase account, and choose which apps may send notification event metadata to this merchant workspace.</p>
+            <p>Install the UPI Gateway Notification Listener on your Android device, pair it with the one-time code above, and choose which apps may send notification event metadata to this merchant workspace.</p>
             <div className="listener-home-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
               <div className="listener-copy">
@@ -219,7 +257,7 @@ export default function Home() {
             <div className="home-section-heading"><div><div className="eyebrow">SETUP GUIDE</div><h2>Connect your device</h2></div></div>
             <div className="tool-content">
               <div className="tool-row"><div><strong>1. Install the APK</strong><p>Download app-release.apk and complete Android’s installation prompts.</p></div></div>
-              <div className="tool-row"><div><strong>2. Sign in</strong><p>Open the listener app and sign in with the same Firebase account used for this merchant dashboard.</p></div></div>
+              <div className="tool-row"><div><strong>2. Pair your device</strong><p>Generate an 8-digit code above, open the listener app, enter the code and tap Verify and connect. The code is single-use and expires in 5 minutes.</p></div></div>
               <div className="tool-row"><div><strong>3. Select source apps</strong><p>Choose the installed apps whose notification event metadata you want to sync, then save your selection.</p></div></div>
               <div className="tool-row"><div><strong>4. Grant notification access</strong><p>Enable UPI Gateway Listener in Android Settings when prompted, then return to the app.</p></div></div>
               <div className="tool-row"><div><strong>5. Check incoming events</strong><p>Return to Transactions & tools and review Android notification events.</p></div></div>
