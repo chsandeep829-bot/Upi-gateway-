@@ -56,7 +56,7 @@ export default function Home() {
         getMerchantProfile(currentUser.uid).then((profile) => {
           if (profile) { setBusinessName(profile.businessName); setWebsite(profile.website); setUpiId(profile.upiId || ""); setMerchantId(profile.merchantId || ""); setPaymentMerchantName(profile.paymentMerchantName || ""); }
         }).catch((err) => setProfileMessage("Could not load saved business details: " + (err instanceof Error ? err.message : "Unknown server error.")));
-      } else { setBusinessName(""); setWebsite(""); setView("overview"); }
+      } else { setBusinessName(""); setWebsite(""); setUpiId(""); setMerchantId(""); setPaymentMerchantName(""); setView("overview"); }
     });
   }, []);
 
