@@ -45,7 +45,7 @@ Fill in the environment variables locally and in the deployment platform. Never 
 3. Allow your deployed application origin in the B2 bucket CORS rules for browser PUT uploads. Generate upload/download presigned URLs on the server with short expirations and validate object ownership and content type.
 4. Do not store payment credentials, UPI PINs, bank passwords, or other payment secrets in object storage.
 
-## Test-only order API
+## Database migrations\n\nApply new SQL migrations to your existing Turso database before deploying code that depends on them. For the test API rate limiter, run `database/migrations/0002_api_rate_limits.sql` once. Fresh databases created from `database/schema.sql` include this table already.\n\n## Test-only order API
 
 The platform includes a deliberately non-payment test adapter. It is useful for validating API authentication, order creation, idempotency, and merchant-scoped retrieval before a provider is selected.
 
@@ -85,7 +85,7 @@ Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. A
 - [x] Connect B2 upload flow to the dashboard and persist uploaded asset metadata
 - [x] Add merchant-scoped test API key authentication and idempotent test-order creation/retrieval
 - [x] Display recent transaction records and security audit activity in the dashboard
-- [ ] Add rate limits and automated integration tests
+- [x] Add per-test-API-key rate limits (60 requests per minute; requires migration 0002)\n- [ ] Add automated integration tests
 
 ### Phase 2 — Payment processing and production readiness
 Provider adapters (sandbox first), real provider order creation/status verification, signed webhook delivery and provider signature verification, transaction ledger, refunds where supported, reconciliation, observability and production validation. The demo order API is not a payment processor and must remain isolated from production payment flows.
