@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook, Eye, EyeOff } from "lucide-react";
+import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook, Eye, EyeOff, Menu, X, UserRound, Settings, FolderOpen, Activity, LayoutDashboard } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 
@@ -43,6 +43,8 @@ export default function Home() {
   const [website, setWebsite] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeToolTab, setActiveToolTab] = useState<"keys" | "providers" | "webhooks">("keys");
 
   useEffect(() => {
     if (!auth) {
@@ -186,7 +188,7 @@ export default function Home() {
             <div><div className="eyebrow">MERCHANT CONSOLE</div><h1>Welcome, {user.displayName || user.email || "Merchant"}</h1><p>Your workspace is ready to configure.</p></div>
             <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
           </div>
-          <section className="profile-setup">
+          <section className="profile-setup" id="merchant-profile">
             <div><div className="eyebrow">MERCHANT ONBOARDING</div><h2>{merchant ? "Business profile" : "Set up your merchant profile"}</h2><p>This creates your workspace profile only. It does not activate payment processing or verify a business with a provider.</p></div>
             <form onSubmit={handleProfileSave} className="profile-form">
               <label className="field-label">Business / project name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={100} required placeholder="Your business name" /></label>
@@ -204,7 +206,7 @@ export default function Home() {
           <div className="grid">
             {cards.map(({ label, detail, icon: Icon }) => <article className="metric-card" key={label}><div className="card-icon"><Icon size={19} /></div><h3>{label}</h3><p>{detail}</p><span className="coming">Setup required</span></article>)}
           </div>
-          <MerchantTools />
+          <MerchantTools activeTab={activeToolTab} onTabChange={setActiveToolTab} />
           <div className="notice"><ShieldCheck size={18} /><div><strong>Payment processing is not enabled</strong><p>This preview does not collect or move money. Connect an approved provider integration and complete required security and compliance checks before production.</p></div></div>
         </section>
       )}
