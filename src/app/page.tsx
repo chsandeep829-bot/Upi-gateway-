@@ -61,8 +61,9 @@ export default function Home() {
             setBusinessName(profile.businessName);
             setWebsite(profile.website);
           }
-        }).catch(() => {
-          setProfileMessage("Could not load your merchant profile. Check Turso and server environment settings.");
+        }).catch((err) => {
+          const detail = err instanceof Error ? err.message : "Unknown server error.";
+          setProfileMessage(`Profile service error: ${detail}`);
         });
       } else {
         setMerchant(null);
@@ -200,7 +201,7 @@ export default function Home() {
           </section>
           <div className="profile-card">
             {user.photoURL && <img src={user.photoURL} alt="" className="avatar" />}
-            <div><strong>{user.displayName || "Merchant account"}</strong><p>{user.email}</p><small>Firebase UID: {user.uid}</small></div>
+            <div><strong>{user.displayName || "Merchant account"}</strong><p>{user.email}</p><small>Securely signed in with Firebase</small></div>
             <span className="connected">Signed in</span>
           </div>
           <div className="grid">
