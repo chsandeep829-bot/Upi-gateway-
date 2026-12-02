@@ -60,7 +60,6 @@ export async function PATCH(request: Request) {
       args: [body.enabled ? 1 : 0, id, identity.uid]
     });
     if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "webhook.updated", { webhookId: id, enabled: body.enabled });
-    if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "webhook.deleted", { webhookId: id });
     return NextResponse.json({ ok: true, changes: Number(result.rowsAffected) });
   } catch (error) { return fail(error); }
 }
@@ -75,6 +74,7 @@ export async function DELETE(request: Request) {
       sql: "DELETE FROM webhook_endpoints WHERE id = ? AND merchant_uid = ?",
       args: [id, identity.uid]
     });
+    if (result.rowsAffected) await recordAuditEvent(identity.uid, identity.uid, "webhook.deleted", { webhookId: id });
     return NextResponse.json({ ok: true, changes: Number(result.rowsAffected) });
   } catch (error) { return fail(error); }
 }
