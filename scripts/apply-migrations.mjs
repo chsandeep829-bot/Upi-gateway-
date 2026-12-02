@@ -17,7 +17,8 @@ try {
 
   const migrations = [
     "0002_api_rate_limits.sql",
-    "0003_upi_gateway_key_prefix.sql"
+    "0003_upi_gateway_key_prefix.sql",
+    "0004_merchant_upi_details.sql"
   ];
   for (const filename of migrations) {
     const migration = await readFile(new URL(`../database/migrations/${filename}`, import.meta.url), "utf8");
