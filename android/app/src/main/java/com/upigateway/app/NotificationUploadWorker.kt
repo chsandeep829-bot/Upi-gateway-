@@ -3,6 +3,8 @@ package com.upigateway.app
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.tasks.await
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -16,15 +18,15 @@ class NotificationUploadWorker(
         val base = BuildConfig.API_BASE_URL.trimEnd('/')
         if (!base.startsWith("https://") || base.contains("YOUR_APP_DOMAIN")) return Result.failure()
 
-        val prefs = applicationContext.getSharedPreferences("gateway_sources", Context.MODE_PRIVATE)
-        val deviceToken = prefs.getString("device_token", null) ?: return Result.failure()
+        val user = FirebaseAuth.getInstance().currentUser ?: return Result.failure()
         return try {
+            val token = user.getIdToken(false).await().token ?: return Result.retry()
             val connection = (URL("$base/api/notification/events").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 12000
                 readTimeout = 12000
                 doOutput = true
-                setRequestProperty("Authorization", "Device $deviceToken")
+                setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Content-Type", "application/json")
             }
             try {
