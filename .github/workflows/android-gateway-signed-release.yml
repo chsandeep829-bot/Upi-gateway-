@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "src/lib/firebase.ts"
       - ".github/workflows/android-gateway-signed-release.yml"
   workflow_dispatch:
 
@@ -27,16 +28,38 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      FIREBASE_API_KEY: ${{ secrets.ANDROID_FIREBASE_API_KEY }}
-      FIREBASE_APP_ID: ${{ secrets.ANDROID_FIREBASE_APP_ID }}
-      FIREBASE_PROJECT_ID: ${{ secrets.ANDROID_FIREBASE_PROJECT_ID }}
-      FIREBASE_SENDER_ID: ${{ secrets.ANDROID_FIREBASE_SENDER_ID }}
-      GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
       API_BASE_URL: ${{ vars.ANDROID_API_BASE_URL }}
 
     steps:
       - name: Checkout exact triggering commit
         uses: actions/checkout@v4
+
+      - name: Load existing Firebase web configuration from repository
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const source = fs.readFileSync('src/lib/firebase.ts', 'utf8');
+          const block = source.match(/const firebaseConfig\\s*=\\s*\\{([\\s\\S]*?)\\n\\};/);
+          if (!block) throw new Error('firebaseConfig was not found in src/lib/firebase.ts');
+          const fields = {
+            FIREBASE_API_KEY: 'apiKey',
+            FIREBASE_APP_ID: 'appId',
+            FIREBASE_PROJECT_ID: 'projectId',
+            FIREBASE_SENDER_ID: 'messagingSenderId'
+          };
+          for (const [envName, key] of Object.entries(fields)) {
+            const match = block[1].match(new RegExp('\\\\b' + key + '\\\\s*:\\\\s*[\\\'"]([^\\\'"]+)[\\\'"]'));
+            if (!match || !match[1] || /replace-me|your-project|CONFIGURE_/i.test(match[1])) {
+              throw new Error('Missing or placeholder Firebase field in src/lib/firebase.ts: ' + key);
+            }
+            fs.appendFileSync(process.env.GITHUB_ENV, envName + '=' + match[1] + '\\n');
+          }
+          // Google OAuth client ID is not part of Firebase's web config. Leave it
+          // unset unless already provided; email/password Firebase auth can still build.
+          NODE
 
       - name: Check signing and app configuration
         shell: bash
@@ -44,7 +67,7 @@ jobs:
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Missing GitHub Actions secret: $name"
+              echo "::error::Missing GitHub Actions signing secret: $name"
               exit 1
             fi
           done
