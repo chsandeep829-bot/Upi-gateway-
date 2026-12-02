@@ -39,7 +39,7 @@ jobs:
           done
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -47,14 +47,16 @@ jobs:
       - name: Accept Android SDK licenses and install build packages
         shell: bash
         run: |
-          set -eu
+          set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           if [[ -z "$SDKMANAGER" ]]; then
             echo "::error::Android SDK command-line tools were not found"
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          # Feed license answers without a pipeline, so yes exiting on a closed
+          # pipe cannot fail the workflow. sdkmanager's own exit code is preserved.
+          "$SDKMANAGER" --licenses < <(yes) >/dev/null
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
