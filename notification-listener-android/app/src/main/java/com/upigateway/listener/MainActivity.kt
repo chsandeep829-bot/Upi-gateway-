@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         space(14)
         root.addView(text("PRIVACY FIRST", 11, true, cyan))
         space(5)
-        root.addView(text("Notification previews can contain private messages, payment details or one-time codes. This version encrypts them on this device and does not upload them. Use only on a device and apps you are authorized to manage.", 12, false, muted))
+        root.addView(text("Common emails, phone numbers, long numbers, UPI IDs and clearly labelled OTP-like values are masked before encrypted local storage. This is a best-effort filter and may not detect every sensitive value. Previews stay on this device and are not uploaded. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
         root.addView(text("UPI Gateway • Notification Listener • v1.0.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
