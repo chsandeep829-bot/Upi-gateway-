@@ -9,7 +9,7 @@ Android companion app for pairing a phone with the UPI Gateway dashboard, monito
 4. Grant Android Notification Access and explicitly select the apps to monitor.
 5. Pause/resume monitoring or disconnect the device at any time.
 
-Only selected-app notification events are captured. Notification previews are redacted and encrypted locally. The gateway receives metadata only: event ID, retry ID, paired device ID, package name, source type and timestamp. Notification titles, message bodies, OTPs, payment amounts, UTRs, account details and payment status are not uploaded.
+Only selected-app notification events are captured. Notification previews are redacted and encrypted locally. The gateway receives metadata only: event ID, retry ID, paired device ID, package name, source type and timestamp. A conservative on-device parser may recognize an incoming amount when a currency amount appears alongside an incoming-payment phrase. If recognized, only the amount in paise and the `INCOMING_UNVERIFIED` label are sent to the configured Telegram destination; raw notification text is never sent. The amount is a notification-derived estimate, not payment verification.
 
 ## SMS sharing
 The **Compose and review SMS** feature opens the device's installed SMS app using Android's SMS composer. The user enters the recipient and message, reviews it, and must tap Send in that app. This app does not request READ_SMS, RECEIVE_SMS or SEND_SMS permissions and does not silently read or forward incoming SMS messages.
@@ -39,6 +39,6 @@ Package name: `com.upigateway.listener`.
 - Optional Telegram Bot API delivery to a private chat or group using a bot token and chat ID configured in the Android app.
 - Optional custom HTTPS webhook with an optional Bearer secret.
 - Destination credentials are encrypted at rest using an AES-GCM key held by Android Keystore.
-- External destinations receive only event ID, device ID, selected app package name and event timestamp. They do not receive notification title/body, previews, OTPs, passwords, payment amounts, UTRs, account identifiers or payment status.
+- Telegram receives event metadata and, only when the conservative local parser recognizes an incoming amount, the amount in paise marked `INCOMING_UNVERIFIED`. Raw notification title/body, previews, OTPs, passwords, UTRs, account identifiers and payment status are never sent. Custom HTTPS webhooks remain metadata-only.
 - Use only a Telegram bot/group and HTTPS endpoint that you own or are authorized to use. Keep bot tokens and webhook secrets private.
-- A successful notification delivery is not payment confirmation. Verify payment independently through an authenticated provider API/webhook.
+- A detected amount can be missed or misclassified because notification wording varies. Telegram labels it NOT VERIFIED. A successful notification delivery is not payment confirmation. Verify payment independently through an authenticated provider API/webhook.
