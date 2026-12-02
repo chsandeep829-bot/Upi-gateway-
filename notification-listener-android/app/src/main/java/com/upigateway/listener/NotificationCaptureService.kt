@@ -3,7 +3,6 @@ package com.upigateway.listener
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import org.json.JSONArray
 import org.json.JSONObject
 
 class NotificationCaptureService : NotificationListenerService() {
@@ -22,10 +21,13 @@ class NotificationCaptureService : NotificationListenerService() {
         val preview = if (lines.isNotBlank()) lines else text
         if (title.isBlank() && preview.isBlank()) return
 
+        // Redact before encryption/storage so the unmasked text is not retained.
+        val safeTitle = PrivacyRedactor.redact(title).take(180)
+        val safePreview = PrivacyRedactor.redact(preview).take(1200)
         val record = JSONObject()
             .put("packageName", packageName)
-            .put("title", title.take(180))
-            .put("preview", preview.take(1200))
+            .put("title", safeTitle)
+            .put("preview", safePreview)
             .put("postedAt", sbn.postTime)
 
         LocalEventStore.append(this, record)
