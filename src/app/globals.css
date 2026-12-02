@@ -186,3 +186,54 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .payment-not-found{margin:70px auto;max-width:600px;text-align:center;color:var(--muted)}
 
 .upi-public-link{width:max-content;max-width:100%;color:#9fc5ff;font-size:11px;text-decoration:none}.upi-public-link:hover{text-decoration:underline}
+
+
+/* Merchant payment-link creation and history */
+.payment-links-panel{margin-top:18px;padding:22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,rgba(17,29,49,.9),rgba(10,19,34,.92))}
+.payment-links-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.payment-links-heading h3{margin:5px 0;font:700 22px 'Space Grotesk'}
+.payment-links-heading p{max-width:650px;margin:0;color:var(--muted);font-size:12px;line-height:1.7}
+.payment-link-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px;padding:17px;border:1px solid #2d4261;border-radius:13px;background:#0b1628}
+.payment-link-form .field-label{display:flex;flex-direction:column;gap:7px;color:#c9d8ee;font-size:12px}
+.payment-link-form input,.payment-link-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#101d31;color:var(--text);font:inherit;font-size:13px}
+.payment-link-wide{grid-column:1/-1}
+.payment-link-submit{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;margin-top:auto}
+.new-payment-link{display:flex;flex-direction:column;gap:9px;margin-top:14px;padding:15px;border:1px solid #426c86;border-radius:12px;background:#102b34}
+.new-payment-link strong{font-size:12px;color:#b6f0d8}
+.new-payment-link code,.payment-link-row-main code{overflow-wrap:anywhere;color:#a9caff;font-size:11px}
+.new-payment-link>div{display:flex;gap:9px;flex-wrap:wrap}
+.new-payment-link button,.new-payment-link a,.payment-link-row-actions button,.payment-link-row-actions a{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #3b5275;border-radius:8px;background:#172a44;color:#dce9ff;font-size:11px;text-decoration:none}
+.payment-link-list-heading{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px;color:#c9d8ee;font-size:12px}
+.payment-link-list-heading strong{display:flex;align-items:center;gap:8px}
+.payment-link-list-heading span{color:var(--muted);font-size:11px}
+.payment-link-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:9px;padding:13px;border:1px solid var(--line);border-radius:11px;background:#0c1729}
+.payment-link-row-main{display:flex;min-width:0;flex-direction:column;gap:5px}
+.payment-link-row-main>strong{font:700 17px 'Space Grotesk'}
+.payment-link-row-main>span{color:#c5d4e9;font-size:12px}
+.payment-link-row-main small{color:var(--muted);font-size:10px}
+.payment-link-row-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.payment-link-status{padding:5px 8px;border-radius:30px;background:#26354c;color:#b9c8dc;font-size:10px;text-transform:capitalize}
+.payment-link-status.active{background:#15382e;color:#a9e8ce}
+.payment-link-status.expired{background:#3a3020;color:#e8cb91}
+.payment-link-status.cancelled{background:#3a252b;color:#e9aeb7}
+.payment-link-safety{margin:17px 0 0;color:#a7b8d0;font-size:11px;line-height:1.7}
+.checkout-amount{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:18px;border:1px solid #3b5e8c;border-radius:14px;background:linear-gradient(110deg,#132b4a,#1b2044)}
+.checkout-amount span{color:#b3c5df;font-size:12px}
+.checkout-amount strong{font:700 27px 'Space Grotesk';color:#f4f7ff}
+.checkout-page .eyebrow{margin-top:22px}
+@media(max-width:640px){.payment-links-panel{padding:15px}.payment-link-form{grid-template-columns:1fr;padding:13px}.payment-link-wide{grid-column:auto}.payment-link-row{align-items:flex-start;flex-direction:column}.payment-link-row-actions{width:100%;flex-wrap:wrap}.payment-links-heading{align-items:center}.payment-links-heading .refresh-button span{display:none}}
+
+
+/* API & Docs developer centre */
+.api-docs-content{display:grid;gap:13px;margin-top:18px}
+.api-doc-card{padding:19px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,rgba(17,29,49,.92),rgba(10,19,34,.94))}
+.api-doc-card h3{margin:4px 0 10px;color:#edf4ff;font:700 17px 'Space Grotesk'}
+.api-doc-card p{margin:8px 0;color:#b8c8df;font-size:12px;line-height:1.75}
+.api-doc-card code{padding:2px 5px;border-radius:5px;background:#0a1424;color:#b8d4ff;font-size:11px;overflow-wrap:anywhere}
+.api-doc-card pre{overflow-x:auto;margin:12px 0;padding:14px;border:1px solid #293f60;border-radius:9px;background:#07111f;color:#c7dcff;font-size:11px;line-height:1.7;white-space:pre}
+.api-doc-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.api-doc-meta span{color:var(--muted);font-size:11px}
+.api-doc-meta code{text-align:right}
+.http-method{display:inline-block;margin-right:7px;padding:3px 7px;border-radius:5px;background:#173d35;color:#a7ebd0;font-size:10px;letter-spacing:.04em}
+.api-doc-warning{display:flex;flex-direction:column;gap:5px;margin:12px 0;padding:12px;border:1px solid #66502d;border-radius:9px;background:#302719;color:#f0d8a5;font-size:12px;line-height:1.65}
+@media(max-width:640px){.api-doc-card{padding:14px}.api-doc-meta{align-items:flex-start;flex-direction:column;gap:5px}.api-doc-meta code{text-align:left}}

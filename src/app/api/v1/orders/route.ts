@@ -9,9 +9,10 @@ export const runtime = "nodejs";
 
 function errorResponse(error: unknown) {
   const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
+  if (!unauthorized) console.error("Test order API request failed:", error);
   return NextResponse.json(
-    { error: unauthorized ? "A valid, active test API key is required." : error instanceof Error ? error.message : "Request failed." },
-    { status: unauthorized ? 401 : 400 }
+    { error: unauthorized ? "A valid, active test API key is required." : "The test order request could not be completed." },
+    { status: unauthorized ? 401 : 500 }
   );
 }
 

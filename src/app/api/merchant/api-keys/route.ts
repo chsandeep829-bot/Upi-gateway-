@@ -40,8 +40,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
     console.error("API key creation failed:", error);
-    const message = error instanceof Error ? error.message : "Unknown server error.";
-    return NextResponse.json({ error: unauthorized ? "Please sign in again." : `Could not create API key: ${message}` }, { status: unauthorized ? 401 : 500 });
+    return NextResponse.json({ error: unauthorized ? "Please sign in again." : "Could not create the test API key. Check server configuration and logs." }, { status: unauthorized ? 401 : 500 });
   }
 }
 

@@ -3,12 +3,13 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, LogOut, Menu, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
+import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
+import PaymentLinks from "@/components/payment-links";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "upi" | "tools";
+type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -103,7 +104,9 @@ export default function Home() {
         <nav className="app-drawer" aria-label="Main navigation">
           <div className="drawer-title">UPI Gateway<span>PAYMENT OPERATIONS</span></div>
           <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
+          <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
+          <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
           <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
           <button type="button" onClick={() => navigate("upi")}><CreditCard size={17}/> UPI details</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
@@ -154,8 +157,8 @@ export default function Home() {
             <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
             <div className="home-shortcuts">
               <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>
-              <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API credentials</strong><small>Manage UPI_GATEWAY keys</small><ArrowUpRight size={16}/></button>
-              <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><Webhook size={19}/></span><strong>Webhooks</strong><small>Manage event endpoints</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API & Docs</strong><small>API keys, webhooks and integration guide</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><Webhook size={19}/></span><strong>Webhook settings</strong><small>Configure endpoint and signing secret</small><ArrowUpRight size={16}/></button>
             </div>
             <section className="listener-home-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
@@ -194,7 +197,9 @@ export default function Home() {
               {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
             </form>
           </section>}
-          {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Manage your API credentials, webhooks, transactions and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools activeTab="keys" onTabChange={() => {}} /></>}
+          {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Review payment links, transactions, private files and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="operations" activeTab="links" onTabChange={() => {}} /></>}
+          {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and webhook settings, and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
+          {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
         </section>
       )}
       <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
