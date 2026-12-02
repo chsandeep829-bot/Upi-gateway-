@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Captures notifications only from apps explicitly selected by the device owner.
- * Preview text is redacted and stored locally; only non-content event metadata
- * is forwarded to the paired dashboard.
+ * Redacted previews stay encrypted on-device. The gateway receives event metadata;
+ * an optional amount-only signal is sent only to the user's configured destination.
  */
 class NotificationCaptureService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -35,7 +35,10 @@ class NotificationCaptureService : NotificationListenerService() {
         val preview = if (lines.isNotBlank()) lines else text
         if (title.isBlank() && preview.isBlank()) return
 
-        // Redact before encryption/storage so the unmasked text is not retained.
+        // Extract a narrow incoming-payment signal locally before redaction.
+        // The raw title/body are never placed in a network payload.
+        val paymentSignal = PaymentNotificationParser.parse(title, preview)
+
         val safeTitle = PrivacyRedactor.redact(title).take(180)
         val safePreview = PrivacyRedactor.redact(preview).take(1200)
         val record = JSONObject()
@@ -43,10 +46,13 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("title", safeTitle)
             .put("preview", safePreview)
             .put("postedAt", sbn.postTime)
-
+        if (paymentSignal != null) {
+            record.put("paymentSignal", paymentSignal.direction)
+                .put("amountMinor", paymentSignal.amountMinor)
+        }
         LocalEventStore.append(this, record)
 
-        // Metadata only: never include title, preview, OTP, amount, UTR or payment status.
+        // Dashboard API receives metadata only. Never upload notification content or amount.
         val eventId = UUID.randomUUID().toString()
         val metadata = JSONObject()
             .put("eventId", eventId)
@@ -67,8 +73,16 @@ class NotificationCaptureService : NotificationListenerService() {
                 .build()
             workManager.enqueueUniqueWork("notification-metadata-$eventId", ExistingWorkPolicy.KEEP, gatewayUpload)
         }
+
+        // Direct Telegram gets only a conservative amount signal (if recognized),
+        // marked unverified. The raw notification text is never forwarded.
+        val externalEvent = JSONObject(metadata.toString())
+        if (paymentSignal != null) {
+            externalEvent.put("paymentSignal", paymentSignal.direction)
+                .put("amountMinor", paymentSignal.amountMinor)
+        }
         val externalUpload = OneTimeWorkRequestBuilder<DestinationDeliveryWorker>()
-            .setInputData(workDataOf("event_json" to metadata.toString()))
+            .setInputData(workDataOf("event_json" to externalEvent.toString()))
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
