@@ -217,6 +217,28 @@ class MainActivity : Activity() {
             }
         }
         space(14)
+        card {
+            addView(text("EXTERNAL DESTINATIONS", 11, true, muted))
+            space(8)
+            val telegramReady = !SecureSettings.get(this@MainActivity, "telegram_bot_token").isNullOrBlank() &&
+                !SecureSettings.get(this@MainActivity, "telegram_chat_id").isNullOrBlank()
+            val webhookReady = !SecureSettings.get(this@MainActivity, "custom_webhook_url").isNullOrBlank()
+            addView(text("Telegram: " + if (telegramReady) "Configured" else "Not configured", 14, true, white))
+            addView(text("HTTPS webhook: " + if (webhookReady) "Configured" else "Not configured", 14, true, white))
+            space(6)
+            addView(text("Only event ID, selected app package and timestamp are sent. Notification text and payment details are excluded.", 12, false, muted))
+            space(12)
+            actionButton("Configure Telegram and HTTPS", true) { configureDestinations() }
+            space(7)
+            actionButton("Clear external destinations", false) {
+                SecureSettings.put(this@MainActivity, "telegram_bot_token", "")
+                SecureSettings.put(this@MainActivity, "telegram_chat_id", "")
+                SecureSettings.put(this@MainActivity, "custom_webhook_url", "")
+                SecureSettings.put(this@MainActivity, "custom_webhook_secret", "")
+                render()
+            }
+        }
+        space(14)
         root.addView(text("PRIVACY FIRST", 11, true, cyan))
         space(5)
         root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Message text, account details, amounts, UTRs and payment status are never uploaded. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
@@ -225,6 +247,52 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun configureDestinations() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        fun field(hintText: String, secret: Boolean = false): EditText = EditText(this).apply {
+            hint = hintText
+            singleLine = true
+            inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_CLASS_TEXT
+        }
+        val botToken = field("Telegram bot token (optional)", true)
+        val chatId = field("Telegram group or chat ID (optional)")
+        val webhook = field("HTTPS webhook URL (optional)")
+        val webhookSecret = field("Webhook bearer secret (optional)", true)
+        botToken.setText(SecureSettings.get(this, "telegram_bot_token").orEmpty())
+        chatId.setText(SecureSettings.get(this, "telegram_chat_id").orEmpty())
+        webhook.setText(SecureSettings.get(this, "custom_webhook_url").orEmpty())
+        webhookSecret.setText(SecureSettings.get(this, "custom_webhook_secret").orEmpty())
+        listOf(botToken, chatId, webhook, webhookSecret).forEach { form.addView(it, matchWrap()) }
+        AlertDialog.Builder(this)
+            .setTitle("External forwarding")
+            .setMessage("Telegram uses your bot token and group/chat ID. The HTTPS endpoint must accept a JSON POST. Only notification metadata is sent—never message text, OTPs, passwords, amounts or UTRs. Use destinations you own or are authorized to configure.")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save securely") { _, _ ->
+                val token = botToken.text.toString().trim()
+                val chat = chatId.text.toString().trim()
+                val endpoint = webhook.text.toString().trim()
+                val secret = webhookSecret.text.toString()
+                if ((token.isBlank()) != chat.isBlank()) {
+                    Toast.makeText(this, "Enter both Telegram token and chat ID, or leave both empty.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                if (endpoint.isNotBlank() && !endpoint.startsWith("https://", true)) {
+                    Toast.makeText(this, "Webhook must use HTTPS.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                SecureSettings.put(this, "telegram_bot_token", token)
+                SecureSettings.put(this, "telegram_chat_id", chat)
+                SecureSettings.put(this, "custom_webhook_url", endpoint)
+                SecureSettings.put(this, "custom_webhook_secret", secret)
+                render()
+            }
+            .show()
+    }
 
     private fun openSmsComposer() {
         val form = LinearLayout(this).apply {
