@@ -47,7 +47,7 @@ Fill in the environment variables locally and in the deployment platform. Never 
 
 ## Database migrations
 
-Apply new SQL migrations to your existing Turso database before deploying code that depends on them. For the test API rate limiter, run `database/migrations/0002_api_rate_limits.sql` once. Fresh databases created from `database/schema.sql` include this table already.
+The Cloudflare deployment workflow automatically applies the additive `0002_api_rate_limits.sql` migration before deploying. For manual setup, run `npm run db:migrate` with `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` set. Fresh databases created from `database/schema.sql` include this table already.
 
 ## Test-only order API
 
