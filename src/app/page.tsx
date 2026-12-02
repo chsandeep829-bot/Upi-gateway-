@@ -7,6 +7,7 @@ import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, Down
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
+import DashboardSnapshot from "@/components/dashboard-snapshot";
 
 type AuthMode = "login" | "register";
 type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "connect-app";
@@ -197,6 +198,7 @@ export default function Home() {
               <div className="home-hero-copy"><span className="home-kicker"><Activity size={14}/> WORKSPACE OVERVIEW</span><h2>Your payments,<br/><span>under control.</span></h2><p>Review payment activity, manage API access and use your Android listener to bring selected app notifications into your workflow.</p><button className="hero-action" onClick={() => navigate("tools")}>Open transactions & tools <ArrowUpRight size={16}/></button></div>
               <div className="hero-visual"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-phone"><div className="phone-speaker"/><BellRing size={30}/><strong>UPI alert</strong><span>Notification listener</span><small>Local preview</small></div><div className="hero-float"><CheckCircle2 size={17}/><span>Activity monitor</span></div></div>
             </div>
+            <DashboardSnapshot />
             <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
             <div className="home-shortcuts">
               <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>
