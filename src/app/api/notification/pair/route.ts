@@ -36,7 +36,78 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
-    if (body.action === "create") {
+
+    if (body.action === "device_create") {
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
+      const deviceToken = typeof body.deviceToken === "string" ? body.deviceToken : "";
+      if (!/^\\d{8}$/.test(code) || !UUID_PATTERN.test(deviceId) || deviceToken.length < 40 || deviceToken.length > 200) {
+        return NextResponse.json({ error: "Invalid pairing request." }, { status: 400 });
+      }
+      const db = getTurso();
+      const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+      const ipHash = hashDeviceCredential("pairing-ip:" + ip);
+      await db.execute({
+        sql: "INSERT INTO notification_pairing_rate_limits (ip_hash, window_started_at, attempts) VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 1) ON CONFLICT(ip_hash) DO UPDATE SET attempts = CASE WHEN window_started_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 minutes') THEN 1 ELSE attempts + 1 END, window_started_at = CASE WHEN window_started_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 minutes') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE window_started_at END",
+        args: [ipHash]
+      });
+      const rate = await db.execute({ sql: "SELECT attempts FROM notification_pairing_rate_limits WHERE ip_hash = ? LIMIT 1", args: [ipHash] });
+      if (Number(rate.rows[0]?.attempts ?? 0) > 10) return NextResponse.json({ created: false, error: "Too many pairing requests. Wait 10 minutes." }, { status: 429 });
+      await db.execute({ sql: "UPDATE notification_device_pairing_requests SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE device_id = ? AND claimed_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')", args: [deviceId] });
+      await db.execute({
+        sql: "INSERT INTO notification_device_pairing_requests (id, device_id, code_hash, token_hash, expires_at) VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now','+5 minutes'))",
+        args: [randomBytes(16).toString("hex"), deviceId, pairingHash(code), hashDeviceCredential(deviceToken)]
+      });
+      return NextResponse.json({ created: true, expiresInSeconds: 300 });
+    }
+
+    if (body.action === "device_status") {
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
+      if (!/^\\d{8}$/.test(code) || !UUID_PATTERN.test(deviceId)) return NextResponse.json({ claimed: false, error: "Invalid pairing request." }, { status: 400 });
+      const db = getTurso();
+      const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+      const ipHash = hashDeviceCredential("pairing-ip:" + ip);
+      await db.execute({
+        sql: "INSERT INTO notification_pairing_rate_limits (ip_hash, window_started_at, attempts) VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 1) ON CONFLICT(ip_hash) DO UPDATE SET attempts = CASE WHEN window_started_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 minutes') THEN 1 ELSE attempts + 1 END, window_started_at = CASE WHEN window_started_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 minutes') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE window_started_at END",
+        args: [ipHash]
+      });
+      const rate = await db.execute({ sql: "SELECT attempts FROM notification_pairing_rate_limits WHERE ip_hash = ? LIMIT 1", args: [ipHash] });
+      if (Number(rate.rows[0]?.attempts ?? 0) > 60) return NextResponse.json({ claimed: false, error: "Too many status checks. Wait 10 minutes." }, { status: 429 });
+      const row = await db.execute({
+        sql: "SELECT claimed_at, expires_at FROM notification_device_pairing_requests WHERE device_id = ? AND code_hash = ? LIMIT 1",
+        args: [deviceId, pairingHash(code)]
+      });
+      if (!row.rows[0]) return NextResponse.json({ claimed: false, expired: true, error: "Pairing code not found. Generate a new code." }, { status: 404 });
+      if (String(row.rows[0].expires_at) <= new Date().toISOString() && !row.rows[0].claimed_at) return NextResponse.json({ claimed: false, expired: true, error: "Pairing code expired. Generate a new code." }, { status: 410 });
+      return NextResponse.json({ claimed: Boolean(row.rows[0].claimed_at) });
+    }
+
+    if (body.action === "claim") {
+      const identity = await verifyFirebaseBearer(request);
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      if (!/^\\d{8}$/.test(code)) return NextResponse.json({ claimed: false, error: "Enter the 8-digit code shown in the Android app." }, { status: 400 });
+      const db = getTurso();
+      const merchant = await db.execute({ sql: "SELECT uid FROM merchants WHERE uid = ? LIMIT 1", args: [identity.uid] });
+      if (!merchant.rows[0]) return NextResponse.json({ claimed: false, error: "Create your merchant profile first." }, { status: 409 });
+      const candidate = await db.execute({
+        sql: "SELECT id, device_id, token_hash FROM notification_device_pairing_requests WHERE code_hash = ? AND merchant_uid IS NULL AND claimed_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now') AND attempts < 5 LIMIT 1",
+        args: [pairingHash(code)]
+      });
+      const pending = candidate.rows[0];
+      if (!pending) return NextResponse.json({ claimed: false, error: "Code not found, expired, or already claimed. Check the Android app and try again." }, { status: 404 });
+      const claimed = await db.execute({
+        sql: "UPDATE notification_device_pairing_requests SET merchant_uid = ?, claimed_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid IS NULL AND claimed_at IS NULL AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+        args: [identity.uid, String(pending.id)]
+      });
+      if (Number(claimed.rowsAffected) !== 1) return NextResponse.json({ claimed: false, error: "This code was claimed already. Generate a new one." }, { status: 409 });
+      await db.execute({
+        sql: "INSERT INTO notification_devices (device_id, merchant_uid, token_hash, device_label) VALUES (?, ?, ?, 'Android Notification Forwarder') ON CONFLICT(device_id) DO UPDATE SET merchant_uid = excluded.merchant_uid, token_hash = excluded.token_hash, device_label = excluded.device_label, paired_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), revoked_at = NULL",
+        args: [String(pending.device_id), identity.uid, String(pending.token_hash)]
+      });
+      return NextResponse.json({ claimed: true, deviceId: String(pending.device_id) });
+    }
+\n    if (body.action === "create") {
       const identity = await verifyFirebaseBearer(request);
       const db = getTurso();
       const merchant = await db.execute({ sql: "SELECT uid FROM merchants WHERE uid = ? LIMIT 1", args: [identity.uid] });
