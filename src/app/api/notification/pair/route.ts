@@ -88,6 +88,14 @@ export async function POST(request: Request) {
       const code = typeof body.code === "string" ? body.code.trim() : "";
       if (!/^\\d{8}$/.test(code)) return NextResponse.json({ claimed: false, error: "Enter the 8-digit code shown in the Android app." }, { status: 400 });
       const db = getTurso();
+      const clientIp = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+      const ipHash = hashDeviceCredential("pairing-ip:" + clientIp);
+      await db.execute({
+        sql: "INSERT INTO notification_pairing_rate_limits (ip_hash, window_started_at, attempts) VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 1) ON CONFLICT(ip_hash) DO UPDATE SET attempts = CASE WHEN window_started_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 minutes') THEN 1 ELSE attempts + 1 END, window_started_at = CASE WHEN window_started_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-10 minutes') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE window_started_at END",
+        args: [ipHash]
+      });
+      const rate = await db.execute({ sql: "SELECT attempts FROM notification_pairing_rate_limits WHERE ip_hash = ? LIMIT 1", args: [ipHash] });
+      if (Number(rate.rows[0]?.attempts ?? 0) > 10) return NextResponse.json({ claimed: false, error: "Too many pairing attempts. Wait 10 minutes." }, { status: 429 });
       const merchant = await db.execute({ sql: "SELECT uid FROM merchants WHERE uid = ? LIMIT 1", args: [identity.uid] });
       if (!merchant.rows[0]) return NextResponse.json({ claimed: false, error: "Create your merchant profile first." }, { status: 409 });
       const candidate = await db.execute({
