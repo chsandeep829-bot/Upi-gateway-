@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "database/**"
+      - "scripts/**"
+      - "README.md"
       - "package.json"
       - "package-lock.json"
       - "next.config.ts"
