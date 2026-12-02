@@ -216,8 +216,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(17), dp(17), dp(17))
             background = rounded(panel, 20)
-            content()
         }
+        targetContainer = box
+        box.content()
         root.addView(box, matchWrap())
         targetContainer = root
     }
