@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { getTurso } from "@/lib/turso";
+import CheckoutStatus from "./CheckoutStatus";
 
 export const runtime = "nodejs";
 
@@ -9,7 +10,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) notFound();
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const result = await getTurso().execute({
-    sql: `SELECT p.id, p.amount_minor, p.currency, p.customer_name, p.description, p.status,
+    sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.customer_name, p.description, p.status,
                  p.expires_at, m.payment_merchant_name, m.public_merchant_id, m.upi_id
           FROM payment_links p JOIN merchants m ON m.uid = p.merchant_uid
           WHERE p.token_hash = ? LIMIT 1`,
@@ -41,8 +42,10 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
         {String(link.customer_name || "") && <div className="payment-detail"><span>Customer</span><strong>{String(link.customer_name)}</strong></div>}
         <div className="payment-detail"><span>Merchant ID</span><strong>{String(link.public_merchant_id)}</strong></div>
         <div className="payment-detail"><span>UPI ID</span><strong>{String(link.upi_id)}</strong></div>
+        <div className="payment-detail"><span>Order reference</span><strong>{String(link.order_ref)}</strong><p className="payment-reference-note">If your UPI app offers a payment note/reference field, you may enter this reference there.</p></div>
         <div className="payment-detail"><span>Link expires</span><strong>{expires} IST</strong></div>
-        <div className="payment-disclaimer"><strong>Instructions only:</strong> This link displays merchant-provided UPI details and an amount. It does not start a UPI transaction, collect money, or confirm payment. Do not treat a screenshot, UTR or notification as proof of settlement; verify directly with the bank or an authorized payment provider.</div>
+        <CheckoutStatus token={token} />
+        <div className="payment-disclaimer"><strong>Instructions only:</strong> This link displays merchant-provided UPI details and an amount. It does not start a UPI transaction, collect money, or confirm payment. A matching notification is provisional only; verify the credit directly with the bank or an authorized payment provider.</div>
       </section>
     </main>
   );
