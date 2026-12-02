@@ -43,3 +43,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // NotificationCaptureService and NotificationMetadataWorker use WorkManager.
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+}
