@@ -25,6 +25,7 @@ import java.util.Date
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences(NotificationCaptureService.PREFS, MODE_PRIVATE) }
     private lateinit var root: LinearLayout
+    private var targetContainer: LinearLayout? = null
     private val bg = Color.rgb(8, 13, 29)
     private val panel = Color.rgb(18, 27, 49)
     private val muted = Color.rgb(157, 174, 204)
@@ -48,6 +49,7 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(24), dp(20), dp(28))
             setBackgroundColor(bg)
         }
+        targetContainer = root
         val scroll = ScrollView(this).apply { clipToPadding = false }
         scroll.addView(root)
         setContentView(scroll)
@@ -146,7 +148,7 @@ class MainActivity : Activity() {
                     entry.addView(text(label + "  •  " + date, 11, true, cyan))
                     entry.addView(text(item.optString("title"), 14, true, white))
                     entry.addView(text(item.optString("preview"), 13, false, muted))
-                    root.addView(entry, matchWrap())
+                    addView(entry, matchWrap())
                     space(8)
                 }
             }
@@ -217,6 +219,7 @@ class MainActivity : Activity() {
             content()
         }
         root.addView(box, matchWrap())
+        targetContainer = root
     }
 
     private fun actionButton(label: String, primary: Boolean, action: () -> Unit) {
@@ -232,7 +235,7 @@ class MainActivity : Activity() {
             stateListAnimator = null
             setOnClickListener { action() }
         }
-        addView(button, matchWrap())
+        (targetContainer ?: root).addView(button, matchWrap())
     }
 
     private fun text(value: String, size: Int, bold: Boolean, color: Int): TextView =
@@ -245,7 +248,7 @@ class MainActivity : Activity() {
         }
 
     private fun space(height: Int) {
-        root.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+        (targetContainer ?: root).addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
