@@ -9,7 +9,7 @@ import java.math.RoundingMode
  */
 object NotificationAmountParser {
     private val amountPattern = Regex(
-        "(?i)(?:₹|\\bINR\\s*|\\bRs\\.?\\s*)([0-9]{1,3}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?|[0-9]+(?:\\.[0-9]{1,2})?)"
+        "(?i)(?:₹|\\bINR\\s*|\\bRs\\.?\\s*)((?:[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3}|[0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)(?:\\.[0-9]{1,2})?)"
     )
 
     fun parseAmountMinor(text: String): Long? {
