@@ -32,7 +32,22 @@ object LocalEventStore {
             val ciphertext = bytes.copyOfRange(12, bytes.size)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(128, iv))
-            JSONArray(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
+            val events = JSONArray(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
+
+            // One-time safety migration: redact previews saved by older versions.
+            var changed = false
+            for (i in 0 until events.length()) {
+                val item = events.optJSONObject(i) ?: continue
+                val safeTitle = PrivacyRedactor.redact(item.optString("title"))
+                val safePreview = PrivacyRedactor.redact(item.optString("preview"))
+                if (safeTitle != item.optString("title") || safePreview != item.optString("preview")) {
+                    item.put("title", safeTitle)
+                    item.put("preview", safePreview)
+                    changed = true
+                }
+            }
+            if (changed) write(context, events)
+            events
         } catch (_: Exception) {
             JSONArray()
         }
