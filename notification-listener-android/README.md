@@ -5,7 +5,7 @@ A separate native Android app for receiving notification previews from apps the 
 ## Privacy behaviour
 - Android Notification Access is granted manually in system settings.
 - Only checked launcher apps are captured.
-- Preview text is stored locally in app-private preferences; this version has no network permission and does not upload previews.
+- Preview text is encrypted on-device using AES-256-GCM with a key held in Android Keystore; this version has no network permission and does not upload previews.
 - Listening can be paused; selected apps can be unchecked; locally stored previews can be cleared.
 - Up to 99 recent preview records are retained.
 - Notifications may contain private messages, payment details, or one-time codes. Use only on a device you own or are authorized to manage, and select only apps whose notifications you are permitted to process.
