@@ -129,9 +129,27 @@ export default function Home() {
   return (
     <main className="shell">
       <header className="topbar">
+        {user && <button className="menu-trigger" type="button" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={19} /></button>}
         <a className="brand" href="#"><span className="brand-mark">U</span><span>UPI<span className="muted"> Gateway</span></span></a>
         <span className="status"><i /> Developer preview</span>
       </header>
+      {user && menuOpen && <>
+        <button className="drawer-backdrop" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />
+        <nav className="app-drawer" aria-label="Merchant navigation">
+          <div className="drawer-title">UPI Gateway<span>MERCHANT WORKSPACE</span></div>
+          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("dashboard-overview")?.scrollIntoView({ behavior: "smooth" }); }}><LayoutDashboard size={17}/> Overview</button>
+          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("merchant-profile")?.scrollIntoView({ behavior: "smooth" }); }}><UserRound size={17}/> Business profile</button>
+          <div className="drawer-label">DEVELOPER TOOLS</div>
+          <button type="button" onClick={() => { setActiveToolTab("keys"); setMenuOpen(false); document.getElementById("integration-management")?.scrollIntoView({ behavior: "smooth" }); }}><KeyRound size={17}/> API credentials</button>
+          <button type="button" onClick={() => { setActiveToolTab("providers"); setMenuOpen(false); document.getElementById("integration-management")?.scrollIntoView({ behavior: "smooth" }); }}><ShieldCheck size={17}/> Payment providers</button>
+          <button type="button" onClick={() => { setActiveToolTab("webhooks"); setMenuOpen(false); document.getElementById("integration-management")?.scrollIntoView({ behavior: "smooth" }); }}><Webhook size={17}/> Webhooks</button>
+          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("private-files")?.scrollIntoView({ behavior: "smooth" }); }}><FolderOpen size={17}/> Private files</button>
+          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("transactions")?.scrollIntoView({ behavior: "smooth" }); }}><CreditCard size={17}/> Transactions</button>
+          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("security-activity")?.scrollIntoView({ behavior: "smooth" }); }}><Activity size={17}/> Security activity</button>
+          <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
+          <button type="button" onClick={() => setMenuOpen(false)}><X size={17}/> Close menu</button>
+        </nav>
+      </>}
 
       {!user ? (
         <section className="auth-layout">
@@ -184,7 +202,7 @@ export default function Home() {
           </div>
         </section>
       ) : (
-        <section className="dashboard">
+        <section className="dashboard" id="dashboard-overview">
           <div className="welcome-row">
             <div><div className="eyebrow">MERCHANT CONSOLE</div><h1>Welcome, {user.displayName || user.email || "Merchant"}</h1><p>Your workspace is ready to configure.</p></div>
             <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
