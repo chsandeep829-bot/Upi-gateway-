@@ -9,20 +9,33 @@ if (!url || !authToken) {
 
 const db = createClient({ url, authToken });
 try {
-  // Provision any missing base tables/indexes before applying incremental migrations.
-  // The schema uses CREATE TABLE/INDEX IF NOT EXISTS, so this is safe on existing databases.
+  // Provision missing base tables/indexes before incremental migrations.
   const schema = await readFile(new URL("../database/schema.sql", import.meta.url), "utf8");
   await db.executeMultiple(schema);
-  console.log("Applied idempotent base database schema.");
+  await db.execute(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    name TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  )`);
 
+  const appliedResult = await db.execute("SELECT name FROM schema_migrations");
+  const applied = new Set(appliedResult.rows.map((row) => String(row.name)));
   const migrations = [
     "0002_api_rate_limits.sql",
     "0003_upi_gateway_key_prefix.sql",
     "0004_merchant_upi_details.sql"
   ];
+
   for (const filename of migrations) {
+    if (applied.has(filename)) {
+      console.log(`Skipping already applied migration ${filename}.`);
+      continue;
+    }
     const migration = await readFile(new URL(`../database/migrations/${filename}`, import.meta.url), "utf8");
     await db.executeMultiple(migration);
+    await db.execute({
+      sql: "INSERT OR IGNORE INTO schema_migrations (name) VALUES (?)",
+      args: [filename]
+    });
     console.log(`Applied migration ${filename}.`);
   }
 } finally {
