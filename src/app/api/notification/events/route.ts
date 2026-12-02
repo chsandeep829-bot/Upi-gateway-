@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
-import { verifyFirebaseBearer } from "@/lib/firebase-admin";
+import { verifyNotificationIdentity } from "@/lib/device-auth";
 
 export const runtime = "nodejs";
 
@@ -10,7 +10,7 @@ const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/;
 
 export async function POST(request: Request) {
   try {
-    const identity = await verifyFirebaseBearer(request);
+    const identity = await verifyNotificationIdentity(request);
     const body = await request.json() as Record<string, unknown>;
     const eventId = typeof body.eventId === "string" ? body.eventId : "";
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
