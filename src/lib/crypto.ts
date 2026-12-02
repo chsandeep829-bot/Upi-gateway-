@@ -24,9 +24,9 @@ export function decryptSecret(payload: string) {
 }
 
 export function createApiKey() {
-  const raw = `upg_test_${randomBytes(32).toString("base64url")}`;
+  const raw = `UPI_GATEWAY_TEST_${randomBytes(32).toString("base64url")}`;
   const hash = createHash("sha256").update(raw).digest("hex");
-  return { raw, hash, prefix: raw.slice(0, 16) };
+  return { raw, hash, prefix: raw.slice(0, 24) };
 }
 
 export function verifyApiKey(raw: string, expectedHash: string) {
