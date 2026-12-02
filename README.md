@@ -95,3 +95,8 @@ Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. A
 
 ### Phase 2 — Payment processing and production readiness
 Provider adapters (sandbox first), real provider order creation/status verification, signed webhook delivery and provider signature verification, transaction ledger, refunds where supported, reconciliation, observability and production validation. The demo order API is not a payment processor and must remain isolated from production payment flows.
+
+
+## Merchant UPI details page
+
+Merchants can enter a UPI ID, public merchant ID, and display name from the hamburger menu under **UPI details**. The app publishes a read-only details page at `/pay/<merchant-id>`. Only these three configured display fields are shown publicly. The page does not initiate a UPI payment, verify payment notifications, or mark orders paid. The notification-listener app remains a separate informational source and is not payment confirmation.
