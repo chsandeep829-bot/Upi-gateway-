@@ -102,3 +102,10 @@ CREATE TABLE IF NOT EXISTS merchant_assets (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_merchant_assets_owner ON merchant_assets(merchant_uid, created_at);
+
+-- Test API rate limits: 60 requests per API key per UTC minute.
+CREATE TABLE IF NOT EXISTS api_rate_limits (
+  api_key_id TEXT PRIMARY KEY REFERENCES api_keys(id) ON DELETE CASCADE,
+  window_start INTEGER NOT NULL,
+  request_count INTEGER NOT NULL CHECK(request_count >= 0)
+);
