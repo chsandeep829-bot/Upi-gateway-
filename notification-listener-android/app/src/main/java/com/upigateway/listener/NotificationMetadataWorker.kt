@@ -1,0 +1,41 @@
+package com.upigateway.listener
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import java.net.HttpURLConnection
+import java.net.URL
+
+class NotificationMetadataWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        val raw = inputData.getString("event_json") ?: return Result.failure()
+        val prefs = applicationContext.getSharedPreferences(NotificationCaptureService.PREFS, Context.MODE_PRIVATE)
+        val token = prefs.getString("device_token", null) ?: return Result.failure()
+        val base = BuildConfig.API_BASE_URL.trimEnd('/')
+        if (!base.startsWith("https://")) return Result.failure()
+        return try {
+            val connection = (URL("$base/api/notification/events").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12000
+                readTimeout = 12000
+                doOutput = true
+                setRequestProperty("Authorization", "Device $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                connection.outputStream.use { it.write(raw.toByteArray(Charsets.UTF_8)) }
+                when (connection.responseCode) {
+                    in 200..299 -> Result.success()
+                    408, 425, 429 -> Result.retry()
+                    in 500..599 -> Result.retry()
+                    else -> Result.failure()
+                }
+            } finally { connection.disconnect() }
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
+}
