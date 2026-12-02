@@ -460,3 +460,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .button-builder-safety svg{flex:0 0 auto;margin-top:2px}
 .button-builder-safety p{margin:0;font-size:11px;line-height:1.65}
 @media(max-width:650px){.button-builder-panel{padding:15px}.button-builder-grid{grid-template-columns:1fr}.button-preview-card{min-height:205px}.button-code-heading{align-items:flex-start;flex-direction:column}.button-code-heading button{width:100%;justify-content:center}}
+
+
+.free-plan-overview,.free-plan-usage{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin:18px 0;padding:18px;border:1px solid #29466d;border-radius:14px;background:linear-gradient(135deg,#101f35,#131c30)}
+.free-plan-overview h2{margin:5px 0;font:700 20px 'Space Grotesk';color:#f5f8ff}
+.free-plan-overview p,.free-plan-overview small{margin:0;color:#9fb2ce;font-size:11px;line-height:1.6}
+.free-plan-feature-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.free-plan-feature-list span{display:flex;align-items:center;gap:6px;color:#d9e8ff;font-size:11px;white-space:nowrap}
+.free-plan-feature-list svg{color:#6ee7b7}
+.free-plan-overview>small{grid-column:1/-1;padding-top:10px;border-top:1px solid #29405f}
+.free-plan-usage{grid-template-columns:1fr auto;margin:0 0 16px;padding:14px 16px}
+.free-plan-usage>div:first-child{display:flex;flex-direction:column;gap:4px}
+.free-plan-usage>div:first-child>strong{font-size:16px;color:#f5f8ff}
+.free-plan-usage small{font-size:10px;color:#9fb2ce}
+.free-plan-counter{text-align:right}
+.free-plan-counter strong{display:block;color:#f5f8ff;font-size:18px}
+.free-plan-meter{grid-column:1/-1;height:6px;overflow:hidden;border-radius:99px;background:#263a56}
+.free-plan-meter span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3b82f6,#8b5cf6)}
+@media(max-width:650px){.free-plan-overview{grid-template-columns:1fr}.free-plan-feature-list{grid-template-columns:1fr 1fr}.free-plan-feature-list span{white-space:normal}.free-plan-overview>small{grid-column:auto}}
