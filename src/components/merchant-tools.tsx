@@ -8,6 +8,7 @@ import { KeyRound, Plus, Trash2, Webhook, Copy, FileUp, RefreshCw, Link2, BookOp
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
+type TelegramDestination = { id: string; chat_id: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
 type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
@@ -26,6 +27,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
 export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "webhooks" | "links" | "docs"; onTabChange: (tab: "keys" | "webhooks" | "links" | "docs") => void }) {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
+  const [telegramDestinations, setTelegramDestinations] = useState<TelegramDestination[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [transactionQuery, setTransactionQuery] = useState("");
@@ -36,6 +38,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Test server integration");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [telegramBotToken, setTelegramBotToken] = useState("");
+  const [telegramChatId, setTelegramChatId] = useState("");
   const [oneTimeSecret, setOneTimeSecret] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -49,9 +53,10 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [keyData, webhookData, assetData, transactionData, auditData, notificationData] = await Promise.all([
+      const [keyData, webhookData, telegramData, assetData, transactionData, auditData, notificationData] = await Promise.all([
         api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
         api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
+        api<{ destinations: TelegramDestination[] }>("/api/merchant/telegram"),
         api<{ assets: Asset[] }>("/api/storage/assets"),
         api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
         api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),
@@ -59,6 +64,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
       ]);
       setKeys(keyData.keys);
       setWebhooks(webhookData.webhooks);
+      setTelegramDestinations(telegramData.destinations);
       setAssets(assetData.assets);
       setTransactions(transactionData.transactions);
       setTransactionTotal(transactionData.pagination?.total ?? transactionData.transactions.length);
@@ -134,7 +140,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     });
   }
 
-  async function createWebhook() {
+  async function createTelegramDestination() {\n    await perform(async () => {\n      await api("/api/merchant/telegram", "POST", { chatId: telegramChatId, botToken: telegramBotToken });\n      setTelegramBotToken("");\n      setTelegramChatId("");\n      setNotice("Telegram bot verified and saved. Enable it when the bot can receive messages in this chat.");\n    });\n  }\n\n  async function createWebhook() {
     await perform(async () => {
       const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "POST", { url: webhookUrl });
       setOneTimeSecret(result.secret); setNotice(result.warning); setWebhookUrl("");
@@ -160,6 +166,16 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
       <p className="tool-help">Receive signed notification.received events from selected Android apps. Only app package, source category, device ID and timestamp are sent; notification text is not collected. These events are not payment confirmations.</p>
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
       {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled · notification events" : "Disabled"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: !hook.enabled }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button disabled={busy} onClick={() => perform(async () => { const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "PATCH", { id: hook.id, rotateSecret: true }); setOneTimeSecret(result.secret); setNotice(result.warning); })}>Rotate secret</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
+      <div className="asset-section">
+        <div className="asset-heading"><strong><Webhook size={15}/> Telegram alert destinations</strong><span>{telegramDestinations.length} configured</span></div>
+        <p className="tool-help">Telegram receives only a generic app-notification alert: selected app package, category, timestamp and generated event ID. It never receives SMS text, notification contents, OTPs, account details or payment amounts. Alerts are not payment confirmations.</p>
+        <div className="inline-create">
+          <input value={telegramBotToken} onChange={e => setTelegramBotToken(e.target.value)} type="password" autoComplete="off" placeholder="Telegram bot token" aria-label="Telegram bot token"/>
+          <input value={telegramChatId} onChange={e => setTelegramChatId(e.target.value)} inputMode="numeric" placeholder="Numeric chat ID" aria-label="Telegram numeric chat ID"/>
+          <button disabled={busy || !telegramBotToken.trim() || !/^-?\\d{5,20}$/.test(telegramChatId.trim())} onClick={createTelegramDestination}><Plus size={15}/> Add Telegram</button>
+        </div>
+        {telegramDestinations.length === 0 ? <p className="empty-state">No Telegram destinations configured.</p> : telegramDestinations.map(destination => <div className="tool-row" key={destination.id}><div><strong>Telegram chat {destination.chat_id}</strong><p>{destination.enabled ? "Enabled · metadata-only alerts" : "Disabled"} · Added {new Date(destination.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/telegram", "PATCH", { id: destination.id, enabled: !destination.enabled }); })}>{destination.enabled ? "Disable" : "Enable"}</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/telegram", "DELETE", { id: destination.id }); })}><Trash2 size={15}/></button></div></div>)}
+      </div>
     </div>}
     {section === "api" && tab === "docs" && <ApiDocumentation />}
     {section === "operations" && <div className="asset-section" id="notification-events">
