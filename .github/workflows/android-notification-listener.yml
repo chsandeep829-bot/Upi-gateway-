@@ -5,6 +5,7 @@ on:
     branches:
       - notification-listener-android
       - fix/sms-forwarder-multi-app-notifications
+      - feature/android-test-notification
     paths:
       - "notification-listener-android/**"
       - ".github/workflows/android-notification-listener.yml"
