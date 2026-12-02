@@ -1,47 +1,38 @@
 # UPI Gateway Notification Forwarder
 
-An Android companion app that monitors notifications only from apps explicitly selected by the device owner and forwards privacy-limited event metadata to the paired dashboard.
+Android companion app for securely pairing a phone with the UPI Gateway dashboard and forwarding limited notification event metadata from apps explicitly selected by the device owner.
 
-## Experience
-- Premium dark interface using the shared UPI Gateway brand mark.
-- **Choose apps** opens the installed launchable-app list with multi-select checkboxes.
-- Permission status, pause/resume controls, selected-app count, recent local previews, and clear-history actions are available on the home screen.
-- Android Notification Access must be granted manually in system settings.
-- Existing package ID remains `com.upigateway.listener` so this is an in-place upgrade.
+## Android-generated device pairing
+1. Open this app and tap **Generate 8-digit connection code**.
+2. The app creates a random one-time code and registers its hash with the gateway.
+3. Sign in to the merchant dashboard and open **Connect App**.
+4. Enter the code displayed on Android and select **Connect device**.
+5. Return to Android and tap **Check connection**. The app activates its locally generated device credential after the server confirms the claim.
+6. Select the apps to monitor and grant Android Notification Access.
 
-## What gets forwarded
-After pairing, the app sends only:
-- selected app package name
-- event ID and stable retry ID
-- paired device ID
-- notification timestamp
+Codes expire after five minutes, can be claimed once, and are rate-limited. The app keeps the device credential locally; the server stores only its keyed hash.
 
-Notification title and preview text are redacted and encrypted locally using AES-256-GCM with an Android Keystore key. They are not uploaded. The forwarder does not extract or send payment amounts, UTRs, account details, message content, or payment status. A notification must never be treated as proof of payment.
+## Privacy and event forwarding
+- Only apps explicitly selected by the device owner are monitored.
+- Notification previews are redacted and encrypted locally; message text is never uploaded.
+- The forwarder sends only event ID, stable retry ID, paired device ID, package name and notification timestamp.
+- It does not upload notification titles, message previews, account details, payment amounts, UTRs or payment status.
+- The gateway emits notification.received webhooks for accepted metadata events.
+- A notification is not proof of payment and must not mark an order paid. Payment verification must come from an authorized, independent provider/bank integration.
 
-## Privacy and controls
-- Only checked apps are monitored.
-- Pause stops new capture and forwarding.
-- Common email addresses, phone numbers, long numbers, UPI IDs, and clearly labelled OTP-like values are masked before local storage. This is best-effort and may not identify every sensitive value.
-- Up to 99 recent previews are stored encrypted on-device and can be deleted at any time.
-- Device credentials are stored locally; disconnecting revokes the paired device when the server is reachable.
-- Use only on a device and apps you are authorized to manage.
-
-## Pairing
-1. Sign in to the UPI Gateway dashboard.
-2. Open **Connect App** and generate a one-time pairing code.
-3. Enter the 8-digit code in this app and tap **Verify and connect**.
-4. The code expires after 5 minutes and can be used once.
-5. Select the apps to monitor. The selected package list is synced to the paired workspace.
+## App controls
+- Android Notification Access permission status and settings shortcut.
+- Installed-app picker with explicit multi-selection.
+- Pause/resume forwarding.
+- Encrypted local preview history and clear-history control.
+- Device disconnect/revocation.
+- WorkManager retry with stable event IDs and server-side idempotency.
 
 ## Build
-Open this folder in Android Studio, or use **Actions → Build Notification Listener APK** to build a debug APK. The signed release workflow is **Build Signed Notification Listener Release APK**.
+Open this folder in Android Studio, or use Actions → Build Notification Listener APK to build a debug APK. The signed release workflow is Build Signed Notification Listener Release APK.
 
-For signed releases, configure these GitHub Actions secrets:
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+Configure these GitHub Actions secrets for signed releases: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
 
-Keep the keystore and its passwords private and maintain a secure backup. The same signing key is needed for future in-place app updates.
+Keep the signing keystore and passwords private. The same signing key is required for future in-place updates.
 
-Package name: `com.upigateway.listener`.
+Package name: com.upigateway.listener.
