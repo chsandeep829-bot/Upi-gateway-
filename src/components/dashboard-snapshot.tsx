@@ -50,7 +50,7 @@ export default function DashboardSnapshot() {
   const activity = [
     ...transactions.map(item => ({
       key: "tx-" + item.id,
-      title: "Test transaction record",
+      title: "Transaction record",
       detail: `${item.currency} ${(Number(item.amount_minor) / 100).toFixed(2)} · ${item.status}`,
       date: new Date(item.created_at).getTime(),
       kind: "test" as const
