@@ -55,7 +55,7 @@ export default function CheckoutStatus({ token }: { token: string }) {
     };
   }, [token]);
 
-  const label = linkStatus !== "active" ? linkStatus : status.replace("_", " ").toLowerCase();
+  const label = linkStatus !== "active" ? linkStatus : status === "PAID_NOTIF" ? "matching notification · unverified" : status.replace("_", " ").toLowerCase();
   return (
     <section className="checkout-status" aria-live="polite">
       <div className="checkout-status-heading">
@@ -64,7 +64,7 @@ export default function CheckoutStatus({ token }: { token: string }) {
       </div>
       <p>{message}</p>
       {checking && <small>Refreshing every 5 seconds while this link is active.</small>}
-      {status === "PAID_NOTIF" && <p className="checkout-status-warning">This is not settlement confirmation. The merchant must verify the credit independently.</p>}
+      {status === "PAID_NOTIF" && <p className="checkout-status-warning"><strong>Not paid / not verified.</strong> This notification is only a provisional match. The merchant must confirm the actual credit in their bank account or authorized provider dashboard before marking the order as paid.</p>}
     </section>
   );
 }
