@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyNotificationIdentity } from "@/lib/device-auth";
+import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 
 export const runtime = "nodejs";
 
