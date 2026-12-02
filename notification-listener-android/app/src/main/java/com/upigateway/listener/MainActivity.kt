@@ -26,6 +26,8 @@ import org.json.JSONArray
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
+import java.security.SecureRandom
+import java.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -91,31 +93,22 @@ class MainActivity : Activity() {
             card {
                 addView(text("CONNECT TO UPI GATEWAY", 11, true, cyan))
                 space(8)
-                addView(text("Enter the 8-digit one-time code generated in your UPI Gateway merchant dashboard. No separate login is needed.", 14, false, muted))
-                space(10)
-                val codeInput = EditText(this@MainActivity).apply {
-                    hint = "8-digit pairing code"
-                    inputType = InputType.TYPE_CLASS_NUMBER
-                    filters = arrayOf(InputFilter.LengthFilter(8))
-                    setSingleLine(true)
-                    textSize = 18f
-                    setTextColor(white)
-                    setHintTextColor(muted)
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    background = rounded(Color.rgb(25, 37, 64), 12)
+                val pendingCode = prefs.getString("pending_pair_code", null)
+                if (pendingCode.isNullOrBlank()) {
+                    addView(text("Generate a one-time 8-digit code on this Android device, then enter it in your signed-in UPI Gateway dashboard.", 14, false, muted))
+                    space(12)
+                    actionButton("Generate 8-digit connection code", true) { createDevicePairingCode() }
+                } else {
+                    addView(text("Your one-time connection code", 13, true, muted))
+                    space(6)
+                    addView(text(pendingCode, 34, true, white))
+                    space(8)
+                    addView(text("Enter this code in Dashboard → Connect App. It expires in 5 minutes and can be used once.", 13, false, muted))
+                    space(12)
+                    actionButton("Check connection", true) { checkDevicePairingStatus() }
+                    space(7)
+                    actionButton("Generate a new code", false) { createDevicePairingCode() }
                 }
-                addView(codeInput, matchWrap())
-                space(10)
-                actionButton("Verify and connect", true) {
-                    val code = codeInput.text?.toString()?.trim().orEmpty()
-                    if (!code.matches(Regex("[0-9]{8}"))) {
-                        codeInput.error = "Enter the 8-digit code."
-                    } else {
-                        verifyAndPair(code, codeInput)
-                    }
-                }
-                space(5)
-                addView(text("Codes expire after 5 minutes and can be used once. Incorrect or expired codes show a verification error.", 12, false, muted))
             }
         } else {
             card {
@@ -125,9 +118,7 @@ class MainActivity : Activity() {
                 space(5)
                 addView(text("This device is paired. Selected-app event metadata can sync to your dashboard; notification text and payment details are not forwarded.", 13, false, muted))
                 space(10)
-                actionButton("Disconnect from gateway", false) {
-                    disconnectGateway()
-                }
+                actionButton("Disconnect from gateway", false) { disconnectGateway() }
             }
         }
         space(14)
@@ -222,47 +213,80 @@ class MainActivity : Activity() {
     }
 
 
-    private fun verifyAndPair(code: String, codeInput: EditText) {
-        Toast.makeText(this, "Verifying pairing code…", Toast.LENGTH_SHORT).show()
+    private fun createDevicePairingCode() {
+        val random = SecureRandom()
+        val code = String.format("%08d", random.nextInt(100_000_000))
+        val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString()
+        val tokenBytes = ByteArray(32).also { random.nextBytes(it) }
+        val deviceToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes)
+        prefs.edit().putString("device_id", deviceId).putString("pending_pair_code", code)
+            .putString("pending_device_token", deviceToken).apply()
+        Toast.makeText(this, "Registering your one-time code…", Toast.LENGTH_SHORT).show()
         Executors.newSingleThreadExecutor().execute {
             var failure: String? = null
-            var token: String? = null
-            val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString()
             try {
-                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection)
+                val connection = URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection
                 try {
                     connection.requestMethod = "POST"
                     connection.connectTimeout = 12000
                     connection.readTimeout = 12000
                     connection.doOutput = true
                     connection.setRequestProperty("Content-Type", "application/json")
-                    val payload = JSONObject().put("action", "verify").put("code", code).put("deviceId", deviceId)
+                    val payload = JSONObject().put("action", "device_create").put("code", code)
+                        .put("deviceId", deviceId).put("deviceToken", deviceToken)
                     connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                     val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-                    val response = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
-                    val json = JSONObject(response)
-                    if (connection.responseCode in 200..299 && json.optBoolean("verified")) token = json.optString("deviceToken")
-                    else failure = json.optString("error", "Verification failed. Check your code and try again.")
+                    val json = JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
+                    if (connection.responseCode !in 200..299 || !json.optBoolean("created")) failure = json.optString("error", "Could not register the pairing code.")
                 } finally { connection.disconnect() }
-            } catch (error: Exception) {
-                failure = error.message ?: "Could not connect to the gateway. Check your internet connection."
-            }
+            } catch (error: Exception) { failure = error.message ?: "Could not connect to the gateway." }
             runOnUiThread {
-                if (!token.isNullOrBlank()) {
-                    prefs.edit().putString("device_id", deviceId).putString("device_token", token).apply()
-                    codeInput.text?.clear()
-                    codeInput.error = null
-                    Toast.makeText(this, "Device connected successfully.", Toast.LENGTH_LONG).show()
-                    syncSelectedApps()
-                    render()
-                } else {
-                    codeInput.error = failure ?: "Verification failed. Check your code."
-                    Toast.makeText(this, failure ?: "Verification failed. Check your code.", Toast.LENGTH_LONG).show()
+                if (failure != null) {
+                    prefs.edit().remove("pending_pair_code").remove("pending_device_token").apply()
+                    Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
                 }
+                render()
             }
         }
     }
 
+    private fun checkDevicePairingStatus() {
+        val code = prefs.getString("pending_pair_code", null) ?: return
+        val deviceId = prefs.getString("device_id", null) ?: return
+        Toast.makeText(this, "Checking connection…", Toast.LENGTH_SHORT).show()
+        Executors.newSingleThreadExecutor().execute {
+            var claimed = false
+            var failure: String? = null
+            try {
+                val connection = URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 12000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    val payload = JSONObject().put("action", "device_status").put("code", code).put("deviceId", deviceId)
+                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                    val json = JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
+                    claimed = connection.responseCode in 200..299 && json.optBoolean("claimed")
+                    if (connection.responseCode !in 200..299) failure = json.optString("error", "Could not check pairing status.")
+                } finally { connection.disconnect() }
+            } catch (error: Exception) { failure = error.message ?: "Could not connect to the gateway." }
+            runOnUiThread {
+                if (claimed) {
+                    val token = prefs.getString("pending_device_token", null)
+                    if (!token.isNullOrBlank()) {
+                        prefs.edit().putString("device_token", token).remove("pending_device_token")
+                            .remove("pending_pair_code").apply()
+                        syncSelectedApps()
+                        Toast.makeText(this, "Device connected successfully.", Toast.LENGTH_LONG).show()
+                    }
+                } else Toast.makeText(this, failure ?: "Not connected yet. Enter the code in your dashboard, then check again.", Toast.LENGTH_LONG).show()
+                render()
+            }
+        }
+    }
 
     private fun disconnectGateway() {
         val token = prefs.getString("device_token", null)
