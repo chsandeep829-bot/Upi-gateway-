@@ -2,21 +2,18 @@
 
 import { QRCodeSVG } from "qrcode.react";
 
-export default function SandboxQr({ orderRef, amountMinor }: { orderRef: string; amountMinor: number }) {
-  const amount = (amountMinor / 100).toFixed(2);
-  // Deliberately NOT a UPI payment URI: this QR is a sandbox test marker only.
-  const payload = `UPI-GATEWAY-SANDBOX|ORDER:${orderRef}|AMOUNT:INR:${amount}`;
+export default function SandboxQr({ upiUri }: { upiUri: string }) {
   return (
-    <section className="sandbox-qr-panel" aria-label="Sandbox QR preview">
+    <section className="sandbox-qr-panel" aria-label="UPI payment QR">
       <div>
-        <span className="sandbox-qr-kicker">SANDBOX QR · TEST DATA ONLY</span>
-        <h2>Scan test reference</h2>
-        <p>This QR contains only a test order reference and amount. It cannot start a UPI payment or transfer money.</p>
+        <span className="sandbox-qr-kicker">UPI PAYMENT QR</span>
+        <h2>Scan to pay</h2>
+        <p>Scan with a supported UPI app. Verify the payee name and exact amount in your UPI app before approving.</p>
       </div>
       <div className="sandbox-qr-frame">
-        <QRCodeSVG value={payload} size={188} level="M" includeMargin />
+        <QRCodeSVG value={upiUri} size={188} level="M" includeMargin />
       </div>
-      <small>For development checks only. A real payment QR and UPI-app handoff require an authorized payment-provider integration.</small>
+      <small>This QR sends payment directly to the merchant's UPI ID. It does not provide bank confirmation to this platform.</small>
     </section>
   );
 }
