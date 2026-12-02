@@ -11,7 +11,7 @@
         android:allowBackup="false"
         android:icon="@drawable/ic_brand"
         android:roundIcon="@drawable/ic_brand"
-        android:label="SMS & Notification Forwarder"
+        android:label="SMS &amp; Notification Forwarder"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity
