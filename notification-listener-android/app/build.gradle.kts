@@ -11,7 +11,7 @@ android {
         applicationId = "com.upigateway.listener"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "1.1.0"
         buildConfigField("String", "API_BASE_URL", "\"https://upi-gateway.fancy-sunset-3893.workers.dev\"")
     }
