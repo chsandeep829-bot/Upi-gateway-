@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, FileUp } from "lucide-react";
+import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, FileUp, RefreshCw } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
 type Provider = { provider_code: string; display_name: string; status: string; configured: number; updated_at: string };
@@ -38,25 +38,34 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [tab, setTab] = useState<"keys" | "providers" | "webhooks">(activeTab);
   useEffect(() => { setTab(activeTab); }, [activeTab]);
   function selectTab(next: "keys" | "providers" | "webhooks") { setTab(next); onTabChange(next); }
 
   const refresh = useCallback(async () => {
-    const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
-      api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
-      api<{ providers: Provider[] }>("/api/merchant/providers"),
-      api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
-      api<{ assets: Asset[] }>("/api/storage/assets"),
-      api<{ transactions: Transaction[] }>("/api/merchant/transactions?limit=10"),
-      api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
-    ]);
-    setKeys(keyData.keys);
-    setProviders(providerData.providers);
-    setWebhooks(webhookData.webhooks);
-    setAssets(assetData.assets);
-    setTransactions(transactionData.transactions);
-    setAuditEvents(auditData.events);
+    setRefreshing(true);
+    try {
+      const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
+        api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
+        api<{ providers: Provider[] }>("/api/merchant/providers"),
+        api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
+        api<{ assets: Asset[] }>("/api/storage/assets"),
+        api<{ transactions: Transaction[] }>("/api/merchant/transactions?limit=10"),
+        api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
+      ]);
+      setKeys(keyData.keys);
+      setProviders(providerData.providers);
+      setWebhooks(webhookData.webhooks);
+      setAssets(assetData.assets);
+      setTransactions(transactionData.transactions);
+      setAuditEvents(auditData.events);
+      setLastRefreshed(new Date());
+      setError("");
+    } finally {
+      setRefreshing(false);
+    }
   }, []);
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
@@ -105,7 +114,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   }
 
   return <section className="tools-panel" id="integration-management">
-    <div className="tools-heading"><div><div className="eyebrow">DEVELOPER SETTINGS</div><h2>Integration management</h2><p>Manage credentials and endpoints. Payment execution and webhook delivery are not active yet.</p></div><ShieldCheck size={25} /></div>
+    <div className="tools-heading"><div><div className="eyebrow">DEVELOPER SETTINGS</div><h2>Integration management</h2><p>Manage credentials and endpoints. Payment execution and webhook delivery are not active yet.</p>{lastRefreshed && <span className="refresh-meta">Updated {lastRefreshed.toLocaleTimeString()}</span>}</div><button className="refresh-button" type="button" onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Could not refresh dashboard data."))} disabled={refreshing || busy} aria-label="Refresh merchant dashboard data"><RefreshCw size={16} className={refreshing ? "spin" : ""}/><span>{refreshing ? "Refreshing" : "Refresh"}</span></button></div>
     <div className="tools-tabs">
       <button className={tab === "keys" ? "active" : ""} onClick={() => selectTab("keys")}><KeyRound size={15}/> API keys</button>
       <button className={tab === "providers" ? "active" : ""} onClick={() => selectTab("providers")}><ShieldCheck size={15}/> Providers</button>
