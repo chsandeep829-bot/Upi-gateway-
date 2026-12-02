@@ -162,7 +162,7 @@ export default function Home() {
             </div>
             <section className="listener-home-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
-              <div className="listener-copy"><div className="eyebrow">ANDROID COMPANION APP</div><h2>Notification Listener</h2><p>Use the separate UPI Gateway Listener app to select which installed apps may share notification previews. Previews remain on the phone unless a separate sync feature is deliberately added.</p><div className="listener-status"><span className="status-dot"/>Separate Android app · pairing/sync not connected yet</div></div>
+              <div className="listener-copy"><div className="eyebrow">ANDROID COMPANION APP</div><h2>Notification Listener</h2><p>Use the UPI Gateway Android app to choose installed apps, grant notification access and sync selected-app event metadata to this merchant workspace. Notification titles and message previews are not uploaded.</p><div className="listener-status"><span className="status-dot"/>Connected Android module · metadata sync requires app setup</div></div>
               <button className="listener-open" onClick={() => navigate("tools")}>View activity <ArrowUpRight size={15}/></button>
             </section>
             <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Payment status safety</strong><p>Notification previews are informational only. They can be delayed, incomplete or spoofed, so this dashboard will not treat a notification by itself as verified payment or mark an order paid from it.</p></div></div>
