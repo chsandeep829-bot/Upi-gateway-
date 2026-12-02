@@ -53,7 +53,7 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("eventUid", eventId)
             .put("deviceId", prefs.getString("device_id", "local-device") ?: "local-device")
             .put("packageName", packageName)
-            .put("sourceType", "notification")
+            .put("sourceType", "upi")
             .put("postedAt", sbn.postTime)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
