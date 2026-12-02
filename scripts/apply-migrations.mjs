@@ -25,9 +25,11 @@ try {
     "0004_merchant_upi_details.sql",
     "0005_disable_webhooks_until_delivery.sql",
     "0006_payment_links.sql",
+    "002_notification_listener.sql",
     "0007_notification_webhooks.sql",
     "0008_notification_device_pairing.sql",
-    "0009_notification_pairing_rate_limits.sql"
+    "0009_notification_pairing_rate_limits.sql",
+    "0010_notification_reconciliation.sql"
   ];
 
   for (const filename of migrations) {
