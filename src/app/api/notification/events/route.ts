@@ -32,6 +32,11 @@ export async function POST(request: Request) {
     const bodyDeviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     const packageName = typeof body.packageName === "string" ? body.packageName : "";
     const postedAt = Number(body.postedAt);
+    const amountMinor = body.amountMinor === null || body.amountMinor === undefined ? null : Number(body.amountMinor);
+
+    if (amountMinor !== null && (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 100000000)) {
+      return NextResponse.json({ error: "Invalid extracted amount metadata." }, { status: 400 });
+    }
 
     if (!UUID_PATTERN.test(eventId) || !UUID_PATTERN.test(eventUid) ||
         bodyDeviceId !== identity.deviceId || !PACKAGE_PATTERN.test(packageName) ||
@@ -69,8 +74,8 @@ export async function POST(request: Request) {
     // INSERT OR IGNORE covers both the merchant/event primary key and the
     // device/event_uid unique index, making client retries idempotent.
     const inserted = await db.execute({
-      sql: "INSERT OR IGNORE INTO notification_events (event_id, merchant_uid, device_id, category, package_name, posted_at, event_uid, match_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'UNMATCHED')",
-      args: [eventId, identity.uid, identity.deviceId, category, packageName, postedAt, eventUid]
+      sql: "INSERT OR IGNORE INTO notification_events (event_id, merchant_uid, device_id, category, package_name, posted_at, event_uid, amount_minor, match_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'UNMATCHED')",
+      args: [eventId, identity.uid, identity.deviceId, category, packageName, postedAt, eventUid, amountMinor]
     });
 
     let queued = 0;
@@ -100,7 +105,8 @@ export async function POST(request: Request) {
       eventUid,
       sourceCategory: category,
       webhookDeliveriesQueued: queued,
-      contentStored: false
+      contentStored: false,
+      amountMetadataStored: amountMinor !== null
     });
   } catch (error) {
     return apiError(error);
