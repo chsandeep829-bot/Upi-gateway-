@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { KeyRound, Plus, Trash2, Webhook, Copy, FileUp, RefreshCw } from "lucide-react";
+import PaymentLinks from "@/components/payment-links";
+import { KeyRound, Plus, Trash2, Webhook, Copy, FileUp, RefreshCw, Link2 } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
@@ -20,7 +21,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "keys" | "webhooks"; onTabChange: (tab: "keys" | "webhooks") => void }) {
+export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "keys" | "webhooks" | "links"; onTabChange: (tab: "keys" | "webhooks" | "links") => void }) {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -38,9 +39,9 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
-  const [tab, setTab] = useState<"keys" | "webhooks">(activeTab);
+  const [tab, setTab] = useState<"keys" | "webhooks" | "links">(activeTab);
   useEffect(() => { setTab(activeTab); }, [activeTab]);
-  function selectTab(next: "keys" | "webhooks") { setTab(next); onTabChange(next); }
+  function selectTab(next: "keys" | "webhooks" | "links") { setTab(next); onTabChange(next); }
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -140,6 +141,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
     <div className="tools-tabs">
       <button className={tab === "keys" ? "active" : ""} onClick={() => selectTab("keys")}><KeyRound size={15}/> API keys</button>
       <button className={tab === "webhooks" ? "active" : ""} onClick={() => selectTab("webhooks")}><Webhook size={15}/> Webhooks</button>
+      <button className={tab === "links" ? "active" : ""} onClick={() => selectTab("links")}><Link2 size={15}/> Create payment link</button>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
@@ -148,6 +150,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
       <div className="inline-create"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder="Key label"/><button disabled={busy || label.trim().length < 2} onClick={createKey}><Plus size={15}/> Create key</button></div>
       {keys.length === 0 ? <p className="empty-state">No API keys yet. Create a key for your server integration.</p> : keys.map(key => <div className="tool-row" key={key.id}><div><strong>{key.label}</strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/api-keys", "DELETE", { id: key.id }); })}><Trash2 size={15}/> Revoke</button></div>)}
     </div>}
+    {tab === "links" && <PaymentLinks />}
     {tab === "webhooks" && <div className="tool-content">
       <p className="tool-help">Register an HTTPS endpoint for future integration. Signing secrets are shown only once. Delivery is not implemented, so registered endpoints remain disabled.</p>
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
