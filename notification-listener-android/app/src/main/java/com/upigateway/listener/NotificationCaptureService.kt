@@ -14,6 +14,11 @@ import androidx.work.workDataOf
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+/**
+ * Captures notifications only from apps explicitly selected by the device owner.
+ * Preview text is redacted and stored locally; only non-content event metadata
+ * is forwarded to the paired dashboard.
+ */
 class NotificationCaptureService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -41,7 +46,8 @@ class NotificationCaptureService : NotificationListenerService() {
 
         LocalEventStore.append(this, record)
 
-        // Upload event metadata only. Notification title and preview text stay encrypted on-device.
+        // Forward metadata only. No title, preview, amount, UTR, or payment status
+        // is extracted or sent to the server.
         if (prefs.getString("device_token", null).isNullOrBlank()) return
         val deviceId = prefs.getString("device_id", null) ?: return
         val eventId = UUID.randomUUID().toString()
@@ -52,8 +58,6 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("deviceId", deviceId)
             .put("packageName", packageName)
             .put("sourceType", "upi")
-            // Upload only an unambiguous amount in paise; never upload notification text.
-            .put("amountMinor", NotificationAmountParser.parseAmountMinor("$safeTitle\n$safePreview") ?: JSONObject.NULL)
             .put("postedAt", sbn.postTime)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
