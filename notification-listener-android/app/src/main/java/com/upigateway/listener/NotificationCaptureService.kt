@@ -4,6 +4,15 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 class NotificationCaptureService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -31,6 +40,30 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("postedAt", sbn.postTime)
 
         LocalEventStore.append(this, record)
+
+        // Upload event metadata only. Notification title and preview text stay encrypted on-device.
+        if (prefs.getString("device_token", null).isNullOrBlank()) return
+        val deviceId = prefs.getString("device_id", null) ?: return
+        val eventId = UUID.randomUUID().toString()
+        val metadata = JSONObject()
+            .put("eventId", eventId)
+            .put("deviceId", deviceId)
+            .put("packageName", packageName)
+            .put("sourceType", "upi")
+            .put("postedAt", sbn.postTime)
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val upload = OneTimeWorkRequestBuilder<NotificationMetadataWorker>()
+            .setInputData(workDataOf("event_json" to metadata.toString()))
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+            "notification-metadata-$eventId",
+            ExistingWorkPolicy.KEEP,
+            upload
+        )
     }
 
     companion object {
