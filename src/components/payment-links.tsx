@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
 import { Copy, ExternalLink, Link2, Plus, RefreshCw, Trash2 } from "lucide-react";
 
+type PlanUsage = { name: string; monthlyLimit: number; monthlyUsed: number; monthlyRemaining: number; platformCommission: string };
+
 type PaymentLink = {
   id: string; orderRef: string; url: string; amountMinor: number; currency: string; customerName: string;
   description: string; status: "active" | "cancelled" | "expired"; verificationStatus: string; expiresAt: string; createdAt: string;
@@ -29,6 +31,7 @@ function money(amountMinor: number) {
 
 export default function PaymentLinks() {
   const [links, setLinks] = useState<PaymentLink[]>([]);
+  const [plan, setPlan] = useState<PlanUsage>({ name: "Free", monthlyLimit: 5, monthlyUsed: 0, monthlyRemaining: 5, platformCommission: "0%" });
   const [amount, setAmount] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [description, setDescription] = useState("");
@@ -43,8 +46,9 @@ export default function PaymentLinks() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await api<{ links: PaymentLink[] }>();
+      const result = await api<{ links: PaymentLink[]; plan?: PlanUsage }>();
       setLinks(result.links);
+      if (result.plan) setPlan(result.plan);
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load payment links."); }
     finally { setLoading(false); }
@@ -100,6 +104,6 @@ export default function PaymentLinks() {
       <div className="payment-link-row-main"><strong>{money(link.amountMinor)}</strong><span>{link.description || link.customerName || "Payment link"}</span><small>{link.customerName ? `Customer: ${link.customerName} · ` : ""}Expires {new Date(link.expiresAt).toLocaleString()}</small><small>Order reference: <code>{link.orderRef}</code></small><code>{link.url}</code></div>
       <div className="payment-link-row-actions"><span className={`payment-link-status ${link.status}`}>{link.status}</span><button type="button" title="Copy link" onClick={() => navigator.clipboard.writeText(link.url)}><Copy size={14}/></button><a href={link.url} target="_blank" rel="noreferrer" title="Open checkout link"><ExternalLink size={14}/></a>{link.status === "active" && <button type="button" title="Cancel link" disabled={busy} onClick={() => void cancel(link.id)}><Trash2 size={14}/></button>}</div>
     </article>)}
-    <p className="payment-link-safety">Test/instructions mode: links do not initiate payments and never mark an order paid. Live processing requires an authorized payment-provider integration and appropriate business onboarding.</p>
+    <p className="payment-link-safety">Monthly allowance counts generated payment links, not completed or bank-verified transactions. Direct UPI checkout sends funds to the merchant UPI ID; this platform does not verify settlement. Android notification/SMS matches are informational only and cannot mark an order paid.</p>
   </section>;
 }
