@@ -29,9 +29,12 @@ export async function POST(request: Request) {
     const db = getTurso();
     // The server is authoritative for category. Never trust sourceType/category supplied by Android.
     const allowed = await db.execute({
-      sql: "SELECT category FROM notification_sources WHERE merchant_uid = ? AND device_id = ? AND package_name = ? AND enabled = 1 LIMIT 1",
+      sql: "SELECT category FROM notification_sources WHERE merchant_uid = ? AND device_id = ? AND package_name = ? AND enabled = 1 LIMIT 2",
       args: [identity.uid, deviceId, packageName]
     });
+    if (allowed.rows.length > 1) {
+      return NextResponse.json({ error: "This app is enabled under multiple source categories. Keep only one category selected for this app." }, { status: 409 });
+    }
     const source = allowed.rows[0];
     if (!source) {
       return NextResponse.json({ error: "Notification source is not enabled for this merchant device." }, { status: 403 });
