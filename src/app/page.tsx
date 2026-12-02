@@ -201,6 +201,11 @@ export default function Home() {
               <div className="hero-visual"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-phone"><div className="phone-speaker"/><BellRing size={30}/><strong>UPI alert</strong><span>Notification listener</span><small>Local preview</small></div><div className="hero-float"><CheckCircle2 size={17}/><span>Activity monitor</span></div></div>
             </div>
             <DashboardSnapshot />
+            <section className="free-plan-overview">
+              <div><div className="eyebrow">CURRENT SUBSCRIPTION</div><h2>Free plan · ₹0/month</h2><p>0% platform transaction commission · 5 generated payment links per calendar month · unlimited webhook endpoints.</p></div>
+              <div className="free-plan-feature-list"><span><CheckCircle2 size={15}/> Payment links</span><span><CheckCircle2 size={15}/> Hosted checkout buttons</span><span><CheckCircle2 size={15}/> Android notification companion</span><span><CheckCircle2 size={15}/> Webhook endpoints</span></div>
+              <small>Monthly allowance counts generated payment requests, not confirmed or settled transactions. SMS/notification signals are provisional and are not bank-API verification.</small>
+            </section>
             <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
             <div className="home-shortcuts">
               <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>

@@ -111,3 +111,15 @@ Merchants can enter a UPI ID, public merchant ID, and display name from the hamb
 - A UPI-app return, screenshot, customer claim, SMS or Android notification is not settlement proof. The order must remain pending until the merchant independently confirms the credit in the receiving bank account or an authorized payment provider. This confirmation is currently a manual operational step; automatic bank/provider settlement verification is not implemented.
 - The current notification listener uploads selected-app metadata only. It does not upload notification contents or infer payment amounts. Do not advertise SMS-based automatic confirmation as available until an explicit opt-in, privacy-reviewed local parser and robust reconciliation workflow have been implemented and tested.
 - Live commercial use for other merchants requires an eligible adult business representative to complete provider/bank onboarding and applicable legal/compliance review. Keep provider APIs in sandbox until those requirements are met.
+
+## Free plan
+
+The merchant workspace includes a **Free plan at ₹0/month** with **0% platform transaction commission**, payment links, hosted checkout buttons, and unlimited webhook endpoint registrations. The current implementation limits generated payment links/checkout buttons to **5 per UTC calendar month** per merchant. The allowance is counted when a payment link is created, not when money is received; it must not be described as five completed or settled transactions. Usage resets at the start of the next UTC month.
+
+The hosted payment button creates a normal payment link and embeds a link to that checkout page. The checkout is a direct UPI handoff to the merchant's configured UPI ID. It is not a payment aggregator or bank API.
+
+### Android notification companion
+
+The Android companion can be paired with a merchant workspace and can report metadata for explicitly selected apps. The current server intentionally does **not** accept raw SMS/notification text, amount, UPI reference, payer identity or bank account details. Therefore, SMS/notification-based automatic payment matching is **not implemented**. A future opt-in on-device SMS parser may display a clearly labelled provisional payment signal, but it must never mark an order as paid or settled solely from an SMS/notification. This product is not bank-API verification. Never present the Free plan as providing guaranteed automatic payment confirmation.
+
+Webhook endpoint registration is unlimited in the current implementation. Delivery still depends on the configured scheduled dispatcher and the destination server; retries and HMAC signatures do not constitute payment verification.
