@@ -9,9 +9,15 @@ if (!url || !authToken) {
 
 const db = createClient({ url, authToken });
 try {
-  const migration = await readFile(new URL("../database/migrations/0002_api_rate_limits.sql", import.meta.url), "utf8");
-  await db.executeMultiple(migration);
-  console.log("Applied additive migration 0002_api_rate_limits.sql.");
+  const migrations = [
+    "0002_api_rate_limits.sql",
+    "0003_upi_gateway_key_prefix.sql"
+  ];
+  for (const filename of migrations) {
+    const migration = await readFile(new URL(`../database/migrations/${filename}`, import.meta.url), "utf8");
+    await db.executeMultiple(migration);
+    console.log(`Applied migration ${filename}.`);
+  }
 } finally {
   db.close();
 }
