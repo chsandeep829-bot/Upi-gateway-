@@ -6,7 +6,7 @@ import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 export const runtime = "nodejs";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$/;
+const PACKAGE_PATTERN = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/;
 
 export async function POST(request: Request) {
   try {
