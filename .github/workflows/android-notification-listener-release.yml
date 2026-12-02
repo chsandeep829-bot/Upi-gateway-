@@ -1,6 +1,11 @@
 name: Build Signed Notification Listener Release APK
 
 on:
+  push:
+    branches: [notification-listener-android]
+    paths:
+      - "notification-listener-android/**"
+      - ".github/workflows/android-notification-listener-release.yml"
   workflow_dispatch:
 
 permissions:
