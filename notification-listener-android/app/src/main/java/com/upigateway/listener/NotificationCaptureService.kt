@@ -16,8 +16,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Captures notifications only from apps explicitly selected by the device owner.
- * Redacted previews stay encrypted on-device. The gateway receives event metadata;
- * an optional amount-only signal is sent only to the user's configured destination.
+ * Redacted previews stay encrypted on-device. The gateway receives metadata only;
+ * optional Telegram amount estimates are explicitly marked unverified.
  */
 class NotificationCaptureService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -28,17 +28,12 @@ class NotificationCaptureService : NotificationListenerService() {
 
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-            ?.joinToString("\n") { it.toString() }.orEmpty()
-        val preview = if (lines.isNotBlank()) lines else text
+        val preview = collectNotificationText(sbn.notification)
         if (title.isBlank() && preview.isBlank()) return
 
-        // Extract a narrow incoming-payment signal locally before redaction.
-        // The raw title/body are never placed in a network payload.
+        // Extract a narrow signal locally before redaction. Raw content is never
+        // included in a network payload.
         val paymentSignal = PaymentNotificationParser.parse(title, preview)
-
         val safeTitle = PrivacyRedactor.redact(title).take(180)
         val safePreview = PrivacyRedactor.redact(preview).take(1200)
         val record = JSONObject()
@@ -46,13 +41,9 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("title", safeTitle)
             .put("preview", safePreview)
             .put("postedAt", sbn.postTime)
-        if (paymentSignal != null) {
-            record.put("paymentSignal", paymentSignal.direction)
-                .put("amountMinor", paymentSignal.amountMinor)
-        }
         LocalEventStore.append(this, record)
 
-        // Dashboard API receives metadata only. Never upload notification content or amount.
+        // Dashboard API receives metadata only. Keep sourceType stable for API compatibility.
         val eventId = UUID.randomUUID().toString()
         val metadata = JSONObject()
             .put("eventId", eventId)
@@ -61,6 +52,7 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("packageName", packageName)
             .put("sourceType", "upi")
             .put("postedAt", sbn.postTime)
+
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -71,11 +63,15 @@ class NotificationCaptureService : NotificationListenerService() {
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            workManager.enqueueUniqueWork("notification-metadata-$eventId", ExistingWorkPolicy.KEEP, gatewayUpload)
+            workManager.enqueueUniqueWork(
+                "notification-metadata-$eventId",
+                ExistingWorkPolicy.KEEP,
+                gatewayUpload
+            )
         }
 
-        // Direct Telegram gets only a conservative amount signal (if recognized),
-        // marked unverified. The raw notification text is never forwarded.
+        // External destinations receive metadata. Telegram may additionally receive
+        // a conservative amount estimate marked NOT VERIFIED; never raw notification text.
         val externalEvent = JSONObject(metadata.toString())
         if (paymentSignal != null) {
             externalEvent.put("paymentSignal", paymentSignal.direction)
@@ -86,7 +82,31 @@ class NotificationCaptureService : NotificationListenerService() {
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        workManager.enqueueUniqueWork("external-destination-$eventId", ExistingWorkPolicy.KEEP, externalUpload)
+        workManager.enqueueUniqueWork(
+            "external-destination-$eventId",
+            ExistingWorkPolicy.KEEP,
+            externalUpload
+        )
+    }
+
+    /**
+     * Notification templates vary by app and Android version. Read the common
+     * text-bearing extras and combine them for local parsing/display only.
+     */
+    private fun collectNotificationText(notification: Notification): String {
+        val extras = notification.extras ?: return ""
+        val parts = linkedSetOf<String>()
+        fun add(value: CharSequence?) {
+            value?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(parts::add)
+        }
+        add(extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_INFO_TEXT))
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach(::add)
+        add(notification.tickerText)
+        return parts.joinToString("\n").take(3000)
     }
 
     companion object {
