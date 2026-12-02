@@ -109,9 +109,9 @@ class MainActivity : Activity() {
                 actionButton("Verify and connect", true) {
                     val code = codeInput.text?.toString()?.trim().orEmpty()
                     if (!code.matches(Regex("[0-9]{8}"))) {
-                        Toast.makeText(this@MainActivity, "Enter the 8-digit code.", Toast.LENGTH_SHORT).show()
+                        codeInput.error = "Enter the 8-digit code."
                     } else {
-                        verifyAndPair(code)
+                        verifyAndPair(code, codeInput)
                     }
                 }
                 space(5)
@@ -223,7 +223,7 @@ class MainActivity : Activity() {
     }
 
 
-    private fun verifyAndPair(code: String) {
+    private fun verifyAndPair(code: String, codeInput: EditText) {
         Toast.makeText(this, "Verifying pairing code…", Toast.LENGTH_SHORT).show()
         Executors.newSingleThreadExecutor().execute {
             var failure: String? = null
@@ -251,10 +251,13 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (!token.isNullOrBlank()) {
                     prefs.edit().putString("device_id", deviceId).putString("device_token", token).apply()
+                    codeInput.text?.clear()
+                    codeInput.error = null
                     Toast.makeText(this, "Device connected successfully.", Toast.LENGTH_LONG).show()
                     syncSelectedApps()
                     render()
                 } else {
+                    codeInput.error = failure ?: "Verification failed. Check your code."
                     Toast.makeText(this, failure ?: "Verification failed. Check your code.", Toast.LENGTH_LONG).show()
                 }
             }
