@@ -1,0 +1,35 @@
+name: Build Notification Listener APK
+
+on:
+  push:
+    branches: [notification-listener-android]
+    paths:
+      - "notification-listener-android/**"
+      - ".github/workflows/android-notification-listener.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: notification-listener-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Assemble debug APK
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upi-notification-listener-debug
+          path: notification-listener-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
