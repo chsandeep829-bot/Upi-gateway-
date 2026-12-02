@@ -141,9 +141,9 @@ export default function Home() {
         <a className="brand" href="#"><span className="brand-mark">U</span><span>UPI<span className="muted"> Gateway</span></span></a>
         <span className="status"><i /> {user ? "Merchant workspace" : "Developer preview"}</span>
       </header>
-      {user && menuOpen && <>
-        <button className="drawer-backdrop" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />
-        <nav className="app-drawer" aria-label="Main navigation">
+      {user && <>
+        {menuOpen && <button className="drawer-backdrop" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />}
+        <nav className={`app-drawer ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
           <div className="drawer-title">UPI Gateway<span>PAYMENT OPERATIONS</span></div>
           <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
           <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
