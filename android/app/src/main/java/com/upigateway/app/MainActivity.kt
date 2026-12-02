@@ -79,8 +79,6 @@ private fun GatewayApp() {
     val auth = remember { if (FirebaseApp.getApps(context).isNotEmpty()) FirebaseAuth.getInstance() else null }
     val scope = rememberCoroutineScope()
     var currentUser by remember { mutableStateOf(auth?.currentUser) }
-    var paired by remember { mutableStateOf(false) }
-    var pairingCode by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var upiPackages by remember { mutableStateOf("") }
@@ -115,8 +113,7 @@ private fun GatewayApp() {
         showAppPicker = true
     }
 
-    LaunchedEffect(Unit) {
-        paired = prefs.getString("device_token", null) != null
+    LaunchedEffect(currentUser?.uid) {
         upiPackages = prefs.getStringSet("upi_packages", emptySet()).orEmpty().joinToString(", ")
         providerPackages = prefs.getStringSet("provider_packages", emptySet()).orEmpty().joinToString(", ")
     }
@@ -147,39 +144,44 @@ private fun GatewayApp() {
                 Text("UPI Gateway", style = MaterialTheme.typography.headlineLarge)
                 Text("One app. Two connected modules.", style = MaterialTheme.typography.bodyLarge)
 
-                if (!paired) {
+                if (currentUser == null) {
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Connect to UPI Gateway", style = MaterialTheme.typography.titleLarge)
-                            Text("Generate an 8-digit one-time code in your signed-in UPI Gateway merchant dashboard, then enter it here. No separate listener login is required.")
-                            OutlinedTextField(
-                                value = pairingCode,
-                                onValueChange = { value -> pairingCode = value.filter { it.isDigit() }.take(8) },
-                                label = { Text("8-digit pairing code") },
-                                supportingText = { Text("The code expires in 5 minutes and can be used once.") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Button(
-                                enabled = !busy && pairingCode.length == 8 && !BuildConfig.API_BASE_URL.contains("YOUR_APP_DOMAIN"),
-                                onClick = {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Merchant sign in", style = MaterialTheme.typography.titleLarge)
+                            OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(enabled = !busy && auth != null, onClick = {
                                     scope.launch {
                                         busy = true
                                         try {
-                                            val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString()
-                                            val token = verifyPairingCode(pairingCode, deviceId)
-                                            prefs.edit().putString("device_id", deviceId).putString("device_token", token).apply()
-                                            paired = true
-                                            pairingCode = ""
-                                            status = "Device connected successfully. Choose your notification source apps below."
-                                        } catch (error: Exception) {
-                                            status = error.message ?: "Verification failed. Check your code and try again."
-                                        } finally { busy = false }
+                                            auth?.signInWithEmailAndPassword(email.trim(), password)?.await()
+                                            currentUser = auth?.currentUser
+                                            status = "Signed in."
+                                        } catch (error: Exception) { status = error.message ?: "Sign-in failed." }
+                                        finally { busy = false }
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (busy) "Verifying…" else "Verify and connect") }
-                            Text("If the code is incorrect or expired, the app will show a verification error. Generate a new code from the merchant dashboard and try again.")
+                                }) { Text("Sign in") }
+                                TextButton(enabled = !busy && auth != null, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            auth?.createUserWithEmailAndPassword(email.trim(), password)?.await()
+                                            currentUser = auth?.currentUser
+                                            status = "Account created."
+                                        } catch (error: Exception) { status = error.message ?: "Registration failed." }
+                                        finally { busy = false }
+                                    }
+                                }) { Text("Register") }
+                            }
+                            Button(enabled = !busy && auth != null && !BuildConfig.GOOGLE_WEB_CLIENT_ID.startsWith("CONFIGURE_"), onClick = {
+                                val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                                    .requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                                    .requestEmail()
+                                    .build()
+                                googleLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Continue with Google") }
+                            if (auth == null) Text("Firebase app configuration is required before sign-in.")
                         }
                     }
                 } else {
@@ -229,7 +231,8 @@ private fun GatewayApp() {
                                 scope.launch {
                                     busy = true
                                     try {
-                                        val token = prefs.getString("device_token", null) ?: throw Exception("This device is not paired. Generate a new pairing code.")
+                                        val user = auth?.currentUser ?: throw Exception("Please sign in again.")
+                                        val token = user.getIdToken(false).await().token ?: throw Exception("Could not get sign-in token.")
                                         syncSources(token, deviceId, upi, provider)
                                         status = "Source lists saved and synced. Grant notification access below."
                                     } catch (error: Exception) {
@@ -244,12 +247,11 @@ private fun GatewayApp() {
                         }
                     }
                     TextButton(onClick = {
-                        prefs.edit().remove("device_token").remove("upi_packages").remove("provider_packages").apply()
-                        upiPackages = ""
-                        providerPackages = ""
-                        paired = false
-                        status = "This device has been disconnected."
-                    }) { Text("Disconnect device") }
+                        auth?.signOut()
+                        GoogleSignIn.getClient(context, GoogleSignInOptions.DEFAULT_SIGN_IN).signOut()
+                        currentUser = null
+                        status = "Signed out."
+                    }) { Text("Sign out") }
                 }
 
                 Spacer(Modifier.height(4.dp))
@@ -298,27 +300,6 @@ private fun GatewayApp() {
     }
 }
 
-
-private suspend fun verifyPairingCode(code: String, deviceId: String): String = withContext(Dispatchers.IO) {
-    val payload = JSONObject().put("action", "verify").put("code", code).put("deviceId", deviceId)
-    val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection)
-    try {
-        connection.requestMethod = "POST"
-        connection.connectTimeout = 12000
-        connection.readTimeout = 12000
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-        val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-        val response = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
-        val json = JSONObject(response)
-        if (connection.responseCode !in 200..299 || json.optBoolean("verified") != true) {
-            throw Exception(json.optString("error", "Verification failed. Check your code and try again."))
-        }
-        json.getString("deviceToken")
-    } finally { connection.disconnect() }
-}
-
 private suspend fun syncSources(token: String, deviceId: String, upi: Set<String>, provider: Set<String>) {
     val payload = JSONObject()
         .put("deviceId", deviceId)
@@ -331,7 +312,7 @@ private suspend fun syncSources(token: String, deviceId: String, upi: Set<String
             connection.connectTimeout = 12000
             connection.readTimeout = 12000
             connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Device " + token)
+            connection.setRequestProperty("Authorization", "Bearer " + token)
             connection.setRequestProperty("Content-Type", "application/json")
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             if (connection.responseCode !in 200..299) throw Exception("Source sync failed: HTTP " + connection.responseCode)
