@@ -3,16 +3,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { ArrowUpRight, BarChart3, Code2, CreditCard, KeyRound, LogOut, ShieldCheck, Webhook, Eye, EyeOff, Menu, X, UserRound, Settings, FolderOpen, Activity, LayoutDashboard } from "lucide-react";
+import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, LogOut, Menu, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 
 type AuthMode = "login" | "register";
+type View = "overview" | "profile" | "tools";
 
 function friendlyAuthError(error: unknown) {
-  const code = typeof error === "object" && error !== null && "code" in error
-    ? String((error as { code: unknown }).code)
-    : "";
+  const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
   const messages: Record<string, string> = {
     "auth/email-already-in-use": "An account with this email already exists. Please sign in.",
     "auth/invalid-email": "Enter a valid email address.",
@@ -38,91 +37,54 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [merchant, setMerchant] = useState<MerchantProfile | null>(null);
   const [businessName, setBusinessName] = useState("");
   const [website, setWebsite] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeToolTab, setActiveToolTab] = useState<"keys" | "providers" | "webhooks">("keys");
+  const [view, setView] = useState<View>("overview");
 
   useEffect(() => {
-    if (!auth) {
-      setLoading(false);
-      return;
-    }
+    if (!auth) { setLoading(false); return; }
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
       if (currentUser) {
         getMerchantProfile(currentUser.uid).then((profile) => {
-          setMerchant(profile);
-          if (profile) {
-            setBusinessName(profile.businessName);
-            setWebsite(profile.website);
-          }
-        }).catch((err) => {
-          const detail = err instanceof Error ? err.message : "Unknown server error.";
-          setProfileMessage(`Profile service error: ${detail}`);
-        });
-      } else {
-        setMerchant(null);
-        setBusinessName("");
-        setWebsite("");
-      }
+          if (profile) { setBusinessName(profile.businessName); setWebsite(profile.website); }
+        }).catch((err) => setProfileMessage("Could not load saved business details: " + (err instanceof Error ? err.message : "Unknown server error.")));
+      } else { setBusinessName(""); setWebsite(""); setView("overview"); }
     });
   }, []);
 
-  function changeMode(next: AuthMode) {
-    setMode(next);
-    setError("");
-  }
+  function changeMode(next: AuthMode) { setMode(next); setError(""); }
 
   async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setBusy(true);
+    event.preventDefault(); setError(""); setBusy(true);
     try {
       if (mode === "register") await registerWithEmail(name, email, password);
       else await loginWithEmail(email, password);
-    } catch (err) {
-      setError(friendlyAuthError(err));
-    } finally {
-      setBusy(false);
-    }
+    } catch (err) { setError(friendlyAuthError(err)); }
+    finally { setBusy(false); }
   }
 
   async function handleProfileSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user) return;
-    setProfileBusy(true);
-    setProfileMessage("");
+    event.preventDefault(); if (!user) return;
+    setProfileBusy(true); setProfileMessage("");
     try {
       const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };
-      await saveMerchantProfile(profile);
-      setMerchant(profile);
-      setProfileMessage("Merchant profile saved.");
-    } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save profile. Check Turso and server environment settings."); }
+      await saveMerchantProfile(profile); setProfileMessage("Business details saved.");
+    } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save business details. Check Turso and server environment settings."); }
     finally { setProfileBusy(false); }
   }
 
   async function handleGoogleSignIn() {
-    setError("");
-    setBusy(true);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setError(friendlyAuthError(err));
-      setBusy(false);
-    }
+    setError(""); setBusy(true);
+    try { await signInWithGoogle(); }
+    catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
   }
 
-  const cards = [
-    { label: "Payments", detail: "Payment activity will appear here", icon: CreditCard },
-    { label: "API credentials", detail: "Manage your gateway API keys", icon: KeyRound },
-    { label: "Webhooks", detail: "Configure event notifications", icon: Webhook },
-    { label: "Analytics", detail: "View transaction summaries", icon: BarChart3 }
-  ];
+  function navigate(next: View) { setView(next); setMenuOpen(false); }
 
   if (loading) return <main className="shell"><div className="loading-screen">Loading your secure workspace…</div></main>;
 
@@ -131,102 +93,84 @@ export default function Home() {
       <header className="topbar">
         {user && <button className="menu-trigger" type="button" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={19} /></button>}
         <a className="brand" href="#"><span className="brand-mark">U</span><span>UPI<span className="muted"> Gateway</span></span></a>
-        <span className="status"><i /> Developer preview</span>
+        <span className="status"><i /> {user ? "Merchant workspace" : "Developer preview"}</span>
       </header>
       {user && menuOpen && <>
         <button className="drawer-backdrop" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />
-        <nav className="app-drawer" aria-label="Merchant navigation">
-          <div className="drawer-title">UPI Gateway<span>MERCHANT WORKSPACE</span></div>
-          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("dashboard-overview")?.scrollIntoView({ behavior: "smooth" }); }}><LayoutDashboard size={17}/> Overview</button>
-          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("merchant-profile")?.scrollIntoView({ behavior: "smooth" }); }}><UserRound size={17}/> Business profile</button>
-          <div className="drawer-label">DEVELOPER TOOLS</div>
-          <button type="button" onClick={() => { setActiveToolTab("keys"); setMenuOpen(false); document.getElementById("integration-management")?.scrollIntoView({ behavior: "smooth" }); }}><KeyRound size={17}/> API credentials</button>
-          <button type="button" onClick={() => { setActiveToolTab("providers"); setMenuOpen(false); document.getElementById("integration-management")?.scrollIntoView({ behavior: "smooth" }); }}><ShieldCheck size={17}/> Payment providers</button>
-          <button type="button" onClick={() => { setActiveToolTab("webhooks"); setMenuOpen(false); document.getElementById("integration-management")?.scrollIntoView({ behavior: "smooth" }); }}><Webhook size={17}/> Webhooks</button>
-          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("private-files")?.scrollIntoView({ behavior: "smooth" }); }}><FolderOpen size={17}/> Private files</button>
-          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("transactions")?.scrollIntoView({ behavior: "smooth" }); }}><CreditCard size={17}/> Transactions</button>
-          <button type="button" onClick={() => { setMenuOpen(false); document.getElementById("security-activity")?.scrollIntoView({ behavior: "smooth" }); }}><Activity size={17}/> Security activity</button>
+        <nav className="app-drawer" aria-label="Main navigation">
+          <div className="drawer-title">UPI Gateway<span>PAYMENT OPERATIONS</span></div>
+          <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
+          <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
+          <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
           <button type="button" onClick={() => setMenuOpen(false)}><X size={17}/> Close menu</button>
         </nav>
       </>}
-
       {!user ? (
         <section className="auth-layout">
           <div className="intro">
-            <div className="eyebrow"><ShieldCheck size={15} /> MERCHANT DEVELOPER PLATFORM</div>
-            <h1>Payments infrastructure,<br /><span>made simpler.</span></h1>
-            <p>Connect your own payment-provider account and manage payment integrations, API credentials and webhook events in one place.</p>
-            <div className="feature-line"><Code2 size={18} /> API-first merchant tools</div>
-            <div className="feature-line"><Webhook size={18} /> Event-driven notifications</div>
+            <div className="eyebrow"><ShieldCheck size={15} /> MERCHANT PAYMENT OPERATIONS</div>
+            <h1>UPI activity,<br /><span>all in one place.</span></h1>
+            <p>Manage your payment API, review transaction activity and work alongside your Android notification-listener app.</p>
+            <div className="feature-line"><Code2 size={18} /> Merchant API tools</div>
+            <div className="feature-line"><BellRing size={18} /> Notification-led activity review</div>
           </div>
-
           <div className="login-card">
             <div className="login-icon"><KeyRound size={23} /></div>
             <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-            <p>{mode === "login" ? "Sign in to open your merchant console." : "Register to create your merchant workspace."}</p>
-
+            <p>{mode === "login" ? "Sign in to open your payment operations dashboard." : "Register to create your workspace."}</p>
             <div className="auth-tabs">
               <button type="button" className={mode === "login" ? "auth-tab active" : "auth-tab"} onClick={() => changeMode("login")}>Login</button>
               <button type="button" className={mode === "register" ? "auth-tab active" : "auth-tab"} onClick={() => changeMode("register")}>Create account</button>
             </div>
-
             <form className="auth-form" onSubmit={handleEmailSubmit}>
-              {mode === "register" && (
-                <label className="field-label">Full name
-                  <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" required />
-                </label>
-              )}
-              <label className="field-label">Email address
-                <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
-              </label>
-              <label className="field-label">Password
-                <span className="password-wrap">
-                  <input type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" required />
-                  <button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-                </span>
-              </label>
-              <button className="submit-button" type="submit" disabled={!firebaseReady || busy}>
-                {busy ? "Please wait…" : mode === "login" ? "Sign in with email" : "Create account"} <ArrowUpRight size={16} />
-              </button>
+              {mode === "register" && <label className="field-label">Full name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" required /></label>}
+              <label className="field-label">Email address<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
+              <label className="field-label">Password<span className="password-wrap"><input type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 6 characters" required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide" : "Show"}</button></span></label>
+              <button className="submit-button" type="submit" disabled={!firebaseReady || busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in with email" : "Create account"} <ArrowUpRight size={16} /></button>
             </form>
-
             <div className="separator"><span>OR</span></div>
-            <button className="google-button" onClick={handleGoogleSignIn} disabled={!firebaseReady || busy}>
-              <span className="google-g">G</span> Continue with Google <ArrowUpRight size={16} />
-            </button>
-
+            <button className="google-button" onClick={handleGoogleSignIn} disabled={!firebaseReady || busy}><span className="google-g">G</span> Continue with Google <ArrowUpRight size={16} /></button>
             {!firebaseReady && <p className="hint">Firebase configuration is missing. Add the NEXT_PUBLIC_FIREBASE values to your deployment environment.</p>}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="secure-note"><ShieldCheck size={14} /> Authentication powered by Firebase</div>
           </div>
         </section>
       ) : (
-        <section className="dashboard" id="dashboard-overview">
-          <div className="welcome-row">
-            <div><div className="eyebrow">MERCHANT CONSOLE</div><h1>Welcome, {user.displayName || user.email || "Merchant"}</h1><p>Your workspace is ready to configure.</p></div>
-            <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
-          </div>
-          <section className="profile-setup" id="merchant-profile">
-            <div><div className="eyebrow">MERCHANT ONBOARDING</div><h2>{merchant ? "Business profile" : "Set up your merchant profile"}</h2><p>This creates your workspace profile only. It does not activate payment processing or verify a business with a provider.</p></div>
-            <form onSubmit={handleProfileSave} className="profile-form">
+        <section className="dashboard">
+          {view === "overview" && <>
+            <div className="welcome-row home-welcome">
+              <div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Good to see you, {user.displayName?.split(" ")[0] || "there"}.</h1><p>Here’s your UPI Gateway workspace at a glance.</p></div>
+              <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
+            </div>
+            <div className="home-hero">
+              <div className="home-hero-copy"><span className="home-kicker"><Activity size={14}/> WORKSPACE OVERVIEW</span><h2>Your payments,<br/><span>under control.</span></h2><p>Review payment activity, manage API access and use your Android listener to bring selected app notifications into your workflow.</p><button className="hero-action" onClick={() => navigate("tools")}>Open transactions & tools <ArrowUpRight size={16}/></button></div>
+              <div className="hero-visual"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-phone"><div className="phone-speaker"/><BellRing size={30}/><strong>UPI alert</strong><span>Notification listener</span><small>Local preview</small></div><div className="hero-float"><CheckCircle2 size={17}/><span>Activity monitor</span></div></div>
+            </div>
+            <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
+            <div className="home-shortcuts">
+              <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API credentials</strong><small>Manage UPI_GATEWAY keys</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><Webhook size={19}/></span><strong>Webhooks</strong><small>Manage event endpoints</small><ArrowUpRight size={16}/></button>
+            </div>
+            <section className="listener-home-card">
+              <div className="listener-icon"><Smartphone size={23}/></div>
+              <div className="listener-copy"><div className="eyebrow">ANDROID COMPANION APP</div><h2>Notification Listener</h2><p>Use the separate UPI Gateway Listener app to select which installed apps may share notification previews. Previews remain on the phone unless a separate sync feature is deliberately added.</p><div className="listener-status"><span className="status-dot"/>Separate Android app · pairing/sync not connected yet</div></div>
+              <button className="listener-open" onClick={() => navigate("tools")}>View activity <ArrowUpRight size={15}/></button>
+            </section>
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Payment status safety</strong><p>Notification previews are informational only. They can be delayed, incomplete or spoofed, so this dashboard will not treat a notification by itself as verified payment or mark an order paid from it.</p></div></div>
+          </>}
+          {view === "profile" && <section className="profile-page">
+            <div className="eyebrow">WORKSPACE SETTINGS</div><h1>Business profile</h1><p>These details personalise your workspace. They do not connect a payment provider or activate payment processing.</p>
+            <form onSubmit={handleProfileSave} className="profile-form profile-form-page">
               <label className="field-label">Business / project name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={100} required placeholder="Your business name" /></label>
               <label className="field-label">Website (optional)<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://example.com" /></label>
               <div className="profile-meta"><span>Country: India</span><span>Currency: INR</span><span>Account: {user.email}</span></div>
-              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save merchant profile"}</button>
+              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save business details"}</button>
               {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
             </form>
-          </section>
-          <div className="profile-card">
-            {user.photoURL && <img src={user.photoURL} alt="" className="avatar" />}
-            <div><strong>{user.displayName || "Merchant account"}</strong><p>{user.email}</p><small>Securely signed in with Firebase</small></div>
-            <span className="connected">Signed in</span>
-          </div>
-          <div className="grid">
-            {cards.map(({ label, detail, icon: Icon }) => <article className="metric-card" key={label}><div className="card-icon"><Icon size={19} /></div><h3>{label}</h3><p>{detail}</p><span className="coming">Setup required</span></article>)}
-          </div>
-          <MerchantTools activeTab={activeToolTab} onTabChange={setActiveToolTab} />
-          <div className="notice"><ShieldCheck size={18} /><div><strong>Payment processing is not enabled</strong><p>This preview does not collect or move money. Connect an approved provider integration and complete required security and compliance checks before production.</p></div></div>
+          </section>}
+          {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Manage your API credentials, webhooks, transactions and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools activeTab="keys" onTabChange={() => {}} /></>}
         </section>
       )}
       <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
