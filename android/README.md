@@ -40,6 +40,10 @@ The listener processes only the posting app package name and notification timest
 
 Notification events are metadata signals only. They must never mark an order as paid or replace a provider's verified API response or bank reconciliation. This project is not a live payment processor.
 
+## Signed release APK
+
+Run **Build Signed UPI Gateway Android Release** from GitHub Actions. It uses the existing repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`, verifies the APK signature, and uploads a release artifact. Add the Firebase Android app signing certificate fingerprints to Firebase where required for Google sign-in.
+
 ## Backend setup
 
 The deployment migration runner applies `database/migrations/0007_notification_webhooks.sql`, which creates notification-source, notification-event and webhook-outbox tables. The legacy `002_notification_listener.sql` file is retained only as historical source; use the numbered migration runner for deployment.
