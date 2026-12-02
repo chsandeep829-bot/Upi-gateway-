@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { Check, Copy, MousePointerClick, ShieldCheck, Link2 } from "lucide-react";
+import { Copy, MousePointerClick, ShieldCheck, Link2 } from "lucide-react";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({
