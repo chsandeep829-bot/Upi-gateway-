@@ -363,3 +363,41 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 @media (max-width: 420px) {
   .sandbox-upi-app-grid { grid-template-columns: 1fr; }
 }
+
+
+/* UroRelay-inspired merchant workspace shell, retaining UPI Gateway branding. */
+@media (min-width: 801px) {
+  .shell:has(.app-drawer) {
+    max-width: 1480px;
+    padding-left: 292px;
+    padding-right: 34px;
+  }
+  .app-drawer {
+    position: fixed;
+    z-index: 30;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 258px;
+    padding: 28px 17px 20px;
+    border-right: 1px solid #263653;
+    border-radius: 0;
+    box-shadow: 12px 0 45px #0003;
+    animation: none;
+  }
+  .menu-trigger { display: none; }
+  .drawer-backdrop { display: none; }
+  .app-drawer > button { min-height: 43px; }
+  .app-drawer > button:first-of-type { margin-top: 4px; }
+  .topbar { position: relative; }
+  .dashboard { padding-top: 38px; }
+}
+@media (max-width: 800px) {
+  .app-drawer { transform: translateX(-105%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
+  .app-drawer.open { transform: translateX(0); visibility: visible; }
+  .drawer-backdrop { display: block; }
+  .menu-trigger { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-drawer { transition: none !important; animation: none !important; }
+}
