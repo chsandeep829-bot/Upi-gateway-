@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
 import PaymentLinks from "@/components/payment-links";
 import ApiDocumentation from "@/components/api-documentation";
+import NotificationActivity from "@/components/notification-activity";
 import { KeyRound, Plus, Trash2, Webhook, Copy, FileUp, RefreshCw, Link2, BookOpen } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
@@ -151,7 +152,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
       <div className="inline-create"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder="Key label"/><button disabled={busy || label.trim().length < 2} onClick={createKey}><Plus size={15}/> Create key</button></div>
       {keys.length === 0 ? <p className="empty-state">No API keys yet. Create a key for your server integration.</p> : keys.map(key => <div className="tool-row" key={key.id}><div><strong>{key.label}</strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/api-keys", "DELETE", { id: key.id }); })}><Trash2 size={15}/> Revoke</button></div>)}
     </div>}
-    {section === "operations" && <PaymentLinks />}
+    {section === "operations" && <><PaymentLinks /><NotificationActivity /></>}
     {section === "api" && tab === "webhooks" && <div className="tool-content">
       <p className="tool-help">Register an HTTPS endpoint for future integration. Signing secrets are shown only once. Delivery is not implemented, so registered endpoints remain disabled.</p>
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
