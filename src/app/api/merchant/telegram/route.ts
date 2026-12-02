@@ -24,6 +24,22 @@ function validateChatId(value: unknown): string {
   return chatId;
 }
 
+async function verifyTelegramBotToken(token: string) {
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + token + "/getMe", {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store"
+    });
+    const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+    if (!response.ok || !result?.ok) throw new Error("invalid");
+  } catch {
+    // Keep token-bearing request URLs and provider errors out of application logs.
+    throw new InputError("Telegram could not verify this bot token. Check the token and network connection.");
+  }
+}
+
 function validateBotToken(value: unknown): string {
   const token = typeof value === "string" ? value.trim() : "";
   if (token.length > 200 || !/^\d{5,15}:[A-Za-z0-9_-]{20,}$/.test(token)) {
@@ -50,15 +66,8 @@ export async function POST(request: Request) {
     const chatId = validateChatId(body.chatId);
     const botToken = validateBotToken(body.botToken);
 
-    // Validate the token with Telegram without following redirects. Never log or return it.
-    const check = await fetch("https://api.telegram.org/bot" + botToken + "/getMe", {
-      method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store"
-    });
-    const result = await check.json().catch(() => null) as { ok?: boolean } | null;
-    if (!check.ok || !result?.ok) throw new InputError("Telegram could not validate this bot token. Check it and try again.");
+    // Validate without following redirects. Never log or return the token.
+    await verifyTelegramBotToken(botToken);
 
     const id = randomUUID();
     await getTurso().execute({
@@ -84,11 +93,7 @@ export async function PATCH(request: Request) {
 
     if (body.botToken !== undefined) {
       const token = validateBotToken(body.botToken);
-      const check = await fetch("https://api.telegram.org/bot" + token + "/getMe", {
-        method: "GET", redirect: "error", signal: AbortSignal.timeout(8000), cache: "no-store"
-      });
-      const result = await check.json().catch(() => null) as { ok?: boolean } | null;
-      if (!check.ok || !result?.ok) throw new InputError("Telegram could not validate this bot token.");
+      await verifyTelegramBotToken(token);
       const updated = await getTurso().execute({
         sql: "UPDATE telegram_destinations SET bot_token_ciphertext = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
         args: [encryptSecret(token), id, identity.uid]
