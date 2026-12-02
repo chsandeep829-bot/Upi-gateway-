@@ -117,7 +117,7 @@ class MainActivity : Activity() {
                 space(8)
                 addView(text("Connected successfully", 18, true, white))
                 space(5)
-                addView(text("This device is paired. Selected-app event metadata can sync to your dashboard; notification text and payment details are not forwarded.", 13, false, muted))
+                addView(text("This device is paired. Event metadata syncs to your dashboard. A narrowly detected incoming amount may be sent to your configured Telegram destination as unverified.", 13, false, muted))
                 space(10)
                 actionButton("Disconnect from gateway", false) { disconnectGateway() }
             }
@@ -226,7 +226,7 @@ class MainActivity : Activity() {
             addView(text("Telegram: " + if (telegramReady) "Configured" else "Not configured", 14, true, white))
             addView(text("HTTPS webhook: " + if (webhookReady) "Configured" else "Not configured", 14, true, white))
             space(6)
-            addView(text("Only event ID, selected app package and timestamp are sent. Notification text and payment details are excluded.", 12, false, muted))
+            addView(text("Only event metadata is sent to the dashboard/webhook. Telegram may receive a locally detected incoming amount marked NOT VERIFIED; raw notification text is never forwarded.", 12, false, muted))
             space(12)
             actionButton("Configure Telegram and HTTPS", true) { configureDestinations() }
             space(7)
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
         space(5)
         root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Message text, account details, amounts, UTRs and payment status are never uploaded. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
-        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.4.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.6.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
 
