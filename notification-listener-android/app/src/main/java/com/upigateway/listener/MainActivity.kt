@@ -2,6 +2,9 @@ package com.upigateway.listener
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -10,6 +13,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -35,6 +39,11 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 class MainActivity : Activity() {
+    companion object {
+        private const val TEST_NOTIFICATION_CHANNEL = "forwarder_test_notifications"
+        private const val TEST_NOTIFICATION_ID = 8301
+        private const val REQUEST_POST_NOTIFICATIONS = 701
+    }
     private val prefs by lazy { getSharedPreferences(NotificationCaptureService.PREFS, MODE_PRIVATE) }
     private lateinit var root: LinearLayout
     private var targetContainer: LinearLayout? = null
@@ -135,6 +144,10 @@ class MainActivity : Activity() {
             actionButton(if (enabled) "Manage Android permission" else "Enable notification access", true) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
+            space(8)
+            actionButton("Send test notification", false) { sendTestNotification() }
+            space(5)
+            addView(text("Posts a sample alert on this phone only. It is not a payment and is not sent to UroRelay.", 12, false, muted))
         }
         space(14)
 
@@ -185,7 +198,7 @@ class MainActivity : Activity() {
             addView(text("RECENT NOTIFICATION PREVIEWS", 11, true, muted))
             space(8)
             val events = LocalEventStore.read(this@MainActivity)
-            addView(text("${events.length()} of up to 99 saved previews", 13, false, muted))
+            addView(text("${events.length()} of up to 100 saved previews", 13, false, muted))
             space(10)
             if (events.length() == 0) {
                 addView(text("Nothing captured yet. Select an app and enable notification access to get started.", 14, false, muted))
@@ -243,10 +256,71 @@ class MainActivity : Activity() {
         space(5)
         root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Raw message text, account details, UTRs and payment status are never uploaded. A detected incoming amount may be sent to Telegram only, marked NOT VERIFIED. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
-        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.6.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.7.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
 
+
+    private fun sendTestNotification() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_POST_NOTIFICATIONS
+            )
+            return
+        }
+        postTestNotification()
+    }
+
+    private fun postTestNotification() {
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                TEST_NOTIFICATION_CHANNEL,
+                "Forwarder test alerts",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Local test notifications created by the SMS & Notification Forwarder"
+            }
+            manager.createNotificationChannel(channel)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, TEST_NOTIFICATION_CHANNEL)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("SMS Forwarder test")
+            .setContentText("Test notification sent successfully. This is not a payment.")
+            .setStyle(Notification.BigTextStyle().bigText(
+                "Your Android notification display is working. This sample alert is local to this phone and is not proof of a payment."
+            ))
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setWhen(System.currentTimeMillis())
+            .build()
+        manager.notify(TEST_NOTIFICATION_ID, notification)
+        Toast.makeText(this, "Test notification posted. Check your notification shade.", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                postTestNotification()
+            } else {
+                Toast.makeText(this, "Allow notifications in Android settings to send the test alert.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private fun configureDestinations() {
         val form = LinearLayout(this).apply {
