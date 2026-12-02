@@ -10,7 +10,7 @@ type ApiKey = { id: string; label: string; key_prefix: string; created_at: strin
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
-type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
+type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };\ntype NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; receivedAt: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -30,7 +30,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [transactionQuery, setTransactionQuery] = useState("");
   const [transactionStatus, setTransactionStatus] = useState("");
   const [transactionTotal, setTransactionTotal] = useState(0);
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);\n  const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Test server integration");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -47,19 +47,19 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [keyData, webhookData, assetData, transactionData, auditData] = await Promise.all([
+      const [keyData, webhookData, assetData, transactionData, auditData, notificationData] = await Promise.all([
         api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
         api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
         api<{ assets: Asset[] }>("/api/storage/assets"),
         api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
-        api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
+        api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),\n        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] }))
       ]);
       setKeys(keyData.keys);
       setWebhooks(webhookData.webhooks);
       setAssets(assetData.assets);
       setTransactions(transactionData.transactions);
       setTransactionTotal(transactionData.pagination?.total ?? transactionData.transactions.length);
-      setAuditEvents(auditData.events);
+      setAuditEvents(auditData.events);\n      setNotificationEvents(notificationData.events);
       setLastRefreshed(new Date());
       setError("");
     } finally {
@@ -153,11 +153,16 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     </div>}
     {section === "operations" && <PaymentLinks />}
     {section === "api" && tab === "webhooks" && <div className="tool-content">
-      <p className="tool-help">Register an HTTPS endpoint for future integration. Signing secrets are shown only once. Delivery is not implemented, so registered endpoints remain disabled.</p>
+      <p className="tool-help">Receive signed notification.received events from selected Android apps. Only app package, source category, device ID and timestamp are sent; notification text is not collected. These events are not payment confirmations.</p>
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
-      {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled" : "Registered · delivery unavailable"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy || !hook.enabled} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: false }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button disabled={busy} onClick={() => perform(async () => { const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "PATCH", { id: hook.id, rotateSecret: true }); setOneTimeSecret(result.secret); setNotice(result.warning); })}>Rotate secret</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
+      {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled · notification events" : "Disabled"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: !hook.enabled }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button disabled={busy} onClick={() => perform(async () => { const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "PATCH", { id: hook.id, rotateSecret: true }); setOneTimeSecret(result.secret); setNotice(result.warning); })}>Rotate secret</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
     </div>}
     {section === "api" && tab === "docs" && <ApiDocumentation />}
+    {section === "operations" && <div className="asset-section" id="notification-events">
+      <div className="asset-heading"><strong>Android notification events</strong><span>{notificationEvents.length} recent metadata events</span></div>
+      <p className="tool-help">Only selected-app package names, source category, device IDs and timestamps are stored. Message previews are not uploaded. These events must never be used as proof of payment.</p>
+      {notificationEvents.length === 0 ? <p className="empty-state">No notification events received yet. Sign in to the Android app, select source apps, sync the list and grant notification access.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.category.toUpperCase()} · {event.packageName}</span><small>{new Date(event.postedAt).toLocaleString()} · Device {event.deviceId.slice(0, 8)}</small></div>)}
+    </div>}
     {section === "operations" && <><div className="asset-section" id="private-files">
       <div className="asset-heading"><strong><FileUp size={15}/> Private merchant files</strong><span>{assets.length} recent files</span></div>
       <div className="inline-create"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setSelectedFile(e.target.files?.[0] || null)}/><button disabled={busy || !selectedFile} onClick={uploadAsset}>Upload to B2</button></div>
