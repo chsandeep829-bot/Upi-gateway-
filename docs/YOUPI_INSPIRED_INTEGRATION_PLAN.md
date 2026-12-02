@@ -34,7 +34,9 @@ Only the reconciliation workflow may transition an order to `reconciled`. Notifi
 - Generate merchant API keys and webhook HMAC secrets independently with cryptographically secure randomness.
 - Store only API-key hashes; encrypt webhook secrets at rest and reveal each secret only once.
 - Never expose either secret in browser code or Android client configuration.
-- Implement webhook delivery through a persistent outbox with retries, stable delivery IDs, event timestamps, raw-body HMAC-SHA256 verification guidance, and receiver-side deduplication.
+- Keep newly registered endpoints disabled until webhook delivery is implemented. Apply migration `0005_disable_webhooks_until_delivery.sql` to disable any previously enabled endpoint records.
+- When delivery is implemented, use a persistent outbox with retries, stable delivery IDs, event timestamps, raw-body HMAC-SHA256 verification guidance, and receiver-side deduplication.
+- Before any future outbound delivery, resolve the destination hostname and reject private/reserved IP ranges at connection time; hostname checks at registration alone do not prevent DNS rebinding or private-address resolution.
 - Keep the existing test API explicitly test-only until an approved payment provider/bank integration exists.
 - Do not claim webhooks are operational until delivery, retries, signature verification tests, and failure monitoring pass.
 
