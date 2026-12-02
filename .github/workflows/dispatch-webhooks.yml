@@ -1,0 +1,42 @@
+name: Deliver queued merchant webhooks
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merchant-webhook-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate dispatcher configuration
+        shell: bash
+        env:
+          WEBHOOK_DISPATCH_URL: ${{ vars.WEBHOOK_DISPATCH_URL }}
+          WEBHOOK_DISPATCH_SECRET: ${{ secrets.WEBHOOK_DISPATCH_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ "$WEBHOOK_DISPATCH_URL" == https://* ]] || { echo "::error::Set WEBHOOK_DISPATCH_URL to the HTTPS app origin."; exit 1; }
+          [[ ${#WEBHOOK_DISPATCH_SECRET} -ge 32 ]] || { echo "::error::Set WEBHOOK_DISPATCH_SECRET to a random value of at least 32 characters."; exit 1; }
+
+      - name: Deliver pending webhook events
+        shell: bash
+        env:
+          WEBHOOK_DISPATCH_URL: ${{ vars.WEBHOOK_DISPATCH_URL }}
+          WEBHOOK_DISPATCH_SECRET: ${{ secrets.WEBHOOK_DISPATCH_SECRET }}
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error \
+            --max-time 25 \
+            --request POST \
+            --header "Authorization: Bearer $WEBHOOK_DISPATCH_SECRET" \
+            --header "Content-Type: application/json" \
+            "$WEBHOOK_DISPATCH_URL/api/internal/webhooks/dispatch"
