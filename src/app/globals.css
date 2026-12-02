@@ -133,3 +133,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .refresh-button .spin{animation:refresh-spin .9s linear infinite}
 @keyframes refresh-spin{to{transform:rotate(360deg)}}
 @media(max-width:600px){.tools-heading{align-items:center}.refresh-button{padding:9px 10px}.refresh-button span{display:none}}
+
+/* Transaction history search, filters and pagination */
+.transaction-filters{align-items:center;flex-wrap:wrap}
+.transaction-filters input{flex:1 1 220px;min-width:160px}
+.transaction-filters select{flex:0 1 170px;min-width:140px;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#0d1728;color:var(--text);font:inherit;font-size:12px}
+.transaction-filters button,.load-more-button{min-height:40px;padding:9px 14px;border:1px solid #3b5275;border-radius:9px;background:linear-gradient(145deg,#1b3152,#17243a);color:#dce9ff;font-size:12px;font-weight:700}
+.transaction-filters button:disabled,.load-more-button:disabled{opacity:.55;cursor:wait}
+.load-more-button{align-self:flex-start}
+@media(max-width:600px){.transaction-filters{align-items:stretch}.transaction-filters input,.transaction-filters select,.transaction-filters button{width:100%;flex:1 1 100%}}
