@@ -73,10 +73,10 @@ class MainActivity : Activity() {
         addText("RECENT PREVIEWS (stored locally)", 13, true)
         addButton("Refresh previews") { render() }
         addButton("Clear all stored previews") {
-            prefs.edit().putString("events", "[]").apply()
+            LocalEventStore.clear(this)
             render()
         }
-        val events = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+        val events = LocalEventStore.read(this)
         if (events.length() == 0) addText("No notification previews collected yet.", 14, false)
         for (i in events.length() - 1 downTo 0) {
             val item = events.optJSONObject(i) ?: continue
