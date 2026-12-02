@@ -23,9 +23,6 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-    defaults:
-      run:
-        working-directory: notification-listener-android
     steps:
       - name: Check signing secrets
         shell: bash
@@ -65,9 +62,11 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
+        working-directory: notification-listener-android
         run: gradle --no-daemon clean assembleRelease
 
       - name: Verify APK signature
+        working-directory: notification-listener-android
         shell: bash
         run: |
           set -euo pipefail
