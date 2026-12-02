@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
-import { hashDeviceCredential } from "@/lib/device-auth";
+import { hashDeviceCredential, verifyDeviceBearer } from "@/lib/device-auth";
 
 export const runtime = "nodejs";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,6 +50,15 @@ export async function POST(request: Request) {
         args: [id, identity.uid, codeHash]
       });
       return NextResponse.json({ code, expiresInSeconds: 300 });
+    }
+
+    if (body.action === "revoke") {
+      const device = await verifyDeviceBearer(request);
+      await getTurso().execute({
+        sql: "UPDATE notification_devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE device_id = ? AND merchant_uid = ? AND revoked_at IS NULL",
+        args: [device.deviceId, device.uid]
+      });
+      return NextResponse.json({ revoked: true });
     }
 
     if (body.action === "verify") {
