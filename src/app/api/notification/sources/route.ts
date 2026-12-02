@@ -19,7 +19,8 @@ export async function GET(request: Request) {
   try {
     const identity = await verifyNotificationIdentity(request);
     const deviceId = new URL(request.url).searchParams.get("deviceId");
-    if (!deviceId || !UUID_PATTERN.test(deviceId)) return NextResponse.json({ error: "A valid deviceId is required." }, { status: 400 });\n    if (identity.device && identity.deviceId !== deviceId) return NextResponse.json({ error: "This device can only access its own source list." }, { status: 403 });
+    if (!deviceId || !UUID_PATTERN.test(deviceId)) return NextResponse.json({ error: "A valid deviceId is required." }, { status: 400 });
+    if (identity.device && identity.deviceId !== deviceId) return NextResponse.json({ error: "This device can only access its own source list." }, { status: 403 });
     const result = await getTurso().execute({
       sql: "SELECT category, package_name, enabled FROM notification_sources WHERE merchant_uid = ? AND device_id = ? ORDER BY category, package_name",
       args: [identity.uid, deviceId]
@@ -40,7 +41,8 @@ export async function PUT(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     const body = await request.json() as Record<string, unknown>;
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
-    if (!UUID_PATTERN.test(deviceId)) return NextResponse.json({ error: "A valid deviceId is required." }, { status: 400 });\n    if (identity.device && identity.deviceId !== deviceId) return NextResponse.json({ error: "This device can only update its own source list." }, { status: 403 });
+    if (!UUID_PATTERN.test(deviceId)) return NextResponse.json({ error: "A valid deviceId is required." }, { status: 400 });
+    if (identity.device && identity.deviceId !== deviceId) return NextResponse.json({ error: "This device can only update its own source list." }, { status: 403 });
     const upiPackages = validatePackages(body.upiPackages);
     const providerPackages = validatePackages(body.providerPackages).filter((name) => !upiPackages.includes(name));
     const db = getTurso();
