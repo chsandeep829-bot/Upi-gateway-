@@ -88,7 +88,12 @@ class MainActivity : Activity() {
             addView(label("Configure merchant event destinations.", 13, false, muted))
             gap(12)
             addView(label("Transactions", 17, true, white))
-            addView(label("Review available transaction records.", 13, false, muted))
+            addView(label("Review recorded test activity in the web console.", 13, false, muted))
+            gap(12)
+            addView(label("Notification Forwarder", 17, true, white))
+            addView(label("Pair the separate Android Forwarder from Connect App in your merchant dashboard using its one-time 8-digit code.", 13, false, muted))
+            gap(10)
+            actionButton("Open device pairing", false) { openDashboard() }
         }
         gap(14)
         card {
@@ -96,10 +101,10 @@ class MainActivity : Activity() {
             gap(8)
             addView(label("Developer preview • Test mode", 17, true, white))
             gap(5)
-            addView(label("This companion app opens your merchant dashboard. The current platform's order API is test-only: it does not initiate UPI payments, receive funds, or confirm payments.", 13, false, muted))
+            addView(label("This companion app opens your merchant dashboard. Notification events are informational only and cannot verify a payment. The platform remains in developer/test mode; no real UPI collection, settlement or payment confirmation is enabled.", 13, false, muted))
         }
         gap(18)
-        root.addView(label("UPI Gateway • Merchant App • v1.0.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(label("UPI Gateway • Merchant App • v1.1.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
     private fun dashboardUrl(): String = prefs.getString("dashboard_url", "")?.trim().orEmpty()
