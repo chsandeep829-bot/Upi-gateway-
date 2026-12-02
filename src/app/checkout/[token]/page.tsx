@@ -47,7 +47,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
         <div className="payment-detail"><span>Link expires</span><strong>{expires} IST</strong></div>
         <SandboxQr orderRef={String(link.order_ref)} amountMinor={Number(link.amount_minor)} />
         <CheckoutStatus token={token} />
-        <div className="payment-disclaimer"><strong>Instructions only:</strong> This link displays merchant-provided UPI details and an amount. It does not start a UPI transaction, collect money, or confirm payment. A matching notification is provisional only; verify the credit directly with the bank or an authorized payment provider.</div>
+        <div className="payment-disclaimer"><strong>Instructions only:</strong> This link displays merchant-provided UPI details and an amount. It does not start a UPI transaction, collect money, or confirm payment. A matching notification is provisional only; verify the credit directly with the bank or an authorized payment provider before marking the order as paid.</div>
       </section>
     </main>
   );
