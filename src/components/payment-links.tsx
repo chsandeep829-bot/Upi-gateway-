@@ -88,6 +88,7 @@ export default function PaymentLinks() {
   }
 
   return <section className="payment-links-panel">
+    <div className="free-plan-usage"><div><span className="eyebrow">CURRENT PLAN</span><strong>Free · ₹0/month</strong><small>0% platform transaction commission · unlimited webhook endpoints</small></div><div className="free-plan-counter"><strong>{plan.monthlyUsed}/{plan.monthlyLimit}</strong><small>payment links this month</small></div><div className="free-plan-meter"><span style={{ width: `${Math.min(100, (plan.monthlyUsed / plan.monthlyLimit) * 100)}%` }} /></div></div>
     <div className="payment-links-heading"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h3>Create payment link</h3><p>Create a unique amount-specific URL for a customer. Links display your saved UPI details and expiry.</p></div><button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading || busy}><RefreshCw size={15}/><span>Refresh</span></button></div>
     <form className="payment-link-form" onSubmit={create}>
       <label className="field-label">Amount (INR)<input inputMode="decimal" type="number" min="1" max="1000000" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 499.00" required /></label>
