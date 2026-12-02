@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { KeyRound, Plus, Trash2, Webhook, ShieldCheck, Copy, FileUp, RefreshCw } from "lucide-react";
+import { KeyRound, Plus, Trash2, Webhook, Copy, FileUp, RefreshCw } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
-type Provider = { provider_code: string; display_name: string; status: string; configured: number; updated_at: string };
 type Webhook = { id: string; url: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
@@ -21,9 +20,8 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "keys" | "providers" | "webhooks"; onTabChange: (tab: "keys" | "providers" | "webhooks") => void }) {
+export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "keys" | "webhooks"; onTabChange: (tab: "keys" | "webhooks") => void }) {
   const [keys, setKeys] = useState<ApiKey[]>([]);
-  const [providers, setProviders] = useState<Provider[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -43,23 +41,21 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
-  const [tab, setTab] = useState<"keys" | "providers" | "webhooks">(activeTab);
+  const [tab, setTab] = useState<"keys" | "webhooks">(activeTab);
   useEffect(() => { setTab(activeTab); }, [activeTab]);
-  function selectTab(next: "keys" | "providers" | "webhooks") { setTab(next); onTabChange(next); }
+  function selectTab(next: "keys" | "webhooks") { setTab(next); onTabChange(next); }
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
+      const [keyData, webhookData, assetData, transactionData, auditData] = await Promise.all([
         api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
-        api<{ providers: Provider[] }>("/api/merchant/providers"),
         api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
         api<{ assets: Asset[] }>("/api/storage/assets"),
         api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
         api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10")
       ]);
       setKeys(keyData.keys);
-      setProviders(providerData.providers);
       setWebhooks(webhookData.webhooks);
       setAssets(assetData.assets);
       setTransactions(transactionData.transactions);
@@ -122,15 +118,6 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
     });
   }
 
-  async function saveProvider() {
-    await perform(async () => {
-      let parsed: unknown;
-      try { parsed = JSON.parse(credentials); } catch { throw new Error("Provider credentials must be valid JSON."); }
-      await api("/api/merchant/providers", "PUT", { providerCode, displayName: providerName, credentials: parsed });
-      setNotice("Encrypted provider credentials saved. This does not mean the provider account is authorized or connected.");
-    });
-  }
-
   async function uploadAsset() {
     if (!selectedFile) return;
     await perform(async () => {
@@ -152,10 +139,9 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   }
 
   return <section className="tools-panel" id="integration-management">
-    <div className="tools-heading"><div><div className="eyebrow">DEVELOPER SETTINGS</div><h2>Integration management</h2><p>Manage credentials and endpoints. Payment execution and webhook delivery are not active yet.</p>{lastRefreshed && <span className="refresh-meta">Updated {lastRefreshed.toLocaleTimeString()}</span>}</div><button className="refresh-button" type="button" onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Could not refresh dashboard data."))} disabled={refreshing || busy} aria-label="Refresh merchant dashboard data"><RefreshCw size={16} className={refreshing ? "spin" : ""}/><span>{refreshing ? "Refreshing" : "Refresh"}</span></button></div>
+    <div className="tools-heading"><div><div className="eyebrow">DEVELOPER SETTINGS</div><h2>Gateway tools</h2><p>Manage platform API credentials and webhook endpoints. No external payment-provider account is configured here.</p>{lastRefreshed && <span className="refresh-meta">Updated {lastRefreshed.toLocaleTimeString()}</span>}</div><button className="refresh-button" type="button" onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Could not refresh dashboard data."))} disabled={refreshing || busy} aria-label="Refresh merchant dashboard data"><RefreshCw size={16} className={refreshing ? "spin" : ""}/><span>{refreshing ? "Refreshing" : "Refresh"}</span></button></div>
     <div className="tools-tabs">
       <button className={tab === "keys" ? "active" : ""} onClick={() => selectTab("keys")}><KeyRound size={15}/> API keys</button>
-      <button className={tab === "providers" ? "active" : ""} onClick={() => selectTab("providers")}><ShieldCheck size={15}/> Providers</button>
       <button className={tab === "webhooks" ? "active" : ""} onClick={() => selectTab("webhooks")}><Webhook size={15}/> Webhooks</button>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
@@ -164,11 +150,6 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
     {tab === "keys" && <div className="tool-content">
       <div className="inline-create"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={60} placeholder="Key label"/><button disabled={busy || label.trim().length < 2} onClick={createKey}><Plus size={15}/> Create key</button></div>
       {keys.length === 0 ? <p className="empty-state">No API keys yet. Create a key for your server integration.</p> : keys.map(key => <div className="tool-row" key={key.id}><div><strong>{key.label}</strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/api-keys", "DELETE", { id: key.id }); })}><Trash2 size={15}/> Revoke</button></div>)}
-    </div>}
-    {tab === "providers" && <div className="tool-content">
-      <p className="tool-help">Store credentials supplied by a payment provider that has approved your merchant account. Keep provider-issued values exactly as provided; adding our prefix would invalidate them. Secrets are encrypted at rest and never returned to the browser.</p>
-      <div className="tool-form"><label>Provider code<input value={providerCode} onChange={e => setProviderCode(e.target.value)} placeholder="provider_name"/></label><label>Display name<input value={providerName} onChange={e => setProviderName(e.target.value)} /></label><label>Credentials JSON<textarea value={credentials} onChange={e => setCredentials(e.target.value)} rows={4}/></label><button disabled={busy} onClick={saveProvider}>Save encrypted credentials</button></div>
-      {providers.map(provider => <div className="tool-row" key={provider.provider_code}><div><strong>{provider.display_name}</strong><p>{provider.provider_code} · {provider.status} · {provider.configured ? "Credentials saved" : "Not configured"}</p></div><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/providers", "DELETE", { providerCode: provider.provider_code }); })}><Trash2 size={15}/> Remove</button></div>)}
     </div>}
     {tab === "webhooks" && <div className="tool-content">
       <p className="tool-help">Register an HTTPS endpoint. Signing secrets are shown only once. Event delivery is a later implementation phase.</p>
