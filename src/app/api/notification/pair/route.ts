@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       const code = typeof body.code === "string" ? body.code.trim() : "";
       const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
       const deviceToken = typeof body.deviceToken === "string" ? body.deviceToken : "";
-      if (!/^\\d{8}$/.test(code) || !UUID_PATTERN.test(deviceId) || deviceToken.length < 40 || deviceToken.length > 200) {
+      if (!/^\d{8}$/.test(code) || !UUID_PATTERN.test(deviceId) || deviceToken.length < 40 || deviceToken.length > 200) {
         return NextResponse.json({ error: "Invalid pairing request." }, { status: 400 });
       }
       const db = getTurso();
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     if (body.action === "device_status") {
       const code = typeof body.code === "string" ? body.code.trim() : "";
       const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
-      if (!/^\\d{8}$/.test(code) || !UUID_PATTERN.test(deviceId)) return NextResponse.json({ claimed: false, error: "Invalid pairing request." }, { status: 400 });
+      if (!/^\d{8}$/.test(code) || !UUID_PATTERN.test(deviceId)) return NextResponse.json({ claimed: false, error: "Invalid pairing request." }, { status: 400 });
       const db = getTurso();
       const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
       const ipHash = hashDeviceCredential("pairing-ip:" + ip);
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     if (body.action === "claim") {
       const identity = await verifyFirebaseBearer(request);
       const code = typeof body.code === "string" ? body.code.trim() : "";
-      if (!/^\\d{8}$/.test(code)) return NextResponse.json({ claimed: false, error: "Enter the 8-digit code shown in the Android app." }, { status: 400 });
+      if (!/^\d{8}$/.test(code)) return NextResponse.json({ claimed: false, error: "Enter the 8-digit code shown in the Android app." }, { status: 400 });
       const db = getTurso();
       const clientIp = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
       const ipHash = hashDeviceCredential("pairing-ip:" + clientIp);
