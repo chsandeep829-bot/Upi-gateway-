@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const body = await request.json() as { url?: unknown };
     const url = validateWebhookUrl(body.url);
     const id = randomUUID();
-    const secret = `whsec_${randomBytes(32).toString("base64url")}`;
+    const secret = `UPI_GATEWAY_WEBHOOK_${randomBytes(32).toString("base64url")}`;
     await getTurso().execute({
       sql: "INSERT INTO webhook_endpoints (id, merchant_uid, url, secret_ciphertext, enabled) VALUES (?, ?, ?, ?, 1)",
       args: [id, identity.uid, url, encryptSecret(secret)]
@@ -56,7 +56,7 @@ export async function PATCH(request: Request) {
     const id = typeof body.id === "string" ? body.id : "";
     if (!id) throw new Error("Webhook ID is required.");
     if (body.rotateSecret === true) {
-      const secret = `whsec_${randomBytes(32).toString("base64url")}`;
+      const secret = `UPI_GATEWAY_WEBHOOK_${randomBytes(32).toString("base64url")}`;
       const result = await getTurso().execute({
         sql: "UPDATE webhook_endpoints SET secret_ciphertext = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
         args: [encryptSecret(secret), id, identity.uid]
