@@ -12,7 +12,8 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.1.0"
+        buildConfigField("String", "API_BASE_URL", "\"https://upi-gateway.fancy-sunset-3893.workers.dev\"")
     }
 
     signingConfigs {
@@ -30,6 +31,8 @@ android {
             isMinifyEnabled = false
         }
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
