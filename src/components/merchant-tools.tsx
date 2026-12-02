@@ -31,9 +31,6 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Production server");
-  const [providerCode, setProviderCode] = useState("my_provider");
-  const [providerName, setProviderName] = useState("My payment provider");
-  const [credentials, setCredentials] = useState('{"merchant_id":"replace-me","api_key":"replace-me"}');
   const [webhookUrl, setWebhookUrl] = useState("");
   const [oneTimeSecret, setOneTimeSecret] = useState("");
   const [notice, setNotice] = useState("");
