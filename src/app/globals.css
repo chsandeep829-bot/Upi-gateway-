@@ -175,3 +175,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .profile-form-page{margin-top:22px}
 @media(max-width:720px){.home-hero{grid-template-columns:1fr;padding:22px}.hero-visual{min-height:210px}.home-shortcuts{grid-template-columns:1fr}.home-shortcut{min-height:112px}.listener-home-card{align-items:flex-start;flex-wrap:wrap}.listener-open{margin-left:65px}.home-welcome{align-items:flex-start;gap:15px}.home-welcome h1{font-size:27px}}
 @media(prefers-reduced-motion:reduce){.home-shortcut{transition:none}}
+
+.upi-public-preview{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #355077;border-radius:12px;background:#0d192b}
+.upi-public-preview strong{font-size:12px}.upi-public-preview code{overflow-wrap:anywhere;color:#9fc5ff;font-size:12px}.upi-public-preview span{color:var(--muted);font-size:11px;line-height:1.6}
+.payment-page{max-width:620px;margin:54px auto;padding:30px;border:1px solid #304666;border-radius:22px;background:linear-gradient(145deg,#14233b,#101a2c);box-shadow:0 24px 70px #0006}
+.payment-page-brand{display:flex;align-items:center;gap:10px;font-weight:700}.payment-page-brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#4d8dff,#8664ff)}
+.payment-page h1{margin:26px 0 5px;font:700 29px 'Space Grotesk'}.payment-page-sub{color:var(--muted);font-size:13px;line-height:1.7}
+.payment-detail{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:13px;background:#0b1525}.payment-detail span{display:block;margin-bottom:7px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}.payment-detail strong{overflow-wrap:anywhere;font-size:15px}
+.payment-disclaimer{margin-top:20px;padding:13px;border:1px solid #66512e;border-radius:11px;background:#33291655;color:#e7c98c;font-size:11px;line-height:1.7}
+.payment-not-found{margin:70px auto;max-width:600px;text-align:center;color:var(--muted)}
