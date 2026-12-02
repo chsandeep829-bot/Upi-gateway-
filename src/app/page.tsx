@@ -283,7 +283,7 @@ export default function Home() {
               <div className="tool-row"><div><strong>6. Review incoming events</strong><p>Open Transactions & tools to review received notification metadata and webhook delivery status.</p></div></div>
             </div>
             <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment status</strong><p>Only event metadata is uploaded. Notification text is not sent. A notification is not proof of payment and cannot mark an order as paid; only an authorized independent payment verification source can confirm payment.</p></div></div>
-          </section>}}
+          </section>}
         </section>
       )}
       <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
