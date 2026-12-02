@@ -109,3 +109,6 @@ CREATE TABLE IF NOT EXISTS api_rate_limits (
   window_start INTEGER NOT NULL,
   request_count INTEGER NOT NULL CHECK(request_count >= 0)
 );
+
+-- UPI Gateway platform-issued credentials use the UPI_GATEWAY_ namespace.
+-- Legacy keys are revoked by migration 0003_upi_gateway_key_prefix.sql.
