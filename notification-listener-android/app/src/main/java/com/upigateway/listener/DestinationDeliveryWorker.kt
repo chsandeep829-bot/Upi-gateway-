@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Sends only event metadata to explicitly configured destinations.
- * Notification title/body, OTPs, amounts, UTRs and account data are never included.
+ * Sends event metadata and, only when confidently recognized on-device,
+ * an incoming amount estimate marked UNVERIFIED. Never sends notification text.
  */
 class DestinationDeliveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -26,7 +28,15 @@ class DestinationDeliveryWorker(context: Context, params: WorkerParameters) : Co
         var permanentFailure = false
 
         if (!telegramToken.isNullOrBlank() && !telegramChat.isNullOrBlank()) {
-            val text = "Notification event\nApp: ${event.optString("packageName")}\nEvent: ${event.optString("eventId")}\nTime: ${event.optLong("postedAt")}"
+            val amountMinor = event.optLong("amountMinor", -1L)
+            val isIncomingSignal = event.optString("paymentSignal") == "INCOMING_UNVERIFIED" && amountMinor > 0L
+            val amountLine = if (isIncomingSignal) {
+                val amount = BigDecimal.valueOf(amountMinor).divide(BigDecimal(100)).setScale(2, RoundingMode.UNNECESSARY)
+                "\\nDetected amount: ₹$amount\\nStatus: Notification only — NOT VERIFIED"
+            } else {
+                "\\nPayment amount: Not detected"
+            }
+            val text = "UPI notification event\\nApp: ${event.optString("packageName")}\\nEvent: ${event.optString("eventId")}$amountLine\\nTime: ${event.optLong("postedAt")}"
             val payload = JSONObject().put("chat_id", telegramChat).put("text", text)
             when (postJson("https://api.telegram.org/bot${telegramToken}/sendMessage", payload, null)) {
                 2 -> Unit
@@ -39,6 +49,7 @@ class DestinationDeliveryWorker(context: Context, params: WorkerParameters) : Co
             if (!webhook.startsWith("https://", true)) {
                 permanentFailure = true
             } else {
+                // Custom webhooks retain the metadata-only contract; no amount or content.
                 val payload = JSONObject()
                     .put("event", "notification.metadata")
                     .put("eventId", event.optString("eventId"))
