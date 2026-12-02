@@ -52,9 +52,22 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
-    const body = await request.json() as { id?: unknown; enabled?: unknown };
+    const body = await request.json() as { id?: unknown; enabled?: unknown; rotateSecret?: unknown };
     const id = typeof body.id === "string" ? body.id : "";
-    if (!id || typeof body.enabled !== "boolean") throw new Error("Webhook ID and enabled state are required.");
+    if (!id) throw new Error("Webhook ID is required.");
+    if (body.rotateSecret === true) {
+      const secret = `whsec_${randomBytes(32).toString("base64url")}`;
+      const result = await getTurso().execute({
+        sql: "UPDATE webhook_endpoints SET secret_ciphertext = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
+        args: [encryptSecret(secret), id, identity.uid]
+      });
+      if (result.rowsAffected) {
+        await recordAuditEvent(identity.uid, identity.uid, "webhook.secret_rotated", { webhookId: id });
+        return NextResponse.json({ ok: true, secret, warning: "The new signing secret is shown once. Update your endpoint configuration now." });
+      }
+      return NextResponse.json({ error: "Webhook endpoint not found." }, { status: 404 });
+    }
+    if (typeof body.enabled !== "boolean") throw new Error("Provide an enabled state or request secret rotation.");
     const result = await getTurso().execute({
       sql: "UPDATE webhook_endpoints SET enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND merchant_uid = ?",
       args: [body.enabled ? 1 : 0, id, identity.uid]
