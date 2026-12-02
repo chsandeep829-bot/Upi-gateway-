@@ -30,7 +30,7 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [transactionTotal, setTransactionTotal] = useState(0);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [label, setLabel] = useState("Production server");
+  const [label, setLabel] = useState("Test server integration");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [oneTimeSecret, setOneTimeSecret] = useState("");
   const [notice, setNotice] = useState("");
@@ -149,9 +149,9 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
       {keys.length === 0 ? <p className="empty-state">No API keys yet. Create a key for your server integration.</p> : keys.map(key => <div className="tool-row" key={key.id}><div><strong>{key.label}</strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/api-keys", "DELETE", { id: key.id }); })}><Trash2 size={15}/> Revoke</button></div>)}
     </div>}
     {tab === "webhooks" && <div className="tool-content">
-      <p className="tool-help">Register an HTTPS endpoint. Signing secrets are shown only once. Event delivery is a later implementation phase.</p>
+      <p className="tool-help">Register an HTTPS endpoint for future integration. Signing secrets are shown only once. Delivery is not implemented, so registered endpoints remain disabled.</p>
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
-      {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled" : "Disabled"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: !hook.enabled }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button disabled={busy} onClick={() => perform(async () => { const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "PATCH", { id: hook.id, rotateSecret: true }); setOneTimeSecret(result.secret); setNotice(result.warning); })}>Rotate secret</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
+      {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled" : "Registered · delivery unavailable"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy || !hook.enabled} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: false }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button disabled={busy} onClick={() => perform(async () => { const result = await api<{ secret: string; warning: string }>("/api/merchant/webhooks", "PATCH", { id: hook.id, rotateSecret: true }); setOneTimeSecret(result.secret); setNotice(result.warning); })}>Rotate secret</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
     </div>}
     <div className="asset-section" id="private-files">
       <div className="asset-heading"><strong><FileUp size={15}/> Private merchant files</strong><span>{assets.length} recent files</span></div>
