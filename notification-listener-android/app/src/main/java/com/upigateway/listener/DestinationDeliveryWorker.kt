@@ -32,11 +32,11 @@ class DestinationDeliveryWorker(context: Context, params: WorkerParameters) : Co
             val isIncomingSignal = event.optString("paymentSignal") == "INCOMING_UNVERIFIED" && amountMinor > 0L
             val amountLine = if (isIncomingSignal) {
                 val amount = BigDecimal.valueOf(amountMinor).divide(BigDecimal(100)).setScale(2, RoundingMode.UNNECESSARY)
-                "\\nDetected amount: ₹$amount\\nStatus: Notification only — NOT VERIFIED"
+                "\nDetected amount: ₹$amount\nStatus: Notification only — NOT VERIFIED"
             } else {
-                "\\nPayment amount: Not detected"
+                "\nPayment amount: Not detected"
             }
-            val text = "UPI notification event\\nApp: ${event.optString("packageName")}\\nEvent: ${event.optString("eventId")}$amountLine\\nTime: ${event.optLong("postedAt")}"
+            val text = "UPI notification event\nApp: ${event.optString("packageName")}\nEvent: ${event.optString("eventId")}$amountLine\nTime: ${event.optLong("postedAt")}"
             val payload = JSONObject().put("chat_id", telegramChat).put("text", text)
             when (postJson("https://api.telegram.org/bot${telegramToken}/sendMessage", payload, null)) {
                 2 -> Unit
