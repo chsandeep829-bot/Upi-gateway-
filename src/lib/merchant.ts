@@ -8,6 +8,9 @@ export type MerchantProfile = {
   contactName: string;
   contactEmail: string;
   website: string;
+  upiId: string;
+  merchantId: string;
+  paymentMerchantName: string;
   country: string;
   currency: string;
   onboardingStatus: "profile_incomplete" | "profile_complete";
