@@ -24,17 +24,17 @@ jobs:
       run:
         working-directory: android
     env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      API_BASE_URL: ${{ vars.ANDROID_API_BASE_URL }}
+      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+      API_BASE_URL: \${{ vars.ANDROID_API_BASE_URL }}
 
     steps:
       - name: Checkout exact triggering commit
         uses: actions/checkout@v4
 
-      - name: Load existing Firebase web configuration from repository
+      - name: Load existing Firebase configuration from committed source
         working-directory: .
         shell: bash
         run: |
@@ -42,7 +42,7 @@ jobs:
           node <<'NODE'
           const fs = require('fs');
           const source = fs.readFileSync('src/lib/firebase.ts', 'utf8');
-          const block = source.match(/const firebaseConfig\\s*=\\s*\\{([\\s\\S]*?)\\n\\};/);
+          const block = source.match(/const firebaseConfig\s*=\s*\{([\s\S]*?)\n\};/);
           if (!block) throw new Error('firebaseConfig was not found in src/lib/firebase.ts');
           const fields = {
             FIREBASE_API_KEY: 'apiKey',
@@ -51,14 +51,16 @@ jobs:
             FIREBASE_SENDER_ID: 'messagingSenderId'
           };
           for (const [envName, key] of Object.entries(fields)) {
-            const match = block[1].match(new RegExp('\\\\b' + key + '\\\\s*:\\\\s*[\\\'"]([^\\\'"]+)[\\\'"]'));
+            const line = block[1].split(/\r?\n/).find(value => value.includes(key + ':'));
+            const match = line && line.match(/:\s*["']([^"']+)["']/);
             if (!match || !match[1] || /replace-me|your-project|CONFIGURE_/i.test(match[1])) {
               throw new Error('Missing or placeholder Firebase field in src/lib/firebase.ts: ' + key);
             }
-            fs.appendFileSync(process.env.GITHUB_ENV, envName + '=' + match[1] + '\\n');
+            fs.appendFileSync(process.env.GITHUB_ENV, envName + '=' + match[1] + '\n');
           }
-          // Google OAuth client ID is not part of Firebase's web config. Leave it
-          // unset unless already provided; email/password Firebase auth can still build.
+          // Firebase web config does not contain the Google OAuth web client ID.
+          // Email/password sign-in remains available; Google sign-in stays disabled
+          // until a client ID is configured through the app's existing build setting.
           NODE
 
       - name: Check signing and app configuration
@@ -66,13 +68,13 @@ jobs:
         run: |
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
+            if [[ -z "\${!name}" ]]; then
               echo "::error::Missing GitHub Actions signing secret: $name"
               exit 1
             fi
           done
           for name in FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_PROJECT_ID FIREBASE_SENDER_ID API_BASE_URL; do
-            if [[ -z "${!name}" || "${!name}" == *CONFIGURE_* || "${!name}" == *YOUR_APP_DOMAIN* ]]; then
+            if [[ -z "\${!name}" || "\${!name}" == *CONFIGURE_* || "\${!name}" == *YOUR_APP_DOMAIN* ]]; then
               echo "::error::Missing or placeholder Android configuration: $name"
               exit 1
             fi
