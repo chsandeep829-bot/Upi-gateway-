@@ -96,7 +96,7 @@ export default function Home() {
   async function claimPairingCode() {
     if (!user) return;
     const code = pairingCode.trim();
-    if (!/^\\d{8}$/.test(code)) { setPairingMessage("Enter the 8-digit code shown in the Android app."); return; }
+    if (!/^\d{8}$/.test(code)) { setPairingMessage("Enter the 8-digit code shown in the Android app."); return; }
     setPairingBusy(true);
     setPairingMessage("");
     try {
@@ -251,7 +251,7 @@ export default function Home() {
                 <div className="eyebrow">SECURE DEVICE PAIRING</div>
                 <h2>Connect an Android device</h2>
                 <p>Open Notification Forwarder on Android and generate an 8-digit one-time code. Enter that code below to securely link the device to this merchant workspace.</p>
-                <label className="field-label">8-digit code from Android<input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={pairingCode} onChange={(event) => setPairingCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} placeholder="Enter 8 digits" /></label>
+                <label className="field-label">8-digit code from Android<input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={pairingCode} onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="Enter 8 digits" /></label>
                 {pairingMessage && <p className="profile-message" role="status">{pairingMessage}</p>}
               </div>
               <button className="listener-open" type="button" onClick={claimPairingCode} disabled={pairingBusy || pairingCode.length !== 8}>{pairingBusy ? "Connecting…" : "Connect device"}</button>
