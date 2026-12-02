@@ -287,3 +287,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .checkout-status>p{margin:10px 0 0;color:#b8c8df;font-size:12px;line-height:1.7}
 .checkout-status>small{display:block;margin-top:8px;color:var(--muted);font-size:10px}
 .checkout-status .checkout-status-warning{color:#f0d79b}
+
+
+/* Sandbox QR preview: intentionally not a payment QR. */
+.sandbox-qr-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;margin-top:17px;padding:17px;border:1px solid #36527a;border-radius:14px;background:linear-gradient(135deg,#10243b,#151d38)}
+.sandbox-qr-kicker{color:#9fc5ff;font-size:9px;font-weight:800;letter-spacing:1.4px}
+.sandbox-qr-panel h2{margin:7px 0;font:700 18px 'Space Grotesk'}
+.sandbox-qr-panel p,.sandbox-qr-panel small{color:#afbed4;font-size:11px;line-height:1.7}
+.sandbox-qr-panel p{max-width:340px;margin:0}
+.sandbox-qr-panel small{grid-column:1/-1}
+.sandbox-qr-frame{display:grid;place-items:center;padding:10px;border-radius:12px;background:#fff}
+@media(max-width:520px){.sandbox-qr-panel{grid-template-columns:1fr}.sandbox-qr-frame{justify-self:center}.sandbox-qr-panel small{grid-column:1}}
