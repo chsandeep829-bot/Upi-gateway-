@@ -77,14 +77,14 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, 0, 0)
         }
         brandText.addView(text("UPI GATEWAY", 13, true, cyan))
-        brandText.addView(text("SECURE NOTIFICATION HUB", 11, true, muted))
+        brandText.addView(text("NOTIFICATION FORWARDER", 11, true, muted))
         brand.addView(brandText)
         root.addView(brand, matchWrap())
         space(22)
 
         root.addView(text("Your alerts.\nYour control.", 31, true, white))
         space(7)
-        root.addView(text("Choose exactly which apps can share notification previews with this device.", 15, false, muted))
+        root.addView(text("Choose which apps this device monitors. Forwarding sends event metadata only; notification text stays on your phone.", 15, false, muted))
         space(20)
 
         if (prefs.getString("device_token", null).isNullOrBlank()) {
@@ -123,7 +123,7 @@ class MainActivity : Activity() {
                 space(8)
                 addView(text("Connected successfully", 18, true, white))
                 space(5)
-                addView(text("This device is paired with your merchant workspace. Selected-app notification metadata can now sync.", 13, false, muted))
+                addView(text("This device is paired. Selected-app event metadata can sync to your dashboard; notification text and payment details are not forwarded.", 13, false, muted))
                 space(10)
                 actionButton("Disconnect from gateway", false) {
                     disconnectGateway()
@@ -133,7 +133,7 @@ class MainActivity : Activity() {
         space(14)
 
         card {
-            addView(text("LISTENER STATUS", 11, true, muted))
+            addView(text("NOTIFICATION ACCESS", 11, true, muted))
             space(10)
             val enabled = hasNotificationAccess()
             addView(text(if (enabled) "Notification access is connected" else "Connect notification access", 18, true, white))
@@ -164,12 +164,12 @@ class MainActivity : Activity() {
         space(14)
 
         card {
-            addView(text("CAPTURE CONTROL", 11, true, muted))
+            addView(text("FORWARDING CONTROL", 11, true, muted))
             space(8)
             val paused = prefs.getBoolean("paused", false)
             addView(text(if (paused) "Listening is paused" else "Listening is active", 18, true, white))
             space(5)
-            addView(text("Pause stops new captures without removing your app choices or saved previews.", 13, false, muted))
+            addView(text("Pause stops new captures and metadata forwarding without removing your app choices or saved local previews.", 13, false, muted))
             space(14)
             actionButton(if (paused) "Resume listening" else "Pause listening", !paused) {
                 prefs.edit().putBoolean("paused", !paused).apply()
@@ -216,9 +216,9 @@ class MainActivity : Activity() {
         space(14)
         root.addView(text("PRIVACY FIRST", 11, true, cyan))
         space(5)
-        root.addView(text("Common emails, phone numbers, long numbers, UPI IDs and clearly labelled OTP-like values are masked before encrypted local storage. This is a best-effort filter and may not detect every sensitive value. Previews stay on this device and are not uploaded. Use only on a device and apps you are authorized to manage.", 12, false, muted))
+        root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Message text, account details, amounts, UTRs and payment status are never uploaded. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
-        root.addView(text("UPI Gateway • Notification Listener • v1.0.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(text("UPI Gateway • Notification Forwarder • v1.2.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
 
