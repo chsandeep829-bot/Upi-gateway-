@@ -102,5 +102,90 @@ export async function POST(request: Request) {
     else retried += 1;
   }
 
-  return NextResponse.json({ processed: due.rows.length, delivered, retried, failed });
+  const telegramDue = await db.execute({
+    sql: `SELECT d.id, d.destination_id, d.merchant_uid, d.event_id, d.payload_json,
+                 d.attempt_count, t.chat_id, t.bot_token_ciphertext
+          FROM telegram_deliveries d
+          JOIN telegram_destinations t ON t.id = d.destination_id AND t.merchant_uid = d.merchant_uid
+          WHERE d.status = 'pending' AND d.next_attempt_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            AND t.enabled = 1
+          ORDER BY d.created_at ASC LIMIT 10`
+  });
+
+  let telegramDelivered = 0;
+  let telegramRetried = 0;
+  let telegramFailed = 0;
+  for (const row of telegramDue.rows) {
+    const id = String(row.id);
+    const claim = await db.execute({
+      sql: "UPDATE telegram_deliveries SET status = 'processing', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND status = 'pending'",
+      args: [id]
+    });
+    if (Number(claim.rowsAffected) === 0) continue;
+
+    let errorText = "";
+    try {
+      const token = decryptSecret(String(row.bot_token_ciphertext));
+      const event = JSON.parse(String(row.payload_json)) as {
+        eventId?: string; sourceType?: string; packageName?: string; postedAt?: number
+      };
+      const category = event.sourceType === "upi" ? "UPI app" : "Payment provider";
+      const packageName = typeof event.packageName === "string" ? event.packageName.slice(0, 120) : "Unknown app";
+      const date = Number.isFinite(Number(event.postedAt))
+        ? new Date(Number(event.postedAt)).toISOString()
+        : "Unknown time";
+      const message = [
+        "Payment app notification detected",
+        "Source: " + category,
+        "App: " + packageName,
+        "Time: " + date,
+        "Event ID: " + String(event.eventId || row.event_id),
+        "",
+        "This is an app-notification signal only, not proof of payment. Verify the transaction with your payment provider."
+      ].join("\n");
+
+      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(8000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: String(row.chat_id), text: message, disable_web_page_preview: true })
+      });
+      const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+      if (!response.ok || !result?.ok) throw new Error("Telegram delivery was rejected.");
+      await db.execute({
+        sql: "UPDATE telegram_deliveries SET status = 'succeeded', attempt_count = attempt_count + 1, last_error = '', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
+        args: [id]
+      });
+      telegramDelivered += 1;
+      continue;
+    } catch {
+      // Never persist provider response bodies or request URLs; they may contain secrets.
+      errorText = "Telegram delivery failed. Check the bot and destination settings.";
+    }
+
+    const nextAttempt = Number(row.attempt_count) + 1;
+    const terminal = nextAttempt >= 5;
+    const delaySeconds = [60, 300, 900, 3600, 21600][Math.min(nextAttempt - 1, 4)];
+    await db.execute({
+      sql: `UPDATE telegram_deliveries
+            SET status = ?, attempt_count = ?,
+                next_attempt_at = strftime('%Y-%m-%dT%H:%M:%fZ','now', ?),
+                last_error = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE id = ?`,
+      args: [terminal ? "failed" : "pending", nextAttempt, "+" + delaySeconds + " seconds", errorText, id]
+    });
+    if (terminal) telegramFailed += 1;
+    else telegramRetried += 1;
+  }
+
+  return NextResponse.json({
+    processed: due.rows.length + telegramDue.rows.length,
+    delivered,
+    retried,
+    failed,
+    telegramDelivered,
+    telegramRetried,
+    telegramFailed
+  });
 }
