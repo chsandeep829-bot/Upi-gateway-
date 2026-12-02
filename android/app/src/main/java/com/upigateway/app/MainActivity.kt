@@ -55,7 +55,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class InstalledApp(val packageName: String, val label: String)\n\nclass MainActivity : ComponentActivity() {
+private data class InstalledApp(val packageName: String, val label: String)
+
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (FirebaseApp.getApps(this).isEmpty() && !BuildConfig.FIREBASE_API_KEY.startsWith("CONFIGURE_")) {
