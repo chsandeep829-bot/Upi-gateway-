@@ -33,3 +33,12 @@ Configure these GitHub Actions secrets for signed releases: `ANDROID_KEYSTORE_BA
 Keep the signing keystore and passwords private. The same signing key is required for future in-place updates.
 
 Package name: `com.upigateway.listener`.
+
+
+## External destinations (v1.5.0)
+- Optional Telegram Bot API delivery to a private chat or group using a bot token and chat ID configured in the Android app.
+- Optional custom HTTPS webhook with an optional Bearer secret.
+- Destination credentials are encrypted at rest using an AES-GCM key held by Android Keystore.
+- External destinations receive only event ID, device ID, selected app package name and event timestamp. They do not receive notification title/body, previews, OTPs, passwords, payment amounts, UTRs, account identifiers or payment status.
+- Use only a Telegram bot/group and HTTPS endpoint that you own or are authorized to use. Keep bot tokens and webhook secrets private.
+- A successful notification delivery is not payment confirmation. Verify payment independently through an authenticated provider API/webhook.
