@@ -16,21 +16,30 @@ export async function POST(request: Request) {
     const eventId = typeof body.eventId === "string" ? body.eventId : "";
     const deviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     const packageName = typeof body.packageName === "string" ? body.packageName : "";
-    const category = body.sourceType === "upi" || body.sourceType === "provider" ? body.sourceType : "";
     const postedAt = Number(body.postedAt);
     if (!UUID_PATTERN.test(eventId) || !UUID_PATTERN.test(deviceId) || !PACKAGE_PATTERN.test(packageName) ||
-        !category || !Number.isSafeInteger(postedAt) || postedAt <= 0 || postedAt > Date.now() + 300000) {
+        !Number.isSafeInteger(postedAt) || postedAt <= 0 || postedAt > Date.now() + 300000) {
       return NextResponse.json({ error: "Invalid notification metadata." }, { status: 400 });
     }
 
-    if (identity.device && identity.deviceId !== deviceId) return NextResponse.json({ error: "This device can only upload its own notification events." }, { status: 403 });
+    if (identity.device && identity.deviceId !== deviceId) {
+      return NextResponse.json({ error: "This device can only upload its own notification events." }, { status: 403 });
+    }
 
     const db = getTurso();
+    // The server is authoritative for category. Never trust sourceType/category supplied by Android.
     const allowed = await db.execute({
-      sql: "SELECT id FROM notification_sources WHERE merchant_uid = ? AND device_id = ? AND category = ? AND package_name = ? AND enabled = 1 LIMIT 1",
-      args: [identity.uid, deviceId, category, packageName]
+      sql: "SELECT category FROM notification_sources WHERE merchant_uid = ? AND device_id = ? AND package_name = ? AND enabled = 1 LIMIT 1",
+      args: [identity.uid, deviceId, packageName]
     });
-    if (!allowed.rows[0]) return NextResponse.json({ error: "Notification source is not enabled for this merchant device." }, { status: 403 });
+    const source = allowed.rows[0];
+    if (!source) {
+      return NextResponse.json({ error: "Notification source is not enabled for this merchant device." }, { status: 403 });
+    }
+    const category = String(source.category);
+    if (category !== "upi" && category !== "provider") {
+      return NextResponse.json({ error: "Notification source category is invalid." }, { status: 403 });
+    }
 
     const recent = await db.execute({
       sql: "SELECT COUNT(*) AS total FROM notification_events WHERE merchant_uid = ? AND device_id = ? AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 minute')",
