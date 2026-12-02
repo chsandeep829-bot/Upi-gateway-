@@ -2,7 +2,9 @@ name: Build Notification Listener APK
 
 on:
   push:
-    branches: [notification-listener-android]
+    branches:
+      - notification-listener-android
+      - fix/sms-forwarder-multi-app-notifications
     paths:
       - "notification-listener-android/**"
       - ".github/workflows/android-notification-listener.yml"
@@ -23,11 +25,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Run parser unit tests
+        run: gradle --no-daemon testDebugUnitTest
       - name: Assemble debug APK
-        run: gradle assembleDebug
+        run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: upi-notification-listener-debug
