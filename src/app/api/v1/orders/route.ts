@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { authenticateTestApiKey } from "@/lib/api-auth";
 import { recordAuditEvent } from "@/lib/audit";
+import { enforceTestApiRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,13 @@ function errorResponse(error: unknown) {
 export async function POST(request: Request) {
   try {
     const identity = await authenticateTestApiKey(request);
+    const rate = await enforceTestApiRateLimit(identity.apiKeyId);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Test API rate limit exceeded. Try again shortly.", retryAfterSeconds: rate.retryAfter },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfter), "X-RateLimit-Limit": String(rate.limit), "X-RateLimit-Remaining": "0" } }
+      );
+    }
     const idempotencyKey = request.headers.get("idempotency-key") || "";
     if (!/^[A-Za-z0-9._:-]{8,100}$/.test(idempotencyKey)) {
       return NextResponse.json({ error: "Provide an Idempotency-Key header (8–100 safe characters)." }, { status: 400 });
@@ -81,6 +89,13 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   try {
     const identity = await authenticateTestApiKey(request);
+    const rate = await enforceTestApiRateLimit(identity.apiKeyId);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Test API rate limit exceeded. Try again shortly.", retryAfterSeconds: rate.retryAfter },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfter), "X-RateLimit-Limit": String(rate.limit), "X-RateLimit-Remaining": "0" } }
+      );
+    }
     const id = new URL(request.url).searchParams.get("id") || "";
     if (!id || id.length > 80) return NextResponse.json({ error: "A valid order id query parameter is required." }, { status: 400 });
     const result = await getTurso().execute({
