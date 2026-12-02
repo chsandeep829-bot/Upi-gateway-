@@ -83,7 +83,7 @@ Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. A
 - [x] Merchant transaction history and security audit-log read APIs
 - [x] Record audit events for API-key, provider, webhook and asset-management changes
 - [x] Encrypted provider-credential storage and status listing
-- [x] Webhook endpoint registration, enable/disable and removal (secret shown once; outbound delivery remains pending)
+- [x] Webhook endpoint registration, enable/disable, removal and one-time signing-secret rotation (outbound delivery remains pending)
 - [x] Private B2 presigned upload URL API
 - [x] Dashboard file upload to private B2 with server-side object ownership verification and Turso metadata
 - [x] Connect B2 upload flow to the dashboard and persist uploaded asset metadata
