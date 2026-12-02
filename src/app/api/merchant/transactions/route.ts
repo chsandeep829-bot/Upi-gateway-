@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       args.push(status);
     }
     if (search) {
-      where.push("(t.id LIKE ? OR t.order_id LIKE ? OR COALESCE(t.provider_transaction_id, '') LIKE ? OR COALESCE(o.provider_order_id, '') LIKE ?)");
+      where.push("(t.id LIKE ? ESCAPE '\\' OR t.order_id LIKE ? ESCAPE '\\' OR COALESCE(t.provider_transaction_id, '') LIKE ? ESCAPE '\\' OR COALESCE(o.provider_order_id, '') LIKE ? ESCAPE '\\')");
       const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
       args.push(pattern, pattern, pattern, pattern);
     }
