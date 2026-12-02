@@ -3,14 +3,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, Download, KeyRound, LayoutDashboard, Link2, LogOut, Menu, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
+import { Activity, ArrowUpRight, BellRing, CheckCircle2, Code2, CreditCard, Download, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, ShieldCheck, Smartphone, UserRound, Webhook, X } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
 import DashboardSnapshot from "@/components/dashboard-snapshot";
+import PaymentButtonBuilder from "@/components/payment-button-builder";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "connect-app";
+type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-app";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -148,6 +149,7 @@ export default function Home() {
           <div className="drawer-title">UPI Gateway<span>PAYMENT OPERATIONS</span></div>
           <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
           <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
+          <button type="button" onClick={() => navigate("button-builder")}><MousePointerClick size={17}/> Payment button builder</button>
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
           <button type="button" onClick={() => navigate("connect-app")}><Smartphone size={17}/> Connect App</button>
@@ -244,6 +246,7 @@ export default function Home() {
           </section>}
           {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Review payment links, transactions, private files and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="operations" activeTab="links" onTabChange={() => {}} /></>}
           {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and webhook settings, and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
+          {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "connect-app" && <section className="profile-page connect-app-page">
             <div className="eyebrow">ANDROID COMPANION</div>
