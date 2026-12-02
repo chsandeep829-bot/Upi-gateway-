@@ -8,7 +8,7 @@ import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogl
 import MerchantTools from "@/components/merchant-tools";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "tools";
+type View = "overview" | "profile" | "upi" | "tools";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -39,6 +39,9 @@ export default function Home() {
   const [error, setError] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [website, setWebsite] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [merchantId, setMerchantId] = useState("");
+  const [paymentMerchantName, setPaymentMerchantName] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -51,7 +54,7 @@ export default function Home() {
       setLoading(false);
       if (currentUser) {
         getMerchantProfile(currentUser.uid).then((profile) => {
-          if (profile) { setBusinessName(profile.businessName); setWebsite(profile.website); }
+          if (profile) { setBusinessName(profile.businessName); setWebsite(profile.website); setUpiId(profile.upiId || ""); setMerchantId(profile.merchantId || ""); setPaymentMerchantName(profile.paymentMerchantName || ""); }
         }).catch((err) => setProfileMessage("Could not load saved business details: " + (err instanceof Error ? err.message : "Unknown server error.")));
       } else { setBusinessName(""); setWebsite(""); setView("overview"); }
     });
@@ -72,7 +75,7 @@ export default function Home() {
     event.preventDefault(); if (!user) return;
     setProfileBusy(true); setProfileMessage("");
     try {
-      const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };
+      const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), upiId, merchantId, paymentMerchantName, country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };
       await saveMerchantProfile(profile); setProfileMessage("Business details saved.");
     } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save business details. Check Turso and server environment settings."); }
     finally { setProfileBusy(false); }
@@ -102,6 +105,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
+          <button type="button" onClick={() => navigate("upi")}><CreditCard size={17}/> UPI details</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
           <button type="button" onClick={() => setMenuOpen(false)}><X size={17}/> Close menu</button>
         </nav>
@@ -167,6 +171,26 @@ export default function Home() {
               <label className="field-label">Website (optional)<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://example.com" /></label>
               <div className="profile-meta"><span>Country: India</span><span>Currency: INR</span><span>Account: {user.email}</span></div>
               <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save business details"}</button>
+              {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
+            </form>
+          </section>}
+          {view === "upi" && <section className="profile-page upi-settings-page">
+            <div className="eyebrow">PAYMENT PAGE SETTINGS</div><h1>UPI details</h1>
+            <p>Enter the details customers should see on your public payment-details page. This page displays information only; it does not initiate or verify a payment.</p>
+            <form onSubmit={async (event) => {
+              event.preventDefault(); if (!user) return;
+              setProfileBusy(true); setProfileMessage("");
+              try {
+                const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim() || paymentMerchantName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), upiId: upiId.trim(), merchantId: merchantId.trim(), paymentMerchantName: paymentMerchantName.trim(), country: "IN", currency: "INR", onboardingStatus: "profile_complete" };
+                await saveMerchantProfile(profile); setProfileMessage("UPI details saved.");
+              } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save UPI details."); }
+              finally { setProfileBusy(false); }
+            }} className="profile-form profile-form-page">
+              <label className="field-label">UPI ID<input value={upiId} onChange={(event) => setUpiId(event.target.value)} placeholder="yourname@bank" autoComplete="off" required /></label>
+              <label className="field-label">Merchant ID<input value={merchantId} onChange={(event) => setMerchantId(event.target.value)} placeholder="e.g. STORE_001" minLength={3} maxLength={40} autoComplete="off" required /></label>
+              <label className="field-label">Merchant name<input value={paymentMerchantName} onChange={(event) => setPaymentMerchantName(event.target.value)} placeholder="Name customers should see" minLength={2} maxLength={100} required /></label>
+              <div className="upi-public-preview"><strong>Public payment-details URL</strong><code>{typeof window !== "undefined" ? window.location.origin : ""}/pay/{merchantId || "YOUR_MERCHANT_ID"}</code><span>Anyone with this URL can view the details you save.</span></div>
+              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save UPI details"}</button>
               {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
             </form>
           </section>}
