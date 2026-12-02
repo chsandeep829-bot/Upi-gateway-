@@ -4,6 +4,7 @@ import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { createApiKey } from "@/lib/crypto";
 import { recordAuditEvent } from "@/lib/audit";
+import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 
 export const runtime = "nodejs";
 
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
+    await ensureMerchantRecord(identity);
     const body = await request.json().catch(() => ({})) as { label?: unknown };
     const label = typeof body.label === "string" ? body.label.trim().slice(0, 60) : "";
     if (label.length < 2) return NextResponse.json({ error: "Key label must contain at least 2 characters." }, { status: 400 });
@@ -34,10 +36,12 @@ export async function POST(request: Request) {
       args: [id, identity.uid, label, key.prefix, key.hash]
     });
     await recordAuditEvent(identity.uid, identity.uid, "api_key.created", { keyId: id, label });
-    return NextResponse.json({ id, label, prefix: key.prefix, secret: key.raw, warning: "Copy this key now. It cannot be displayed again." }, { status: 201 });
+    return NextResponse.json({ id, label, prefix: key.prefix, secret: key.raw, warning: "Copy this key now. It cannot be displayed again. This is a test-mode API key; it cannot collect or verify live payments." }, { status: 201 });
   } catch (error) {
     const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
-    return NextResponse.json({ error: unauthorized ? "Please sign in again." : "Could not create API key." }, { status: unauthorized ? 401 : 500 });
+    console.error("API key creation failed:", error);
+    const message = error instanceof Error ? error.message : "Unknown server error.";
+    return NextResponse.json({ error: unauthorized ? "Please sign in again." : `Could not create API key: ${message}` }, { status: unauthorized ? 401 : 500 });
   }
 }
 
