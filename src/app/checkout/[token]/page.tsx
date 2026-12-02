@@ -32,24 +32,37 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
   }
 
   const amount = (Number(link.amount_minor) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amountFixed = (Number(link.amount_minor) / 100).toFixed(2);
+  const merchantName = String(link.payment_merchant_name);
+  const upiId = String(link.upi_id);
+  const orderRef = String(link.order_ref);
+  const upiUri = "upi://pay?" + new URLSearchParams({
+    pa: upiId,
+    pn: merchantName,
+    am: amountFixed,
+    cu: "INR",
+    tn: orderRef,
+    tr: orderRef
+  }).toString();
   const expires = new Date(String(link.expires_at)).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+
   return (
     <main className="shell">
       <section className="payment-page checkout-page">
         <div className="payment-page-brand"><span className="payment-page-brand-mark">U</span><span>UPI Gateway</span></div>
-        <div className="eyebrow">MERCHANT PAYMENT LINK · TEST MODE</div>
-        <h1>{String(link.payment_merchant_name)}</h1>
+        <div className="eyebrow">SECURE MERCHANT PAYMENT LINK</div>
+        <h1>{merchantName}</h1>
         <div className="checkout-amount"><span>Amount requested</span><strong>₹{amount}</strong></div>
         {String(link.description || "") && <div className="payment-detail"><span>Description</span><strong>{String(link.description)}</strong></div>}
         {String(link.customer_name || "") && <div className="payment-detail"><span>Customer</span><strong>{String(link.customer_name)}</strong></div>}
         <div className="payment-detail"><span>Merchant ID</span><strong>{String(link.public_merchant_id)}</strong></div>
-        <div className="payment-detail"><span>UPI ID</span><strong>{String(link.upi_id)}</strong></div>
-        <div className="payment-detail"><span>Order reference</span><strong>{String(link.order_ref)}</strong><p className="payment-reference-note">If your UPI app offers a payment note/reference field, you may enter this reference there.</p></div>
+        <div className="payment-detail"><span>Paying to UPI ID</span><strong>{upiId}</strong></div>
+        <div className="payment-detail"><span>Order reference</span><strong>{orderRef}</strong><p className="payment-reference-note">Check the payee name and amount in your UPI app before approving.</p></div>
         <div className="payment-detail"><span>Link expires</span><strong>{expires} IST</strong></div>
-        <SandboxUpiButton amount={amount} orderRef={String(link.order_ref)} merchantId={String(link.public_merchant_id)} merchantName={String(link.payment_merchant_name)} upiId={String(link.upi_id)} />
-        <SandboxQr orderRef={String(link.order_ref)} amountMinor={Number(link.amount_minor)} />
+        <SandboxUpiButton upiUri={upiUri} />
+        <SandboxQr upiUri={upiUri} />
         <CheckoutStatus token={token} />
-        <div className="payment-disclaimer"><strong>Instructions only:</strong> This link displays merchant-provided UPI details and an amount. It does not start a UPI transaction, collect money, or confirm payment. A matching notification is provisional only; verify the credit directly with the bank or an authorized payment provider before marking the order as paid.</div>
+        <div className="payment-disclaimer"><strong>Payment status is not automatic.</strong> This checkout opens a UPI payment request directly to the merchant's own UPI ID. The gateway does not hold or settle funds. Returning from a UPI app, a screenshot, customer claim or notification is not proof of payment. The merchant must independently confirm the credit in their bank account or authorized provider before recording an order as paid.</div>
       </section>
     </main>
   );
