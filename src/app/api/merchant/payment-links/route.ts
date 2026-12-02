@@ -31,8 +31,8 @@ export async function GET(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     await ensureMerchantRecord({ uid: identity.uid, email: identity.email, name: identity.name });
     const result = await getTurso().execute({
-      sql: `SELECT id, token_ciphertext, amount_minor, currency, customer_name, description,
-                   status, expires_at, created_at
+      sql: `SELECT id, token_ciphertext, order_ref, amount_minor, currency, customer_name, description,
+                   status, verification_status, expires_at, created_at
             FROM payment_links WHERE merchant_uid = ? ORDER BY created_at DESC LIMIT 100`,
       args: [identity.uid]
     });
@@ -49,12 +49,14 @@ export async function GET(request: Request) {
       const token = decryptSecret(String(row.token_ciphertext));
       return {
         id: String(row.id),
+        orderRef: String(row.order_ref || ""),
         url: `${origin}/checkout/${token}`,
         amountMinor: Number(row.amount_minor),
         currency: String(row.currency),
         customerName: String(row.customer_name || ""),
         description: String(row.description || ""),
         status,
+        verificationStatus: String(row.verification_status || "PENDING"),
         expiresAt: String(row.expires_at),
         createdAt: String(row.created_at)
       };
@@ -101,17 +103,18 @@ export async function POST(request: Request) {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
+    const orderRef = `UPI-${randomBytes(5).toString("hex").toUpperCase()}`;
     await getTurso().execute({
       sql: `INSERT INTO payment_links
-        (id, merchant_uid, token_hash, token_ciphertext, amount_minor, currency, customer_name, description, status, expires_at)
-        VALUES (?, ?, ?, ?, ?, 'INR', ?, ?, 'active', ?)`,
-      args: [id, identity.uid, tokenHash, encryptSecret(token), body.amountMinor, customerName, description, expiresAt.toISOString()]
+        (id, merchant_uid, token_hash, token_ciphertext, order_ref, amount_minor, currency, customer_name, description, status, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'active', ?)`,
+      args: [id, identity.uid, tokenHash, encryptSecret(token), orderRef, body.amountMinor, customerName, description, expiresAt.toISOString()]
     });
     return NextResponse.json({
       link: {
-        id, url: `${appOrigin(request)}/checkout/${token}`,
+        id, orderRef, url: `${appOrigin(request)}/checkout/${token}`,
         amountMinor: body.amountMinor, currency: "INR", customerName, description,
-        status: "active", expiresAt: expiresAt.toISOString()
+        status: "active", verificationStatus: "PENDING", expiresAt: expiresAt.toISOString()
       },
       mode: "instructions_only",
       paymentInitiated: false
