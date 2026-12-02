@@ -9,6 +9,12 @@ if (!url || !authToken) {
 
 const db = createClient({ url, authToken });
 try {
+  // Provision any missing base tables/indexes before applying incremental migrations.
+  // The schema uses CREATE TABLE/INDEX IF NOT EXISTS, so this is safe on existing databases.
+  const schema = await readFile(new URL("../database/schema.sql", import.meta.url), "utf8");
+  await db.executeMultiple(schema);
+  console.log("Applied idempotent base database schema.");
+
   const migrations = [
     "0002_api_rate_limits.sql",
     "0003_upi_gateway_key_prefix.sql"
