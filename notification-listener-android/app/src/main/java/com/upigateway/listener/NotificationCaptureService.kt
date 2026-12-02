@@ -52,6 +52,8 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("deviceId", deviceId)
             .put("packageName", packageName)
             .put("sourceType", "upi")
+            // Upload only an unambiguous amount in paise; never upload notification text.
+            .put("amountMinor", NotificationAmountParser.parseAmountMinor("$safeTitle\n$safePreview") ?: JSONObject.NULL)
             .put("postedAt", sbn.postTime)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
