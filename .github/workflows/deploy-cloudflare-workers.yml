@@ -41,13 +41,14 @@ jobs:
       B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
       B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
       APP_ENCRYPTION_KEY: ${{ secrets.APP_ENCRYPTION_KEY }}
+      WEBHOOK_DISPATCH_SECRET: ${{ secrets.WEBHOOK_DISPATCH_SECRET }}
 
     steps:
       - name: Check deployment configuration
         shell: bash
         run: |
           set -euo pipefail
-          required=(CLOUDFLARE_API_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL FIREBASE_ADMIN_PRIVATE_KEY B2_ENDPOINT B2_REGION B2_BUCKET B2_KEY_ID B2_APPLICATION_KEY APP_ENCRYPTION_KEY)
+          required=(CLOUDFLARE_API_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL FIREBASE_ADMIN_PRIVATE_KEY B2_ENDPOINT B2_REGION B2_BUCKET B2_KEY_ID B2_APPLICATION_KEY APP_ENCRYPTION_KEY WEBHOOK_DISPATCH_SECRET)
           missing=()
           for key in "${required[@]}"; do
             if [[ -z "${!key:-}" ]]; then missing+=("$key"); fi
@@ -86,7 +87,7 @@ jobs:
             "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "FIREBASE_ADMIN_PROJECT_ID",
             "FIREBASE_ADMIN_CLIENT_EMAIL", "FIREBASE_ADMIN_PRIVATE_KEY",
             "B2_ENDPOINT", "B2_REGION", "B2_BUCKET", "B2_KEY_ID",
-            "B2_APPLICATION_KEY", "APP_ENCRYPTION_KEY"
+            "B2_APPLICATION_KEY", "APP_ENCRYPTION_KEY", "WEBHOOK_DISPATCH_SECRET"
           ];
           const values = Object.fromEntries(names.map(name => [name, process.env[name]]));
           fs.writeFileSync("/tmp/upi-gateway-worker-secrets.json", JSON.stringify(values));
