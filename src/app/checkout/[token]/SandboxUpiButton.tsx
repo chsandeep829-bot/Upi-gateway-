@@ -8,19 +8,19 @@ export default function SandboxUpiButton({ amount, orderRef }: { amount: string;
   return (
     <section className="sandbox-upi-action">
       <button type="button" className="primary-button" onClick={() => setShowInfo(true)}>
-        Preview UPI payment
+        Pay by UPI App
       </button>
-      <p className="sandbox-upi-caption">Test mode · live UPI handoff is not configured</p>
+      <p className="sandbox-upi-caption">Test mode · external UPI app handoff is disabled</p>
       {showInfo && (
         <div className="sandbox-upi-dialog" role="dialog" aria-modal="true" aria-labelledby="sandbox-upi-title">
           <div className="sandbox-upi-dialog-card">
             <span className="sandbox-qr-kicker">UPI CHECKOUT · TEST MODE</span>
-            <h2 id="sandbox-upi-title">UPI payment preview</h2>
-            <p>This project has no payment-provider integration. This preview does not create a UPI transaction or open a UPI app.</p>
+            <h2 id="sandbox-upi-title">Pay by UPI App</h2>
+            <p>This is a test-mode preview. It does not open an installed UPI app, create a payment request, or transfer money.</p>
             <div className="payment-detail"><span>Amount</span><strong>₹{amount}</strong></div>
             <div className="payment-detail"><span>Order reference</span><strong>{orderRef}</strong></div>
-            <p className="sandbox-upi-warning">No payment was initiated. A UPI notification or customer screenshot is not proof of settlement.</p>
-            <button type="button" className="secondary-button" onClick={() => setShowInfo(false)}>Close preview</button>
+            <p className="sandbox-upi-warning">No payment was initiated. Returning from an app, a notification, or a screenshot cannot verify payment. This test order remains pending.</p>
+            <button type="button" className="secondary-button" onClick={() => setShowInfo(false)}>Close</button>
           </div>
         </div>
       )}
