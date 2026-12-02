@@ -185,7 +185,7 @@ class MainActivity : Activity() {
             addView(text("RECENT NOTIFICATION PREVIEWS", 11, true, muted))
             space(8)
             val events = LocalEventStore.read(this@MainActivity)
-            addView(text("${events.length()} of up to 99 saved previews", 13, false, muted))
+            addView(text("${events.length()} of up to 100 saved previews", 13, false, muted))
             space(10)
             if (events.length() == 0) {
                 addView(text("Nothing captured yet. Select an app and enable notification access to get started.", 14, false, muted))
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
         space(5)
         root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Raw message text, account details, UTRs and payment status are never uploaded. A detected incoming amount may be sent to Telegram only, marked NOT VERIFIED. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
-        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.6.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(text("UPI Gateway • SMS & Notification Forwarder • v1.7.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
 
