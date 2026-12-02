@@ -24,11 +24,11 @@ jobs:
       run:
         working-directory: android
     env:
-      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
-      API_BASE_URL: \${{ vars.ANDROID_API_BASE_URL }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      API_BASE_URL: ${{ vars.ANDROID_API_BASE_URL }}
 
     steps:
       - name: Checkout exact triggering commit
@@ -68,13 +68,13 @@ jobs:
         run: |
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "\${!name}" ]]; then
+            if [[ -z "${!name}" ]]; then
               echo "::error::Missing GitHub Actions signing secret: $name"
               exit 1
             fi
           done
           for name in FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_PROJECT_ID FIREBASE_SENDER_ID API_BASE_URL; do
-            if [[ -z "\${!name}" || "\${!name}" == *CONFIGURE_* || "\${!name}" == *YOUR_APP_DOMAIN* ]]; then
+            if [[ -z "${!name}" || "${!name}" == *CONFIGURE_* || "${!name}" == *YOUR_APP_DOMAIN* ]]; then
               echo "::error::Missing or placeholder Android configuration: $name"
               exit 1
             fi
