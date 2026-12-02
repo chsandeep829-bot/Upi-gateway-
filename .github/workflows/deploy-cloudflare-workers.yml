@@ -92,7 +92,6 @@ jobs:
             "B2_APPLICATION_KEY", "APP_ENCRYPTION_KEY"
           ];
           if (process.env.WEBHOOK_DISPATCH_SECRET) names.push("WEBHOOK_DISPATCH_SECRET");
-          names.push("DEVICE_PAIRING_SECRET");
           const values = Object.fromEntries(names.map(name => [name, process.env[name]]));
           fs.writeFileSync("/tmp/upi-gateway-worker-secrets.json", JSON.stringify(values));
           NODE
