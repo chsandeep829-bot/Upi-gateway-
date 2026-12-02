@@ -32,7 +32,7 @@ GitHub Actions reads Firebase values from repository secrets named `ANDROID_FIRE
 5. Keep the app signed in. New notifications from enabled packages send metadata to `POST /api/notification/events`.
 6. The merchant dashboard shows recent notification events. Enabled webhook endpoints receive a signed `notification.received` event through the outbox dispatcher.
 
-The current Android picker uses package names; it does not automatically classify apps as UPI or payment providers. Use only apps you intend to monitor.
+The Android app lists launchable apps installed on the device. Choose UPI apps and payment-provider apps separately; it does not guess or auto-classify payment apps. Use only apps you intend to monitor.
 
 ## Notification privacy and payment safety
 
