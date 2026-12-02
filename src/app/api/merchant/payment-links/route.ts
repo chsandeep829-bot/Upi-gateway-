@@ -37,6 +37,11 @@ export async function GET(request: Request) {
       args: [identity.uid]
     });
     const origin = appOrigin(request);
+    const usageResult = await getTurso().execute({
+      sql: "SELECT payment_links_created FROM merchant_monthly_usage WHERE merchant_uid = ? AND month_key = strftime('%Y-%m','now') LIMIT 1",
+      args: [identity.uid]
+    });
+    const monthlyUsed = Number(usageResult.rows[0]?.payment_links_created ?? 0);
     const links = result.rows.map((row) => {
       const expired = String(row.status) === "active" && Date.parse(String(row.expires_at)) <= Date.now();
       const status = expired ? "expired" : String(row.status);
@@ -61,7 +66,7 @@ export async function GET(request: Request) {
         createdAt: String(row.created_at)
       };
     });
-    return NextResponse.json({ links });
+    return NextResponse.json({ links, plan: { name: "Free", monthlyLimit: 5, monthlyUsed, monthlyRemaining: Math.max(0, 5 - monthlyUsed), platformCommission: "0%" } });
   } catch (error) { return fail(error); }
 }
 
@@ -104,12 +109,35 @@ export async function POST(request: Request) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
     const orderRef = `UPI-${randomBytes(5).toString("hex").toUpperCase()}`;
-    await getTurso().execute({
-      sql: `INSERT INTO payment_links
-        (id, merchant_uid, token_hash, token_ciphertext, order_ref, amount_minor, currency, customer_name, description, status, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'active', ?)`,
-      args: [id, identity.uid, tokenHash, encryptSecret(token), orderRef, body.amountMinor, customerName, description, expiresAt.toISOString()]
-    });
+    const db = getTurso();
+    const tx = await db.transaction("write");
+    try {
+      const quota = await tx.execute({
+        sql: `INSERT INTO merchant_monthly_usage (merchant_uid, month_key, payment_links_created)
+              VALUES (?, strftime('%Y-%m','now'), 1)
+              ON CONFLICT(merchant_uid, month_key) DO UPDATE
+              SET payment_links_created = payment_links_created + 1
+              WHERE payment_links_created < 5
+              RETURNING payment_links_created`,
+        args: [identity.uid]
+      });
+      if (quota.rows.length === 0) {
+        await tx.rollback();
+        return NextResponse.json({
+          error: "Free plan limit reached: 5 payment links per calendar month. Your allowance resets next month."
+        }, { status: 429 });
+      }
+      await tx.execute({
+        sql: `INSERT INTO payment_links
+          (id, merchant_uid, token_hash, token_ciphertext, order_ref, amount_minor, currency, customer_name, description, status, expires_at)
+          VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'active', ?)`,
+        args: [id, identity.uid, tokenHash, encryptSecret(token), orderRef, body.amountMinor, customerName, description, expiresAt.toISOString()]
+      });
+      await tx.commit();
+    } catch (error) {
+      await tx.rollback().catch(() => undefined);
+      throw error;
+    }
     return NextResponse.json({
       link: {
         id, orderRef, url: `${appOrigin(request)}/checkout/${token}`,
