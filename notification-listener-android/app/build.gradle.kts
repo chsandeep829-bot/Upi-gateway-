@@ -11,9 +11,10 @@ android {
         applicationId = "com.upigateway.listener"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "1.7.0"
         buildConfigField("String", "API_BASE_URL", "\"https://upi-gateway.fancy-sunset-3893.workers.dev\"")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -45,6 +46,6 @@ android {
 }
 
 dependencies {
-    // NotificationCaptureService and NotificationMetadataWorker use WorkManager.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    testImplementation("junit:junit:4.13.2")
 }
