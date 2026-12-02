@@ -26,7 +26,8 @@ try {
     "0005_disable_webhooks_until_delivery.sql",
     "0006_payment_links.sql",
     "0007_notification_webhooks.sql",
-    "0008_notification_device_pairing.sql"
+    "0008_notification_device_pairing.sql",
+    "0009_notification_pairing_rate_limits.sql"
   ];
 
   for (const filename of migrations) {
