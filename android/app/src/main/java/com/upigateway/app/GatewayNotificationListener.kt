@@ -3,6 +3,7 @@ package com.upigateway.app
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ class GatewayNotificationListener : NotificationListenerService() {
             else -> return
         }
         val deviceId = prefs.getString("device_id", null) ?: return
+        if (FirebaseApp.getApps(this).isEmpty()) return
         val user = FirebaseAuth.getInstance().currentUser ?: return
         val eventId = UUID.nameUUIDFromBytes(
             "$packageName:${sbn.postTime}:${sbn.id}".toByteArray(Charsets.UTF_8)
