@@ -314,3 +314,52 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .sandbox-upi-dialog-card .payment-detail strong{font-size:12px;text-align:right;overflow-wrap:anywhere}
 .sandbox-upi-dialog-card .sandbox-upi-warning{margin:14px 0;padding:11px;border:1px solid #66502d;border-radius:9px;background:#302719;color:#f0d8a5}
 .sandbox-upi-dialog .secondary-button{width:100%;margin-top:8px;background:#1c2b43;border-color:#425b7d}
+
+
+.sandbox-upi-app-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.sandbox-upi-app {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #293449);
+  border-radius: 12px;
+  background: var(--panel, #111a2c);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sandbox-upi-app.selected {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px #3b82f6 inset;
+}
+.sandbox-upi-app-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: #24324b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.sandbox-upi-app > span:nth-child(2) {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.sandbox-upi-app small {
+  margin-left: auto;
+  color: #93a4bd;
+  font-size: 10px;
+}
+@media (max-width: 420px) {
+  .sandbox-upi-app-grid { grid-template-columns: 1fr; }
+}
