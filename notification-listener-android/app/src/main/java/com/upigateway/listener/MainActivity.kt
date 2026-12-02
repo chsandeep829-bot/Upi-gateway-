@@ -255,7 +255,7 @@ class MainActivity : Activity() {
         }
         fun field(hintText: String, secret: Boolean = false): EditText = EditText(this).apply {
             hint = hintText
-            singleLine = true
+            setSingleLine(true)
             inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_CLASS_TEXT
         }
         val botToken = field("Telegram bot token (optional)", true)
@@ -302,7 +302,7 @@ class MainActivity : Activity() {
         val recipient = EditText(this).apply {
             hint = "Recipient phone number"
             inputType = InputType.TYPE_CLASS_PHONE
-            singleLine = true
+            setSingleLine(true)
         }
         val message = EditText(this).apply {
             hint = "Write your message"
