@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTurso } from "@/lib/turso";
 import CheckoutStatus from "./CheckoutStatus";
 import SandboxQr from "./SandboxQr";
+import SandboxUpiButton from "./SandboxUpiButton";
 
 export const runtime = "nodejs";
 
@@ -45,6 +46,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
         <div className="payment-detail"><span>UPI ID</span><strong>{String(link.upi_id)}</strong></div>
         <div className="payment-detail"><span>Order reference</span><strong>{String(link.order_ref)}</strong><p className="payment-reference-note">If your UPI app offers a payment note/reference field, you may enter this reference there.</p></div>
         <div className="payment-detail"><span>Link expires</span><strong>{expires} IST</strong></div>
+        <SandboxUpiButton amount={amount} orderRef={String(link.order_ref)} />
         <SandboxQr orderRef={String(link.order_ref)} amountMinor={Number(link.amount_minor)} />
         <CheckoutStatus token={token} />
         <div className="payment-disclaimer"><strong>Instructions only:</strong> This link displays merchant-provided UPI details and an amount. It does not start a UPI transaction, collect money, or confirm payment. A matching notification is provisional only; verify the credit directly with the bank or an authorized payment provider before marking the order as paid.</div>
