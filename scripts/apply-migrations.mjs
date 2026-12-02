@@ -23,7 +23,8 @@ try {
     "0002_api_rate_limits.sql",
     "0003_upi_gateway_key_prefix.sql",
     "0004_merchant_upi_details.sql",
-    "0005_disable_webhooks_until_delivery.sql"
+    "0005_disable_webhooks_until_delivery.sql",
+    "0006_payment_links.sql"
   ];
 
   for (const filename of migrations) {
