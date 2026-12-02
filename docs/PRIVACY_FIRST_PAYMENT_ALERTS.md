@@ -8,6 +8,7 @@ This branch deliberately keeps the existing notification listener metadata-only.
 - It returns only a coarse category: received, sent, not-payment, or sensitive/unknown.
 - It rejects common OTP, credential, PIN, and long numeric identifier patterns.
 - Callers must never persist or upload the input title/body. The classifier output is not a payment verification result.
+- Telegram destinations now receive only generated event ID, selected app category, Android package name and timestamp. Bot tokens are encrypted at rest; see `TELEGRAM_NOTIFICATION_ALERTS.md`.
 
 ## Important product boundaries
 
@@ -20,4 +21,4 @@ This branch deliberately keeps the existing notification listener metadata-only.
 
 ## Current implementation status
 
-The Android app still supports the existing selected-app notification metadata events. This commit does not claim to implement SMS reception, Telegram delivery, webhook fan-out, or outbound SMS. Those require separate permission, backend, destination configuration, and security reviews.
+The Android app still supports selected-app notification metadata events. Telegram alert delivery and webhook fan-out are implemented for these metadata-only events. SMS reception and outbound SMS are not implemented; they require separate permission, policy, destination and security reviews.
