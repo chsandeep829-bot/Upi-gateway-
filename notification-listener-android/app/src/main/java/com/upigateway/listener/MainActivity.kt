@@ -209,7 +209,7 @@ class MainActivity : Activity() {
         space(5)
         root.addView(text("Only apps you select are monitored. Preview text is redacted and encrypted on this device; only app package, event ID, device ID and timestamp are forwarded. Message text, account details, amounts, UTRs and payment status are never uploaded. Redaction is best-effort. Use only on a device and apps you are authorized to manage.", 12, false, muted))
         space(12)
-        root.addView(text("UPI Gateway • Notification Forwarder • v1.2.0", 11, false, muted).apply { gravity = Gravity.CENTER })
+        root.addView(text("UPI Gateway • Notification Forwarder • v1.3.0", 11, false, muted).apply { gravity = Gravity.CENTER })
     }
 
 
