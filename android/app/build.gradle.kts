@@ -30,6 +30,22 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"" + configValue("API_BASE_URL", "API_BASE_URL", "https://YOUR_APP_DOMAIN") + "\"")
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(configValue("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PATH", "/tmp/upi-gateway-release.jks"))
+            storePassword = configValue("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEYSTORE_PASSWORD", "NOT_CONFIGURED")
+            keyAlias = configValue("ANDROID_KEY_ALIAS", "ANDROID_KEY_ALIAS", "NOT_CONFIGURED")
+            keyPassword = configValue("ANDROID_KEY_PASSWORD", "ANDROID_KEY_PASSWORD", "NOT_CONFIGURED")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
