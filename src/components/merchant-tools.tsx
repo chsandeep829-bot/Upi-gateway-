@@ -38,7 +38,9 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"keys" | "providers" | "webhooks">(activeTab);\n  useEffect(() => { setTab(activeTab); }, [activeTab]);\n  function selectTab(next: "keys" | "providers" | "webhooks") { setTab(next); onTabChange(next); }
+  const [tab, setTab] = useState<"keys" | "providers" | "webhooks">(activeTab);
+  useEffect(() => { setTab(activeTab); }, [activeTab]);
+  function selectTab(next: "keys" | "providers" | "webhooks") { setTab(next); onTabChange(next); }
 
   const refresh = useCallback(async () => {
     const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
