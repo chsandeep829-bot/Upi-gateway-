@@ -21,7 +21,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export default function MerchantTools() {
+export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "keys" | "providers" | "webhooks"; onTabChange: (tab: "keys" | "providers" | "webhooks") => void }) {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
@@ -38,7 +38,7 @@ export default function MerchantTools() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"keys" | "providers" | "webhooks">("keys");
+  const [tab, setTab] = useState<"keys" | "providers" | "webhooks">(activeTab);\n  useEffect(() => { setTab(activeTab); }, [activeTab]);\n  function selectTab(next: "keys" | "providers" | "webhooks") { setTab(next); onTabChange(next); }
 
   const refresh = useCallback(async () => {
     const [keyData, providerData, webhookData, assetData, transactionData, auditData] = await Promise.all([
@@ -102,12 +102,12 @@ export default function MerchantTools() {
     });
   }
 
-  return <section className="tools-panel">
+  return <section className="tools-panel" id="integration-management">
     <div className="tools-heading"><div><div className="eyebrow">DEVELOPER SETTINGS</div><h2>Integration management</h2><p>Manage credentials and endpoints. Payment execution and webhook delivery are not active yet.</p></div><ShieldCheck size={25} /></div>
     <div className="tools-tabs">
-      <button className={tab === "keys" ? "active" : ""} onClick={() => setTab("keys")}><KeyRound size={15}/> API keys</button>
-      <button className={tab === "providers" ? "active" : ""} onClick={() => setTab("providers")}><ShieldCheck size={15}/> Providers</button>
-      <button className={tab === "webhooks" ? "active" : ""} onClick={() => setTab("webhooks")}><Webhook size={15}/> Webhooks</button>
+      <button className={tab === "keys" ? "active" : ""} onClick={() => selectTab("keys")}><KeyRound size={15}/> API keys</button>
+      <button className={tab === "providers" ? "active" : ""} onClick={() => selectTab("providers")}><ShieldCheck size={15}/> Providers</button>
+      <button className={tab === "webhooks" ? "active" : ""} onClick={() => selectTab("webhooks")}><Webhook size={15}/> Webhooks</button>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
