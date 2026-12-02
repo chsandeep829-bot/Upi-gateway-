@@ -28,14 +28,7 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("preview", preview.take(1200))
             .put("postedAt", sbn.postTime)
 
-        synchronized(STORE_LOCK) {
-            val old = try { JSONArray(prefs.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
-            val next = JSONArray()
-            next.put(record)
-            val start = maxOf(0, old.length() - 98)
-            for (i in start until old.length()) next.put(old.getJSONObject(i))
-            prefs.edit().putString("events", next.toString()).apply()
-        }
+        LocalEventStore.append(this, record)
     }
 
     companion object {
