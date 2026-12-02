@@ -184,3 +184,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .payment-detail{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:13px;background:#0b1525}.payment-detail span{display:block;margin-bottom:7px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}.payment-detail strong{overflow-wrap:anywhere;font-size:15px}
 .payment-disclaimer{margin-top:20px;padding:13px;border:1px solid #66512e;border-radius:11px;background:#33291655;color:#e7c98c;font-size:11px;line-height:1.7}
 .payment-not-found{margin:70px auto;max-width:600px;text-align:center;color:var(--muted)}
+
+.upi-public-link{width:max-content;max-width:100%;color:#9fc5ff;font-size:11px;text-decoration:none}.upi-public-link:hover{text-decoration:underline}
