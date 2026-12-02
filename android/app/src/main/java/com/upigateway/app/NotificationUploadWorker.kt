@@ -5,7 +5,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
