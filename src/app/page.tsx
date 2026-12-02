@@ -93,27 +93,27 @@ export default function Home() {
     catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
   }
 
-  async function generatePairingCode() {
+  async function claimPairingCode() {
     if (!user) return;
+    const code = pairingCode.trim();
+    if (!/^\\d{8}$/.test(code)) { setPairingMessage("Enter the 8-digit code shown in the Android app."); return; }
     setPairingBusy(true);
     setPairingMessage("");
-    setPairingCode("");
     try {
       const token = await user.getIdToken();
       const response = await fetch("/api/notification/pair", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ action: "create" })
+        body: JSON.stringify({ action: "claim", code })
       });
-      const data = await response.json() as { code?: string; error?: string };
-      if (!response.ok || !data.code) throw new Error(data.error || "Could not generate a pairing code.");
-      setPairingCode(data.code);
-      setPairingMessage("Code generated. Enter it in the Android Notification Listener within 5 minutes. It can be used only once.");
+      const data = await response.json() as { claimed?: boolean; error?: string };
+      if (!response.ok || !data.claimed) throw new Error(data.error || "Could not connect this device.");
+      setPairingCode("");
+      setPairingMessage("Device paired successfully. Return to the Android app and tap Check connection.");
+      await refreshPairingStatus();
     } catch (err) {
-      setPairingMessage(err instanceof Error ? err.message : "Could not generate a pairing code.");
-    } finally {
-      setPairingBusy(false);
-    }
+      setPairingMessage(err instanceof Error ? err.message : "Could not connect this device.");
+    } finally { setPairingBusy(false); }
   }
 
   async function refreshPairingStatus() {
@@ -249,41 +249,41 @@ export default function Home() {
               <div className="listener-icon"><KeyRound size={23}/></div>
               <div className="listener-copy">
                 <div className="eyebrow">SECURE DEVICE PAIRING</div>
-                <h2>Generate a connection code</h2>
-                <p>Generate a one-time 8-digit code here, then enter it in the Notification Listener app. The listener app does not need a Firebase login.</p>
-                {pairingCode && <div className="pairing-code-display" aria-live="polite"><code>{pairingCode}</code><button type="button" className="signout" onClick={() => navigator.clipboard?.writeText(pairingCode)}>Copy code</button></div>}
+                <h2>Connect an Android device</h2>
+                <p>Open Notification Forwarder on Android and generate an 8-digit one-time code. Enter that code below to securely link the device to this merchant workspace.</p>
+                <label className="field-label">8-digit code from Android<input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={pairingCode} onChange={(event) => setPairingCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} placeholder="Enter 8 digits" /></label>
                 {pairingMessage && <p className="profile-message" role="status">{pairingMessage}</p>}
               </div>
-              <button className="listener-open" type="button" onClick={generatePairingCode} disabled={pairingBusy}>{pairingBusy ? "Generating…" : "Generate code"}</button>
+              <button className="listener-open" type="button" onClick={claimPairingCode} disabled={pairingBusy || pairingCode.length !== 8}>{pairingBusy ? "Connecting…" : "Connect device"}</button>
             </div>
-            <p className="hint">Codes expire after 5 minutes, work once, and are protected by server-side attempt limits. Generating another code invalidates the previous unused code.</p>
+            <p className="hint">The Android app creates the code. It expires after 5 minutes, can be claimed once, and is protected by server-side request limits.</p>
             <div className="tool-row">
               <div><strong>Device connection status</strong><p>{pairedDeviceCount > 0 ? "Connected" : "Not connected"}{deviceStatusMessage ? " · " + deviceStatusMessage : ""}</p></div>
               <button type="button" className="signout" onClick={refreshPairingStatus}>Check status</button>
             </div>
             <h1>Connect App</h1>
-            <p>Install the UPI Gateway Notification Listener on your Android device, pair it with the one-time code above, and choose which apps may send notification event metadata to this merchant workspace.</p>
+            <p>Install Notification Forwarder on Android, generate a pairing code in the app, enter it above, and choose which apps may send notification event metadata to this merchant workspace.</p>
             <div className="listener-home-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
               <div className="listener-copy">
-                <div className="eyebrow">RELEASE APK</div>
-                <h2>UPI Gateway Notification Listener</h2>
-                <p>Download the signed Android release from the project’s GitHub Release.</p>
-                <div className="listener-status"><span className="status-dot"/>Release asset: app-release.apk</div>
+                <div className="eyebrow">ANDROID APP</div>
+                <h2>UPI Gateway Notification Forwarder</h2>
+                <p>Install the Android companion app from the project's GitHub releases.</p>
+                <div className="listener-status"><span className="status-dot"/>Package: com.upigateway.listener</div>
               </div>
-              <a className="listener-open" href="https://github.com/chsandeep829-bot/Upi-gateway-/releases/download/Upi/app-release.apk" target="_blank" rel="noreferrer"><Download size={15}/> Download APK</a>
+              <a className="listener-open" href="https://github.com/chsandeep829-bot/Upi-gateway-/releases" target="_blank" rel="noreferrer"><Download size={15}/> View releases</a>
             </div>
-            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Before connecting</strong><p>Only install APKs from a release you trust. Android may ask you to approve installation from your browser or file manager.</p></div></div>
             <div className="home-section-heading"><div><div className="eyebrow">SETUP GUIDE</div><h2>Connect your device</h2></div></div>
             <div className="tool-content">
-              <div className="tool-row"><div><strong>1. Install the APK</strong><p>Download app-release.apk and complete Android’s installation prompts.</p></div></div>
-              <div className="tool-row"><div><strong>2. Pair your device</strong><p>Generate an 8-digit code above, open the listener app, enter the code and tap Verify and connect. The code is single-use and expires in 5 minutes.</p></div></div>
-              <div className="tool-row"><div><strong>3. Select source apps</strong><p>Choose the installed apps whose notification event metadata you want to sync, then save your selection.</p></div></div>
-              <div className="tool-row"><div><strong>4. Grant notification access</strong><p>Enable UPI Gateway Listener in Android Settings when prompted, then return to the app.</p></div></div>
-              <div className="tool-row"><div><strong>5. Check incoming events</strong><p>Return to Transactions & tools and review Android notification events.</p></div></div>
+              <div className="tool-row"><div><strong>1. Install the APK</strong><p>Install the Notification Forwarder APK on your Android phone.</p></div></div>
+              <div className="tool-row"><div><strong>2. Generate a code on Android</strong><p>Open the app and tap Generate 8-digit connection code.</p></div></div>
+              <div className="tool-row"><div><strong>3. Claim the code here</strong><p>Enter the displayed code above and tap Connect device. Return to Android and tap Check connection.</p></div></div>
+              <div className="tool-row"><div><strong>4. Select source apps</strong><p>Choose the installed apps whose notification event metadata you want to sync.</p></div></div>
+              <div className="tool-row"><div><strong>5. Grant notification access</strong><p>Enable Notification Forwarder in Android Settings when prompted.</p></div></div>
+              <div className="tool-row"><div><strong>6. Review incoming events</strong><p>Open Transactions & tools to review received notification metadata and webhook delivery status.</p></div></div>
             </div>
-            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment status</strong><p>The current integration uploads app/package metadata, source category, device ID and timestamps—not notification message text. A notification is not proof of payment and cannot mark an order as paid.</p></div></div>
-          </section>}
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment status</strong><p>Only event metadata is uploaded. Notification text is not sent. A notification is not proof of payment and cannot mark an order as paid; only an authorized independent payment verification source can confirm payment.</p></div></div>
+          </section>}}
         </section>
       )}
       <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
