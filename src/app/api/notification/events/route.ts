@@ -32,13 +32,7 @@ export async function POST(request: Request) {
     const bodyDeviceId = typeof body.deviceId === "string" ? body.deviceId : "";
     const packageName = typeof body.packageName === "string" ? body.packageName : "";
     const postedAt = Number(body.postedAt);
-    const amountMinor = body.amountMinor === null || body.amountMinor === undefined ? null : Number(body.amountMinor);
-
-    if (amountMinor !== null && (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 100000000)) {
-      return NextResponse.json({ error: "Invalid extracted amount metadata." }, { status: 400 });
-    }
-
-    if (!UUID_PATTERN.test(eventId) || !UUID_PATTERN.test(eventUid) ||
+    // Notification content and payment amounts are deliberately not accepted.\n    const amountMinor = null;\n\n    if (!UUID_PATTERN.test(eventId) || !UUID_PATTERN.test(eventUid) ||
         bodyDeviceId !== identity.deviceId || !PACKAGE_PATTERN.test(packageName) ||
         !Number.isSafeInteger(postedAt) || postedAt <= 0 ||
         postedAt > Date.now() + 300000 || postedAt < Date.now() - 7 * 24 * 60 * 60 * 1000) {
@@ -106,7 +100,7 @@ export async function POST(request: Request) {
       sourceCategory: category,
       webhookDeliveriesQueued: queued,
       contentStored: false,
-      amountMetadataStored: amountMinor !== null
+      amountMetadataStored: false
     });
   } catch (error) {
     return apiError(error);
