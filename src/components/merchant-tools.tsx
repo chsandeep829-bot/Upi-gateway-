@@ -128,16 +128,16 @@ export default function MerchantTools({ activeTab, onTabChange }: { activeTab: "
       <div className="inline-create"><input type="url" value={webhookUrl} onChange={e => setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/upi"/><button disabled={busy || !webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
       {webhooks.map(hook => <div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled ? "Enabled" : "Disabled"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "PATCH", { id: hook.id, enabled: !hook.enabled }); })}>{hook.enabled ? "Disable" : "Enable"}</button><button className="danger-button" disabled={busy} onClick={() => perform(async () => { await api("/api/merchant/webhooks", "DELETE", { id: hook.id }); })}><Trash2 size={15}/></button></div></div>)}
     </div>}
-    <div className="asset-section">
+    <div className="asset-section" id="private-files">
       <div className="asset-heading"><strong><FileUp size={15}/> Private merchant files</strong><span>{assets.length} recent files</span></div>
       <div className="inline-create"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setSelectedFile(e.target.files?.[0] || null)}/><button disabled={busy || !selectedFile} onClick={uploadAsset}>Upload to B2</button></div>
       {assets.map(asset => <div className="asset-item" key={asset.id}><span>{asset.filename}</span><small>{asset.content_type} · {(asset.size_bytes / 1024).toFixed(1)} KB</small></div>)}
     </div>
-    <div className="asset-section">
+    <div className="asset-section" id="transactions">
       <div className="asset-heading"><strong>Recent test orders and transactions</strong><span>{transactions.length} records</span></div>
       {transactions.length === 0 ? <p className="empty-state">No transactions yet. Test orders will appear here after a test integration creates records.</p> : transactions.map(tx => <div className="asset-item" key={tx.id}><span>{tx.id} · {tx.status}</span><small>{tx.currency} {(tx.amount_minor / 100).toFixed(2)} · {tx.provider_code} · {new Date(tx.created_at).toLocaleString()}</small></div>)}
     </div>
-    <div className="asset-section">
+    <div className="asset-section" id="security-activity">
       <div className="asset-heading"><strong>Security activity</strong><span>{auditEvents.length} recent events</span></div>
       {auditEvents.length === 0 ? <p className="empty-state">No security events recorded yet.</p> : auditEvents.map(event => <div className="asset-item" key={event.id}><span>{event.event_type}</span><small>{new Date(event.created_at).toLocaleString()}</small></div>)}
     </div>
