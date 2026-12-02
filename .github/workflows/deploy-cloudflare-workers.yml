@@ -50,7 +50,7 @@ jobs:
             if [[ -z "${!key:-}" ]]; then missing+=("$key"); fi
           done
           if (( ${#missing[@]} )); then
-            printf 'Missing GitHub Actions secrets: %s\\n' "${missing[*]}"
+            printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}"
             exit 1
           fi
           if [[ ! "$APP_ENCRYPTION_KEY" =~ ^[A-Fa-f0-9]{64}$ ]]; then
