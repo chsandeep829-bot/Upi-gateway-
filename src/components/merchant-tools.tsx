@@ -13,6 +13,7 @@ type Asset = { id: string; filename: string; content_type: string; size_bytes: n
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
 type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
 type NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; amountMinor: number | null; receivedAt: string; isTest?: boolean; matchStatus?: string };
+type MacroEvent = { id: string; eventId: string; transactionRef: string; amountMinor: number; source: string; payerName: string; bankName: string; accountLast4: string; occurredAt: string; receivedAt: string; matchStatus: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -35,6 +36,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [transactionTotal, setTransactionTotal] = useState(0);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);
+  const [macroEvents, setMacroEvents] = useState<MacroEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Test server integration");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -53,14 +55,15 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [keyData, webhookData, telegramData, assetData, transactionData, auditData, notificationData] = await Promise.all([
+      const [keyData, webhookData, telegramData, assetData, transactionData, auditData, notificationData, macroData] = await Promise.all([
         api<{ keys: ApiKey[] }>("/api/merchant/api-keys"),
         api<{ webhooks: Webhook[] }>("/api/merchant/webhooks"),
         api<{ destinations: TelegramDestination[] }>("/api/merchant/telegram"),
         api<{ assets: Asset[] }>("/api/storage/assets"),
         api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
         api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),
-        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] }))
+        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] })),
+        api<{ events: MacroEvent[] }>("/api/macrodroid/events").catch(() => ({ events: [] as MacroEvent[] }))
       ]);
       setKeys(keyData.keys);
       setWebhooks(webhookData.webhooks);
@@ -70,6 +73,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
       setTransactionTotal(transactionData.pagination?.total ?? transactionData.transactions.length);
       setAuditEvents(auditData.events);
       setNotificationEvents(notificationData.events);
+      setMacroEvents(macroData.events);
       setLastRefreshed(new Date());
       setError("");
     } finally {
@@ -82,10 +86,14 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   // Poll only notification metadata so the rest of the Operations dashboard is not reloaded every five seconds.
   const refreshNotificationEvents = useCallback(async () => {
     try {
-      const result = await api<{ events: NotificationEvent[] }>("/api/notification/events");
+      const [result, macroResult] = await Promise.all([
+        api<{ events: NotificationEvent[] }>("/api/notification/events"),
+        api<{ events: MacroEvent[] }>("/api/macrodroid/events")
+      ]);
       setNotificationEvents(result.events);
+      setMacroEvents(macroResult.events);
     } catch {
-      // Keep the last successful event list visible during temporary network errors.
+      // Keep the last successful event lists visible during temporary network errors.
     }
   }, []);
 
@@ -204,10 +212,16 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
       </div>
     </div>}
     {section === "api" && tab === "docs" && <ApiDocumentation />}
-    {section === "operations" && <div className="asset-section" id="notification-events">
-      <div className="asset-heading"><strong>Android notification events</strong><span>{notificationEvents.length} recent · Auto-refresh every 5 seconds</span></div>
-      <p className="tool-help">Only selected-app package names, source category, device IDs and timestamps are stored. Notification text and payment amounts are not uploaded. These events are not proof of payment.</p>
-      {notificationEvents.length === 0 ? <p className="empty-state">No notification events received yet. Use the Android app's Send test to website button to verify this connection, or select source apps and grant notification access for real notification metadata.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.isTest ? "TEST NOTIFICATION · NOT A PAYMENT" : event.category.toUpperCase() + " · " + event.packageName}</span><small>{new Date(event.receivedAt || event.postedAt).toLocaleString()} · Device {event.deviceId.slice(0, 8)} · {event.isTest ? "End-to-end delivery test" : "Metadata only"}</small></div>)}
+    {section === "operations" && <div className="asset-section" id="macrodroid-events">
+      <div className="asset-heading"><strong>MacroDroid transaction observations</strong><span>{macroEvents.length} recent · Auto-refresh every 5 seconds</span></div>
+      <p className="tool-help">Structured SMS/notification fields received from your MacroDroid webhook. These are provisional observations, not independent bank settlement proof. Confirm the credit with your bank/provider before marking an order paid.</p>
+      {macroEvents.length === 0 ? <p className="empty-state">No MacroDroid transactions received yet. Configure the MacroDroid HTTP Request action in Connect App.</p> : macroEvents.map(event => <div className="asset-item" key={event.id}>
+        <span>₹{(event.amountMinor / 100).toFixed(2)} · UTR {event.transactionRef} · {event.matchStatus}</span>
+        <small>{event.payerName || "Payer not supplied"} · {event.bankName || event.source} · {event.accountLast4 ? "Account ••••" + event.accountLast4 + " · " : ""}{new Date(event.occurredAt).toLocaleString()}</small>
+      </div>)}
+      <div className="asset-heading" style={{ marginTop: 20 }}><strong>Legacy Android notification metadata</strong><span>{notificationEvents.length} recent</span></div>
+      <p className="tool-help">Existing Android companion events contain app/package metadata only; they do not include payment references or amounts.</p>
+      {notificationEvents.length === 0 ? <p className="empty-state">No legacy Android metadata events.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.isTest ? "TEST NOTIFICATION · NOT A PAYMENT" : event.category.toUpperCase() + " · " + event.packageName}</span><small>{new Date(event.receivedAt || event.postedAt).toLocaleString()} · Device {event.deviceId.slice(0, 8)} · {event.isTest ? "End-to-end delivery test" : "Metadata only"}</small></div>)}
     </div>}
     {section === "operations" && <><div className="asset-section" id="private-files">
       <div className="asset-heading"><strong><FileUp size={15}/> Private merchant files</strong><span>{assets.length} recent files</span></div>

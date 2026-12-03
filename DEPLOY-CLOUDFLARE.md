@@ -44,6 +44,23 @@ Expected Worker name: `upi-gateway`.
 
 The dispatcher sends `notification.received` events only. Payloads contain app package name, source category, device ID and timestamp—not notification text, account details, UPI references or payment status. Receivers should verify `X-Webhook-Signature` as HMAC-SHA256 over `<timestamp>.<raw request body>` and deduplicate using the event ID. Redirect responses are not followed. Failed deliveries retry with backoff up to five attempts.
 
+## MacroDroid transaction-event bridge
+
+The additive migration `0011_macrodroid_integration.sql` creates merchant-scoped MacroDroid connections and structured event records. The existing `DEVICE_PAIRING_SECRET` Worker secret is also used to hash MacroDroid bearer tokens; the deploy workflow already requires and applies this secret.
+
+After deployment:
+1. Sign in to the merchant dashboard and open **Connect App → Connect MacroDroid**.
+2. Copy the generated bearer token immediately. It is displayed only once; rotate it if lost.
+3. In MacroDroid, create an SMS Received trigger for trusted bank-credit sender IDs (or a Notification Received trigger for a selected UPI app).
+4. Extract transaction reference/UTR, amount in rupees, and event timestamp into MacroDroid variables. Do not send full SMS text, OTPs, PINs, passwords or unrelated notifications.
+5. Add an HTTP Request action: POST to `https://YOUR_WORKER_HOST/api/macrodroid/events`; set `Authorization: Bearer <token>` and `Content-Type: application/json`.
+6. Send JSON with required `eventId`, `transactionRef`, `amount`, `occurredAt` and optional `source`, `payerName`, `bankName`, `accountLast4`.
+7. Confirm the HTTP response is 200 and inspect **Transactions & tools → MacroDroid transaction observations**.
+
+The endpoint accepts structured transaction observations only. It does not accept or store the raw SMS body. Events are rate-limited and duplicate event IDs or transaction references are rejected as duplicates. The dashboard refreshes observations every five seconds.
+
+**Security limitation:** A forwarded SMS/notification and a matching UTR are not independent bank settlement proof. This bridge does not call a bank/provider API and does not approve orders. Keep payment orders pending until an authorized bank/provider record or a documented manual admin review confirms the credit. Customer-entered UTR matching and admin decision workflows are not part of this bridge yet.
+
 ## Important
 
 - Do not use another project's Cloudflare API token.

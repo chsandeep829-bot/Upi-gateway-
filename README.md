@@ -118,8 +118,14 @@ The merchant workspace includes a **Free plan at ₹0/month** with **0% platform
 
 The hosted payment button creates a normal payment link and embeds a link to that checkout page. The checkout is a direct UPI handoff to the merchant's configured UPI ID. It is not a payment aggregator or bank API.
 
-### Android notification companion
+### MacroDroid transaction-event bridge
 
-The Android companion can be paired with a merchant workspace and can report metadata for explicitly selected apps. The current server intentionally does **not** accept raw SMS/notification text, amount, UPI reference, payer identity or bank account details. Therefore, SMS/notification-based automatic payment matching is **not implemented**. A future opt-in on-device SMS parser may display a clearly labelled provisional payment signal, but it must never mark an order as paid or settled solely from an SMS/notification. This product is not bank-API verification. Never present the Free plan as providing guaranteed automatic payment confirmation.
+The **Connect App** workspace now supports a dedicated MacroDroid webhook connection. A merchant signs in, generates a random bearer token (shown once), and configures a MacroDroid HTTP Request action to POST structured fields to `/api/macrodroid/events`. The server stores a hash of the token, supports token rotation/revocation, rate-limits incoming events, rejects duplicate event IDs and duplicate transaction references, and stores only structured fields (UTR/reference, amount, timestamp, source label, optional payer/bank name and account last four digits). It does not store the complete SMS body.
+
+MacroDroid should trigger only for selected bank-credit SMS senders or chosen UPI app notifications. Do not forward OTPs, PINs, passwords or unrelated messages. Configure the request with `Authorization: Bearer <one-time token>`, `Content-Type: application/json`, and fields `eventId`, `transactionRef`, `amount` (rupees), `occurredAt` (ISO-8601), and optional `source`, `payerName`, `bankName`, `accountLast4`. The operations dashboard displays these observations and refreshes them every five seconds.
+
+These records are **provisional notification/SMS observations**, not independent proof of settlement. A matching UTR can be duplicated, spoofed or unrelated to the customer's order. The current MacroDroid bridge does not independently query a bank/provider, does not approve orders, and must not be described as bank verification. Customer UTR submission, bank/provider reconciliation and admin review/override remain separate work before production auto-approval can be enabled. Never mark an order paid solely because a MacroDroid event arrived.
+
+The legacy Android notification companion remains metadata-only and uses its existing device-pairing flow. The merchant's **Connect App** tab is now dedicated to MacroDroid setup.
 
 Webhook endpoint registration is unlimited in the current implementation. Delivery still depends on the configured scheduled dispatcher and the destination server; retries and HMAC signatures do not constitute payment verification.
