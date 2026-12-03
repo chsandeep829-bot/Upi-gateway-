@@ -309,35 +309,66 @@ export default function Home() {
           {view === "connect-app" && <section className="profile-page connect-app-page">
             <div className="eyebrow">MACRODROID AUTOMATION</div>
             <h1>Connect MacroDroid</h1>
-            <p>Use MacroDroid on your Android phone to forward bank-credit SMS or selected UPI-app notifications to this merchant workspace. Only send transaction fields needed for matching; do not forward OTPs, PINs, passwords or unrelated messages.</p>
+            <p>Follow this setup to send selected bank-credit SMS or UPI-app notification fields from MacroDroid to your UroRelay workspace. This is a message-forwarding integration, not a bank connection.</p>
             <div className="listener-home-card pairing-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
               <div className="listener-copy">
                 <div className="eyebrow">SECURE WEBHOOK CONNECTION</div>
-                <h2>{macroConnected ? "MacroDroid is connected" : "Create a MacroDroid connection"}</h2>
-                <p>{macroConnected ? "Your webhook credential is active. You can rotate it at any time." : "Generate a private bearer token for your MacroDroid HTTP Request action. The token is shown only once."}</p>
-                {macroToken && <label className="field-label">New webhook token — copy it now<input readOnly value={macroToken} onFocus={(event) => event.currentTarget.select()} /></label>}
+                <h2>{macroConnected ? "MacroDroid is connected" : "Create your private connection"}</h2>
+                <p>{macroConnected ? "The current webhook token is active. Rotate it only when you are ready to replace the token in every MacroDroid HTTP Request action." : "Create a private bearer token. It is displayed once, so copy and save it in MacroDroid before leaving this page."}</p>
+                {macroToken && <label className="field-label">Webhook token — copy it now<input readOnly value={macroToken} onFocus={(event) => event.currentTarget.select()} /></label>}
+                {macroToken && <button className="listener-open" type="button" onClick={() => navigator.clipboard.writeText(macroToken).then(() => setMacroMessage("Webhook token copied."), () => setMacroMessage("Copy failed. Select the token field and copy it manually."))}>Copy webhook token</button>}
                 {macroMessage && <p className="profile-message" role="status">{macroMessage}</p>}
               </div>
               <div className="macro-actions">
-                <button className="listener-open" type="button" onClick={createMacroConnection} disabled={macroBusy}>{macroBusy ? "Please wait…" : macroConnected ? "Rotate token" : "Connect MacroDroid"}</button>
+                <button className="listener-open" type="button" onClick={createMacroConnection} disabled={macroBusy}>{macroBusy ? "Please wait…" : macroConnected ? "Rotate token" : "Create connection"}</button>
                 {macroConnected && <button className="signout" type="button" onClick={revokeMacroConnection} disabled={macroBusy}>Disconnect</button>}
               </div>
             </div>
             <div className="tool-row">
-              <div><strong>Connection status</strong><p>{macroConnected ? "Connected" : "Not connected"}{macroLastSeen ? " · Last event: " + new Date(macroLastSeen).toLocaleString() : ""}</p></div>
+              <div><strong>Connection status</strong><p>{macroConnected ? "Connected · webhook credential active" : "Not connected"}{macroLastSeen ? " · Last received event: " + new Date(macroLastSeen).toLocaleString() : ""}</p></div>
               <button type="button" className="signout" onClick={refreshMacroStatus}>Refresh status</button>
             </div>
-            <div className="home-section-heading"><div><div className="eyebrow">MACRODROID SETUP</div><h2>Configure your macro</h2></div></div>
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Before you start</strong><p>Save your Business profile first. The connection endpoint requires an existing merchant profile. Create the connection here, then keep the token private. Rotating or disconnecting immediately invalidates the previous token and old macros will stop sending.</p></div></div>
+            <div className="home-section-heading"><div><div className="eyebrow">STEP-BY-STEP GUIDE</div><h2>Set up the MacroDroid macro</h2></div></div>
             <div className="tool-content">
-              <div className="tool-row"><div><strong>1. Install MacroDroid</strong><p>Install MacroDroid from its official Google Play listing and create a dedicated macro for bank-credit messages.</p><a href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" target="_blank" rel="noreferrer">Open MacroDroid on Google Play ↗</a></div></div>
-              <div className="tool-row"><div><strong>2. Choose a trigger</strong><p>Select SMS Received for your bank's credit alerts, or Notification Received for a chosen UPI app. Limit the trigger to trusted bank senders or the exact app. Grant only the Android permissions required for that trigger.</p></div></div>
-              <div className="tool-row"><div><strong>3. Extract transaction fields</strong><p>Use MacroDroid text-processing actions to populate variables: transactionRef (UTR/reference), amount (rupees), occurredAt (ISO-8601 timestamp), eventId (unique ID), and optional payerName, bankName, accountLast4 and source. Do not forward the entire SMS body.</p></div></div>
-              <div className="tool-row"><div><strong>4. Add HTTP Request action</strong><p>Method: POST. URL: <code>{typeof window !== "undefined" ? window.location.origin : "https://YOUR-DOMAIN"}/api/macrodroid/events</code>. Content-Type: application/json. Authorization header: <code>Bearer YOUR_WEBHOOK_TOKEN</code> (use the token generated above).</p></div></div>
-              <div className="tool-row"><div><strong>5. Send this JSON body</strong><pre className="macro-json">{'{"eventId":"unique-event-id","transactionRef":"BANK-UTR","amount":"1.00","occurredAt":"2026-12-03T06:36:00+05:30","source":"Airtel Payments Bank SMS","payerName":"Payer name","bankName":"Airtel Payments Bank","accountLast4":"5139"}'}</pre><p>Replace example values with MacroDroid variables. The amount must be in rupees, not paise. The transaction reference is required.</p></div></div>
-              <div className="tool-row"><div><strong>6. Test the connection</strong><p>Send one genuine low-value test credit notification, then check the MacroDroid HTTP response and your Transactions & tools page. Do not use a fabricated transaction as proof of payment.</p></div></div>
+              <div className="tool-row"><div><strong>1. Install and open MacroDroid</strong><p>Install MacroDroid on the same Android phone that receives the bank SMS or UPI-app notification. Open it and create a new macro, for example “UroRelay bank credit event”.</p><a href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" target="_blank" rel="noreferrer">Open MacroDroid on Google Play ↗</a></div></div>
+              <div className="tool-row"><div><strong>2. Add a trigger</strong><p>Choose <b>SMS Received</b> for a bank's incoming-credit SMS, or <b>Notification</b> / <b>Notification Received</b> for a supported UPI app. Restrict it to the exact trusted sender or app package and, where possible, a known credit-alert pattern. Do not use a broad trigger for every message. Grant only the Android permissions MacroDroid needs for the trigger you selected.</p></div></div>
+              <div className="tool-row"><div><strong>3. Extract fields into MacroDroid variables</strong><p>Add the required text-processing actions and create local variables with these exact names. Use MacroDroid's Magic Text / variable picker to insert the values from the trigger; do not type guessed placeholder syntax.</p>
+                <ul>
+                  <li><code>transactionRef</code> — the bank's UTR / transaction reference. Required; use only the reference from the credit alert.</li>
+                  <li><code>amount</code> — credited amount in rupees, such as <code>125.50</code>, not paise.</li>
+                  <li><code>occurredAt</code> — date/time of the credit in ISO-8601 format with timezone, for example <code>2026-12-03T14:20:00+05:30</code>.</li>
+                  <li><code>eventId</code> — unique ID for this macro run, 6–40 letters, digits or hyphens. Generate a fresh value each time, such as a timestamp-based ID.</li>
+                  <li><code>source</code> — short label such as <code>Bank SMS</code> or <code>BHIM notification</code>.</li>
+                  <li><code>payerName</code>, <code>bankName</code>, <code>accountLast4</code> — optional. For accountLast4 send exactly four digits or leave it empty.</li>
+                </ul>
+                <p>Do not send the full SMS/notification body, phone numbers, full account numbers, UPI PINs, OTPs, passwords or unrelated personal information. If the source does not reliably expose a UTR/reference, do not invent one.</p>
+              </div></div>
+              <div className="tool-row"><div><strong>4. Add an HTTP Request action</strong><p>In the same macro, add <b>Actions → Connectivity → HTTP Request</b> (the exact menu label can vary by MacroDroid version), then set:</p>
+                <ul>
+                  <li><b>Request method:</b> <code>POST</code></li>
+                  <li><b>Request URL:</b> <code>{typeof window !== "undefined" ? window.location.origin : "https://YOUR-DOMAIN"}/api/macrodroid/events</code></li>
+                  <li><b>Content type:</b> <code>application/json</code></li>
+                  <li><b>Header name:</b> <code>Authorization</code></li>
+                  <li><b>Header value:</b> <code>Bearer YOUR_WEBHOOK_TOKEN</code> — replace this with the exact token created above, including the word <code>Bearer</code> and one space.</li>
+                </ul>
+                <p>Do not put the token in the URL or JSON body. Keep it private and do not share screenshots that reveal it.</p>
+              </div></div>
+              <div className="tool-row"><div><strong>5. Set the raw JSON request body</strong><p>Choose a raw/custom request body and paste this structure. Replace each sample value by inserting its matching MacroDroid variable using the Magic Text picker. Keep quotation marks around string values.</p>
+                <pre className="macro-json">{'{"eventId":"20261203142000-01","transactionRef":"123456789012","amount":"125.50","occurredAt":"2026-12-03T14:20:00+05:30","source":"Bank SMS","payerName":"Example payer","bankName":"Example Bank","accountLast4":"1234"}'}</pre>
+                <p>Required fields are <code>eventId</code>, <code>transactionRef</code>, <code>amount</code> and <code>occurredAt</code>. The example is illustrative only: never submit invented transaction details as a real event. The reference must contain 6–35 letters or digits after spaces are removed.</p>
+              </div></div>
+              <div className="tool-row"><div><strong>6. Save, enable and check the HTTP response</strong><p>Save the macro and enable it. When a genuine eligible bank alert naturally arrives, MacroDroid should make the POST request. A successful response contains <code>"accepted":true</code> and <code>"settlementVerified":false</code>. A duplicate response means that event/reference was already received. Open <b>Transactions & tools</b> and check the <b>MacroDroid transaction observations</b> list; it refreshes every five seconds.</p></div></div>
             </div>
-            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment verification</strong><p>This endpoint stores only structured transaction fields, not the full SMS text. MacroDroid observations and UTR matches are provisional: SMS can be spoofed or delayed. Do not automatically mark an order paid from a forwarded message alone; use bank/provider confirmation or manual admin review.</p></div></div>
+            <div className="home-section-heading"><div><div className="eyebrow">TROUBLESHOOTING</div><h2>Common response errors</h2></div></div>
+            <div className="tool-content">
+              <div className="tool-row"><div><strong>401 · Invalid or revoked token</strong><p>Check that the Authorization header is exactly <code>Bearer your-token</code>. If you rotated or disconnected the integration, replace the old token or create a new connection.</p></div></div>
+              <div className="tool-row"><div><strong>400 · Invalid event or missing fields</strong><p>Check that all four required fields are present, amount is a positive rupee amount, eventId uses allowed characters, transactionRef is 6–35 alphanumeric characters, and occurredAt is a valid ISO-8601 date/time.</p></div></div>
+              <div className="tool-row"><div><strong>429 · Rate limit</strong><p>The endpoint accepts up to 60 events per minute per connection. Check for an accidental macro loop and retry later.</p></div></div>
+              <div className="tool-row"><div><strong>409 · Create your business profile first</strong><p>Open Business profile, save your business name, then return here and create the MacroDroid connection.</p></div></div>
+            </div>
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Important: this does not verify a payment</strong><p>MacroDroid forwards information from a phone message or notification. Messages may be delayed, duplicated, incomplete or spoofed. UroRelay records these as provisional observations only; it does not treat them as bank-confirmed settlement and they must never automatically mark an order paid. Confirm through your bank/payment provider or a manual admin review before fulfilling an order.</p></div></div>
           </section>}
         </section>
       )}
