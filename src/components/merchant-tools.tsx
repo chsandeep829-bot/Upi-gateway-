@@ -35,7 +35,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [transactionStatus, setTransactionStatus] = useState("");
   const [transactionTotal, setTransactionTotal] = useState(0);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);\n  const [macroEvents, setMacroEvents] = useState<MacroEvent[]>([]);
+  const [notificationEvents, setNotificationEvents] = useState<NotificationEvent[]>([]);
+  const [macroEvents, setMacroEvents] = useState<MacroEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [label, setLabel] = useState("Test server integration");
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -61,7 +62,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
         api<{ assets: Asset[] }>("/api/storage/assets"),
         api<{ transactions: Transaction[]; pagination?: { total: number } }>("/api/merchant/transactions?limit=10"),
         api<{ events: AuditEvent[] }>("/api/merchant/audit?limit=10"),
-        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] })),\n        api<{ events: MacroEvent[] }>("/api/macrodroid/events").catch(() => ({ events: [] as MacroEvent[] }))
+        api<{ events: NotificationEvent[] }>("/api/notification/events").catch(() => ({ events: [] as NotificationEvent[] })),
+        api<{ events: MacroEvent[] }>("/api/macrodroid/events").catch(() => ({ events: [] as MacroEvent[] }))
       ]);
       setKeys(keyData.keys);
       setWebhooks(webhookData.webhooks);
@@ -70,7 +72,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
       setTransactions(transactionData.transactions);
       setTransactionTotal(transactionData.pagination?.total ?? transactionData.transactions.length);
       setAuditEvents(auditData.events);
-      setNotificationEvents(notificationData.events);\n      setMacroEvents(macroData.events);
+      setNotificationEvents(notificationData.events);
+      setMacroEvents(macroData.events);
       setLastRefreshed(new Date());
       setError("");
     } finally {
