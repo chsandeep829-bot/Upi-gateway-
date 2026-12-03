@@ -79,6 +79,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
 
+  // Poll only notification metadata so the rest of the Operations dashboard is not reloaded every five seconds.
   const refreshNotificationEvents = useCallback(async () => {
     try {
       const result = await api<{ events: NotificationEvent[] }>("/api/notification/events");
