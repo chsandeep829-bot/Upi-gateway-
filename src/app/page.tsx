@@ -54,6 +54,11 @@ export default function Home() {
   const [pairingMessage, setPairingMessage] = useState("");
   const [pairedDeviceCount, setPairedDeviceCount] = useState(0);
   const [deviceStatusMessage, setDeviceStatusMessage] = useState("");
+  const [macroConnected, setMacroConnected] = useState(false);
+  const [macroLastSeen, setMacroLastSeen] = useState<string | null>(null);
+  const [macroToken, setMacroToken] = useState("");
+  const [macroMessage, setMacroMessage] = useState("");
+  const [macroBusy, setMacroBusy] = useState(false);
 
   useEffect(() => {
     if (!auth) { setLoading(false); return; }
@@ -130,6 +135,54 @@ export default function Home() {
     } catch (err) {
       setDeviceStatusMessage(err instanceof Error ? err.message : "Could not check device status.");
     }
+  }
+
+
+  async function refreshMacroStatus() {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/macrodroid/connection", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+      const data = await response.json() as { connected?: boolean; lastSeenAt?: string | null; error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not check MacroDroid status.");
+      setMacroConnected(Boolean(data.connected));
+      setMacroLastSeen(data.lastSeenAt || null);
+      setMacroMessage(data.connected ? "MacroDroid connection is active." : "No MacroDroid connection is active.");
+    } catch (err) { setMacroMessage(err instanceof Error ? err.message : "Could not check MacroDroid status."); }
+  }
+
+  async function createMacroConnection() {
+    if (!user) return;
+    setMacroBusy(true); setMacroMessage(""); setMacroToken("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/macrodroid/connection", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "connect" })
+      });
+      const data = await response.json() as { connected?: boolean; token?: string; error?: string };
+      if (!response.ok || !data.token) throw new Error(data.error || "Could not create MacroDroid connection.");
+      setMacroConnected(true); setMacroToken(data.token);
+      setMacroMessage("Connection created. Copy the token into MacroDroid now; it will not be shown again.");
+    } catch (err) { setMacroMessage(err instanceof Error ? err.message : "Could not create MacroDroid connection."); }
+    finally { setMacroBusy(false); }
+  }
+
+  async function revokeMacroConnection() {
+    if (!user || !window.confirm("Disconnect MacroDroid? Existing macros will stop uploading events.")) return;
+    setMacroBusy(true); setMacroMessage("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/macrodroid/connection", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "revoke" })
+      });
+      const data = await response.json() as { revoked?: boolean; error?: string };
+      if (!response.ok || !data.revoked) throw new Error(data.error || "Could not disconnect MacroDroid.");
+      setMacroConnected(false); setMacroLastSeen(null); setMacroToken("");
+      setMacroMessage("MacroDroid has been disconnected. Remove the old token from your macro.");
+    } catch (err) { setMacroMessage(err instanceof Error ? err.message : "Could not disconnect MacroDroid."); }
+    finally { setMacroBusy(false); }
   }
 
   function navigate(next: View) { setView(next); setMenuOpen(false); }
@@ -254,45 +307,37 @@ export default function Home() {
           {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "connect-app" && <section className="profile-page connect-app-page">
-            <div className="eyebrow">ANDROID COMPANION</div>
+            <div className="eyebrow">MACRODROID AUTOMATION</div>
+            <h1>Connect MacroDroid</h1>
+            <p>Use MacroDroid on your Android phone to forward bank-credit SMS or selected UPI-app notifications to this merchant workspace. Only send transaction fields needed for matching; do not forward OTPs, PINs, passwords or unrelated messages.</p>
             <div className="listener-home-card pairing-card">
-              <div className="listener-icon"><KeyRound size={23}/></div>
-              <div className="listener-copy">
-                <div className="eyebrow">SECURE DEVICE PAIRING</div>
-                <h2>Connect an Android device</h2>
-                <p>Open Notification Forwarder on Android and generate an 8-digit one-time code. Enter that code below to securely link the device to this merchant workspace.</p>
-                <label className="field-label">8-digit code from Android<input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={pairingCode} onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="Enter 8 digits" /></label>
-                {pairingMessage && <p className="profile-message" role="status">{pairingMessage}</p>}
-              </div>
-              <button className="listener-open" type="button" onClick={claimPairingCode} disabled={pairingBusy || pairingCode.length !== 8}>{pairingBusy ? "Connecting…" : "Connect device"}</button>
-            </div>
-            <p className="hint">The Android app creates the code. It expires after 5 minutes, can be claimed once, and is protected by server-side request limits.</p>
-            <div className="tool-row">
-              <div><strong>Device connection status</strong><p>{pairedDeviceCount > 0 ? "Connected" : "Not connected"}{deviceStatusMessage ? " · " + deviceStatusMessage : ""}</p></div>
-              <button type="button" className="signout" onClick={refreshPairingStatus}>Check status</button>
-            </div>
-            <h1>Connect App</h1>
-            <p>Install Notification Forwarder on Android, generate a pairing code in the app, enter it above, and choose which apps may send notification event metadata to this merchant workspace.</p>
-            <div className="listener-home-card">
               <div className="listener-icon"><Smartphone size={23}/></div>
               <div className="listener-copy">
-                <div className="eyebrow">ANDROID APP</div>
-                <h2>UPI Gateway Notification Forwarder</h2>
-                <p>Install the Android companion app from the project's GitHub releases.</p>
-                <div className="listener-status"><span className="status-dot"/>Package: com.upigateway.listener</div>
+                <div className="eyebrow">SECURE WEBHOOK CONNECTION</div>
+                <h2>{macroConnected ? "MacroDroid is connected" : "Create a MacroDroid connection"}</h2>
+                <p>{macroConnected ? "Your webhook credential is active. You can rotate it at any time." : "Generate a private bearer token for your MacroDroid HTTP Request action. The token is shown only once."}</p>
+                {macroToken && <label className="field-label">New webhook token — copy it now<input readOnly value={macroToken} onFocus={(event) => event.currentTarget.select()} /></label>}
+                {macroMessage && <p className="profile-message" role="status">{macroMessage}</p>}
               </div>
-              <a className="listener-open" href="https://github.com/chsandeep829-bot/Upi-gateway-/releases" target="_blank" rel="noreferrer"><Download size={15}/> View releases</a>
+              <div className="macro-actions">
+                <button className="listener-open" type="button" onClick={createMacroConnection} disabled={macroBusy}>{macroBusy ? "Please wait…" : macroConnected ? "Rotate token" : "Connect MacroDroid"}</button>
+                {macroConnected && <button className="signout" type="button" onClick={revokeMacroConnection} disabled={macroBusy}>Disconnect</button>}
+              </div>
             </div>
-            <div className="home-section-heading"><div><div className="eyebrow">SETUP GUIDE</div><h2>Connect your device</h2></div></div>
+            <div className="tool-row">
+              <div><strong>Connection status</strong><p>{macroConnected ? "Connected" : "Not connected"}{macroLastSeen ? " · Last event: " + new Date(macroLastSeen).toLocaleString() : ""}</p></div>
+              <button type="button" className="signout" onClick={refreshMacroStatus}>Refresh status</button>
+            </div>
+            <div className="home-section-heading"><div><div className="eyebrow">MACRODROID SETUP</div><h2>Configure your macro</h2></div></div>
             <div className="tool-content">
-              <div className="tool-row"><div><strong>1. Install the APK</strong><p>Install the Notification Forwarder APK on your Android phone.</p></div></div>
-              <div className="tool-row"><div><strong>2. Generate a code on Android</strong><p>Open the app and tap Generate 8-digit connection code.</p></div></div>
-              <div className="tool-row"><div><strong>3. Claim the code here</strong><p>Enter the displayed code above and tap Connect device. Return to Android and tap Check connection.</p></div></div>
-              <div className="tool-row"><div><strong>4. Select source apps</strong><p>Choose the installed apps whose notification event metadata you want to sync.</p></div></div>
-              <div className="tool-row"><div><strong>5. Grant notification access</strong><p>Enable Notification Forwarder in Android Settings when prompted.</p></div></div>
-              <div className="tool-row"><div><strong>6. Review incoming events</strong><p>Open Transactions & tools to review received notification metadata and webhook delivery status.</p></div></div>
+              <div className="tool-row"><div><strong>1. Install MacroDroid</strong><p>Install MacroDroid from its official Google Play listing and create a dedicated macro for bank-credit messages.</p><a href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" target="_blank" rel="noreferrer">Open MacroDroid on Google Play ↗</a></div></div>
+              <div className="tool-row"><div><strong>2. Choose a trigger</strong><p>Select SMS Received for your bank's credit alerts, or Notification Received for a chosen UPI app. Limit the trigger to trusted bank senders or the exact app. Grant only the Android permissions required for that trigger.</p></div></div>
+              <div className="tool-row"><div><strong>3. Extract transaction fields</strong><p>Use MacroDroid text-processing actions to populate variables: transactionRef (UTR/reference), amount (rupees), occurredAt (ISO-8601 timestamp), eventId (unique ID), and optional payerName, bankName, accountLast4 and source. Do not forward the entire SMS body.</p></div></div>
+              <div className="tool-row"><div><strong>4. Add HTTP Request action</strong><p>Method: POST. URL: <code>{typeof window !== "undefined" ? window.location.origin : "https://YOUR-DOMAIN"}/api/macrodroid/events</code>. Content-Type: application/json. Authorization header: <code>Bearer YOUR_WEBHOOK_TOKEN</code> (use the token generated above).</p></div></div>
+              <div className="tool-row"><div><strong>5. Send this JSON body</strong><pre className="macro-json">{'{"eventId":"unique-event-id","transactionRef":"BANK-UTR","amount":"1.00","occurredAt":"2026-12-03T06:36:00+05:30","source":"Airtel Payments Bank SMS","payerName":"Payer name","bankName":"Airtel Payments Bank","accountLast4":"5139"}'}</pre><p>Replace example values with MacroDroid variables. The amount must be in rupees, not paise. The transaction reference is required.</p></div></div>
+              <div className="tool-row"><div><strong>6. Test the connection</strong><p>Send one genuine low-value test credit notification, then check the MacroDroid HTTP response and your Transactions & tools page. Do not use a fabricated transaction as proof of payment.</p></div></div>
             </div>
-            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment status</strong><p>Only event metadata is uploaded. Notification text is not sent. A notification is not proof of payment and cannot mark an order as paid; only an authorized independent payment verification source can confirm payment.</p></div></div>
+            <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Privacy and payment verification</strong><p>This endpoint stores only structured transaction fields, not the full SMS text. MacroDroid observations and UTR matches are provisional: SMS can be spoofed or delayed. Do not automatically mark an order paid from a forwarded message alone; use bank/provider confirmation or manual admin review.</p></div></div>
           </section>}
         </section>
       )}
