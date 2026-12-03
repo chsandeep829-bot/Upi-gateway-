@@ -79,6 +79,22 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
 
   useEffect(() => { refresh().catch((e) => setError(e instanceof Error ? e.message : "Could not load merchant tools.")); }, [refresh]);
 
+  const refreshNotificationEvents = useCallback(async () => {
+    try {
+      const result = await api<{ events: NotificationEvent[] }>("/api/notification/events");
+      setNotificationEvents(result.events);
+    } catch {
+      // Keep the last successful event list visible during temporary network errors.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (section !== "operations") return;
+    void refreshNotificationEvents();
+    const intervalId = window.setInterval(() => { void refreshNotificationEvents(); }, 5000);
+    return () => window.clearInterval(intervalId);
+  }, [section, refreshNotificationEvents]);
+
   async function perform(action: () => Promise<void>) {
     setBusy(true); setError(""); setNotice(""); setOneTimeSecret("");
     try { await action(); await refresh(); }
@@ -188,7 +204,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     </div>}
     {section === "api" && tab === "docs" && <ApiDocumentation />}
     {section === "operations" && <div className="asset-section" id="notification-events">
-      <div className="asset-heading"><strong>Android notification events</strong><span>{notificationEvents.length} recent metadata events</span></div>
+      <div className="asset-heading"><strong>Android notification events</strong><span>{notificationEvents.length} recent · Auto-refresh every 5 seconds</span></div>
       <p className="tool-help">Only selected-app package names, source category, device IDs and timestamps are stored. Notification text and payment amounts are not uploaded. These events are not proof of payment.</p>
       {notificationEvents.length === 0 ? <p className="empty-state">No notification events received yet. Use the Android app's Send test to website button to verify this connection, or select source apps and grant notification access for real notification metadata.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.isTest ? "TEST NOTIFICATION · NOT A PAYMENT" : event.category.toUpperCase() + " · " + event.packageName}</span><small>{new Date(event.receivedAt || event.postedAt).toLocaleString()} · Device {event.deviceId.slice(0, 8)} · {event.isTest ? "End-to-end delivery test" : "Metadata only"}</small></div>)}
     </div>}
