@@ -56,9 +56,10 @@ export async function POST(request: Request) {
     const body = await request.json() as Record<string, unknown>;
     // Accept the Read Screen Contents dictionary or a plain text snapshot.
     // The snapshot is processed in memory only and is never written to the database.
-    const screen = body.screen ?? body.phonepe_screen ?? body.screenText;
+    const screen = body.screen ?? body.phonepe_screen ?? body.screenText ??
+      Object.fromEntries(Object.entries(body).filter(([key]) => !["eventId", "occurredAt", "source"].includes(key)));
     const text = collectText(screen).join("\n").slice(0, MAX_SCREEN_CHARS);
-    if (!text) return NextResponse.json({ error: "Add the screen dictionary in the 'screen' field." }, { status: 400 });
+    if (!text) return NextResponse.json({ error: "Add a screen dictionary in the 'screen' field, or send the dictionary as the JSON root object." }, { status: 400 });
 
     const debitSignal = /\b(sent|paid\s+to|debited|payment\s+sent|you\s+paid)\b/i.test(text);
     const creditSignal = /\b(received|credited|payment\s+received|money\s+received|you\s+received)\b/i.test(text);
