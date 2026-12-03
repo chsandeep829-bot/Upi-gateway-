@@ -12,7 +12,7 @@ type TelegramDestination = { id: string; chat_id: string; enabled: number; creat
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
 type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
-type NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; amountMinor: number | null; receivedAt: string };
+type NotificationEvent = { eventId: string; deviceId: string; category: string; packageName: string; postedAt: number; amountMinor: number | null; receivedAt: string; isTest?: boolean; matchStatus?: string };
 
 async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -190,7 +190,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     {section === "operations" && <div className="asset-section" id="notification-events">
       <div className="asset-heading"><strong>Android notification events</strong><span>{notificationEvents.length} recent metadata events</span></div>
       <p className="tool-help">Only selected-app package names, source category, device IDs and timestamps are stored. Notification text and payment amounts are not uploaded. These events are not proof of payment.</p>
-      {notificationEvents.length === 0 ? <p className="empty-state">No notification events received yet. Sign in to the Android app, select source apps, sync the list and grant notification access.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.category.toUpperCase()} · {event.packageName}</span><small>{new Date(event.postedAt).toLocaleString()} · Device {event.deviceId.slice(0, 8)} · Metadata only</small></div>)}
+      {notificationEvents.length === 0 ? <p className="empty-state">No notification events received yet. Use the Android app's Send test to website button to verify this connection, or select source apps and grant notification access for real notification metadata.</p> : notificationEvents.map(event => <div className="asset-item" key={event.eventId}><span>{event.isTest ? "TEST NOTIFICATION · NOT A PAYMENT" : event.category.toUpperCase() + " · " + event.packageName}</span><small>{new Date(event.receivedAt || event.postedAt).toLocaleString()} · Device {event.deviceId.slice(0, 8)} · {event.isTest ? "End-to-end delivery test" : "Metadata only"}</small></div>)}
     </div>}
     {section === "operations" && <><div className="asset-section" id="private-files">
       <div className="asset-heading"><strong><FileUp size={15}/> Private merchant files</strong><span>{assets.length} recent files</span></div>

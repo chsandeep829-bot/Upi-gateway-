@@ -138,8 +138,12 @@ export async function GET(request: Request) {
             LIMIT 100`,
       args: [identity.uid]
     });
-    return NextResponse.json({
-      events: result.rows.map((row) => ({
+    const testResult = await getTurso().execute({
+      sql: "SELECT event_id, device_id, event_type, created_at FROM notification_test_events WHERE merchant_uid = ? ORDER BY created_at DESC LIMIT 25",
+      args: [identity.uid]
+    });
+    const events = [
+      ...result.rows.map((row) => ({
         eventId: String(row.event_id),
         deviceId: String(row.device_id),
         category: String(row.category),
@@ -147,9 +151,22 @@ export async function GET(request: Request) {
         postedAt: Number(row.posted_at),
         amountMinor: row.amount_minor === null || row.amount_minor === undefined ? null : Number(row.amount_minor),
         receivedAt: String(row.created_at),
-        matchStatus: String(row.match_status || "UNMATCHED")
+        matchStatus: String(row.match_status || "UNMATCHED"),
+        isTest: false
+      })),
+      ...testResult.rows.map((row) => ({
+        eventId: String(row.event_id),
+        deviceId: String(row.device_id),
+        category: "TEST",
+        packageName: "SMS Forwarder test",
+        postedAt: Date.parse(String(row.created_at)),
+        amountMinor: null,
+        receivedAt: String(row.created_at),
+        matchStatus: "TEST_ONLY",
+        isTest: true
       }))
-    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    ].sort((a, b) => b.postedAt - a.postedAt).slice(0, 100);
+    return NextResponse.json({ events }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     return apiError(error);
   }
