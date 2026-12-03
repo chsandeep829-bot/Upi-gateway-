@@ -185,7 +185,7 @@ export default function Home() {
     finally { setMacroBusy(false); }
   }
 
-  function navigate(next: View) { setView(next); setMenuOpen(false); }
+  function navigate(next: View) { setView(next); setMenuOpen(false); if (next === "connect-app") void refreshMacroStatus(); }
 
   if (loading) return <main className="shell"><div className="loading-screen">Loading your secure workspace…</div></main>;
 
