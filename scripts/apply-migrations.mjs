@@ -32,7 +32,8 @@ try {
     "0010_notification_reconciliation.sql",
     "0011_android_generated_device_pairing.sql",
     "0012_telegram_alert_destinations.sql",
-    "0013_free_plan_usage.sql"
+    "0013_free_plan_usage.sql",
+    "014_notification_test_events.sql"
   ];
 
   for (const filename of migrations) {
