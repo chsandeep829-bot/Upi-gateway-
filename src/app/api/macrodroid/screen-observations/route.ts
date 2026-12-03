@@ -15,7 +15,8 @@ function collectText(value: unknown, parts: string[] = [], depth = 0): string[] 
   } else if (Array.isArray(value)) {
     for (const item of value) collectText(item, parts, depth + 1);
   } else if (value && typeof value === "object") {
-    for (const item of Object.values(value as Record<string, unknown>)) {
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (key.trim()) parts.push(key.trim());
       collectText(item, parts, depth + 1);
     }
   }
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
     const connection = connectionResult.rows[0];
     if (!connection) return NextResponse.json({ error: "MacroDroid connection is invalid or revoked." }, { status: 401 });
 
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 20000) return NextResponse.json({ error: "Screen observation is too large." }, { status: 413 });
     const body = await request.json() as Record<string, unknown>;
     // Accept the Read Screen Contents dictionary or a plain text snapshot.
     // The snapshot is processed in memory only and is never written to the database.
