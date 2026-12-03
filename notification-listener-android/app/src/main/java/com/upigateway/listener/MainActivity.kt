@@ -146,8 +146,15 @@ class MainActivity : Activity() {
             }
             space(8)
             actionButton("Send test notification", false) { sendTestNotification() }
-            space(5)
-            addView(text("Posts a sample alert on this phone only. It is not a payment and is not sent to UroRelay.", 12, false, muted))
+            if (!prefs.getString("device_token", null).isNullOrBlank()) {
+                space(8)
+                actionButton("Send test to website", true) { sendTestEventToWebsite() }
+                space(5)
+                addView(text("Sends a clearly labelled TEST_NOTIFICATION event to your paired UroRelay dashboard. It is never a payment.", 12, false, muted))
+            } else {
+                space(5)
+                addView(text("The local test alert stays on this phone. Pair with UroRelay to enable the website delivery test.", 12, false, muted))
+            }
         }
         space(14)
 
@@ -260,6 +267,41 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun sendTestEventToWebsite() {
+        val token = prefs.getString("device_token", null)
+        if (token.isNullOrBlank()) {
+            Toast.makeText(this, "Connect this device to UroRelay first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "Sending test event to UroRelay…", Toast.LENGTH_SHORT).show()
+        Executors.newSingleThreadExecutor().execute {
+            var message = "Test event sent to UroRelay. Refresh Operations → Android notification events."
+            var success = false
+            try {
+                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/test").openConnection() as HttpURLConnection)
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 12000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Authorization", "Device " + token)
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+                    val status = connection.responseCode
+                    val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                    val json = JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
+                    success = status in 200..299 && json.optBoolean("accepted") && json.optBoolean("isTest")
+                    if (!success) message = json.optString("error", "UroRelay did not accept the test event. Check the connection and try again.")
+                } finally { connection.disconnect() }
+            } catch (error: Exception) {
+                message = error.message ?: "Could not reach UroRelay. Check your internet connection."
+            }
+            runOnUiThread {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private fun sendTestNotification() {
         if (Build.VERSION.SDK_INT >= 33 &&
