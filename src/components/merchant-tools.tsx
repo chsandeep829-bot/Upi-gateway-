@@ -86,10 +86,14 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   // Poll only notification metadata so the rest of the Operations dashboard is not reloaded every five seconds.
   const refreshNotificationEvents = useCallback(async () => {
     try {
-      const result = await api<{ events: NotificationEvent[] }>("/api/notification/events");
+      const [result, macroResult] = await Promise.all([
+        api<{ events: NotificationEvent[] }>("/api/notification/events"),
+        api<{ events: MacroEvent[] }>("/api/macrodroid/events")
+      ]);
       setNotificationEvents(result.events);
+      setMacroEvents(macroResult.events);
     } catch {
-      // Keep the last successful event list visible during temporary network errors.
+      // Keep the last successful event lists visible during temporary network errors.
     }
   }, []);
 
