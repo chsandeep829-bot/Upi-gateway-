@@ -7,9 +7,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_SCREEN_CHARS = 12000;
+const MAX_BODY_CHARS = 20000;
 
 function collectText(value: unknown, parts: string[] = [], depth = 0): string[] {
-  if (depth > 5 || parts.join("\n").length > MAX_SCREEN_CHARS) return parts;
+  if (depth > 6 || parts.join("\n").length > MAX_SCREEN_CHARS) return parts;
   if (typeof value === "string") {
     if (value.trim()) parts.push(value.trim());
   } else if (Array.isArray(value)) {
@@ -37,7 +38,14 @@ function parseUtr(text: string): string | null {
   return match?.[1] ?? null;
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
 export async function POST(request: Request) {
+  const errorId = randomUUID();
   try {
     const authorization = request.headers.get("authorization") || "";
     const match = authorization.match(/^Bearer\s+([A-Za-z0-9_-]{40,100})$/i);
@@ -52,14 +60,49 @@ export async function POST(request: Request) {
     if (!connection) return NextResponse.json({ error: "MacroDroid connection is invalid or revoked." }, { status: 401 });
 
     const contentLength = Number(request.headers.get("content-length") || 0);
-    if (contentLength > 20000) return NextResponse.json({ error: "Screen observation is too large." }, { status: 413 });
-    const body = await request.json() as Record<string, unknown>;
-    // Accept the Read Screen Contents dictionary or a plain text snapshot.
-    // The snapshot is processed in memory only and is never written to the database.
-    const screen = body.screen ?? body.phonepe_screen ?? body.screenText ??
-      Object.fromEntries(Object.entries(body).filter(([key]) => !["eventId", "occurredAt", "source"].includes(key)));
+    if (contentLength > MAX_BODY_CHARS) {
+      return NextResponse.json({ error: "Screen observation is too large." }, { status: 413 });
+    }
+
+    // MacroDroid dictionary variables can arrive as JSON, arrays, or serialized text.
+    // Read once, enforce a size limit, and never persist or log the original payload.
+    const rawBody = await request.text();
+    if (rawBody.length > MAX_BODY_CHARS) {
+      return NextResponse.json({ error: "Screen observation is too large." }, { status: 413 });
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch {
+      parsed = rawBody;
+    }
+
+    const body = asRecord(parsed);
+    let screen: unknown = body.screen ?? body.phonepe_screen ?? body.screenText;
+    if (screen === undefined) {
+      screen = typeof parsed === "string" || Array.isArray(parsed)
+        ? parsed
+        : Object.fromEntries(
+            Object.entries(body).filter(([key]) => !["eventId", "occurredAt", "source"].includes(key))
+          );
+    }
+
+    // Some MacroDroid configurations insert a dictionary as a JSON string.
+    if (typeof screen === "string") {
+      try {
+        screen = JSON.parse(screen);
+      } catch {
+        // Keep it as plain text when it is not JSON.
+      }
+    }
+
     const text = collectText(screen).join("\n").slice(0, MAX_SCREEN_CHARS);
-    if (!text) return NextResponse.json({ error: "Add a screen dictionary in the 'screen' field, or send the dictionary as the JSON root object." }, { status: 400 });
+    if (!text) {
+      return NextResponse.json({
+        error: "Add a screen dictionary in the 'screen' field, or send the dictionary as the JSON root object."
+      }, { status: 400 });
+    }
 
     const debitSignal = /\b(sent|paid\s+to|debited|payment\s+sent|you\s+paid)\b/i.test(text);
     const creditSignal = /\b(received|credited|payment\s+received|money\s+received|you\s+received)\b/i.test(text);
@@ -108,7 +151,12 @@ export async function POST(request: Request) {
       });
     } catch (error) {
       if (/UNIQUE constraint failed/i.test(error instanceof Error ? error.message : "")) {
-        return NextResponse.json({ accepted: true, duplicate: true, matchStatus: "DUPLICATE", settlementVerified: false });
+        return NextResponse.json({
+          accepted: true,
+          duplicate: true,
+          matchStatus: "DUPLICATE",
+          settlementVerified: false
+        });
       }
       throw error;
     }
@@ -129,7 +177,16 @@ export async function POST(request: Request) {
       screenTextStored: false,
       message: "Incoming-credit observation received. The original screen contents were discarded; this is not bank verification."
     });
-  } catch {
-    return NextResponse.json({ error: "Could not process MacroDroid screen observation." }, { status: 500 });
+  } catch (error) {
+    // Log only diagnostic metadata; never log the PhonePe screen, UTR, amount, or token.
+    console.error("[macrodroid-screen-observation] Request failed", {
+      errorId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      errorMessage: error instanceof Error ? error.message.slice(0, 300) : "Unknown error"
+    });
+    return NextResponse.json(
+      { error: "Could not process MacroDroid screen observation.", errorId },
+      { status: 500 }
+    );
   }
 }
