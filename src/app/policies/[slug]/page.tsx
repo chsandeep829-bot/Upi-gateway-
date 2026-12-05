@@ -70,16 +70,6 @@ const policies = {
       ["5. Access requirements", "You are responsible for having a compatible device, internet connection and access to the email account used for registration. Subscription access may end or change when the paid term expires or the subscription is cancelled."]
     ]
   },
-  "contact-us": {
-    title: "Contact Us",
-    intro: "Reach the UPI Gateway support team for account, payment or policy questions.",
-    sections: [
-      ["Customer support email", supportEmail],
-      ["What to include", "For faster assistance, include your registered email address, order reference (if applicable), payment date, amount and a clear description of the issue. Never include your UPI PIN, OTP, bank password, card PIN or full card details."],
-      ["Payment-related help", "If money has been debited but an order is pending, check the transaction in your UPI app or bank account first. Contact your bank or UPI app for transaction-level assistance and email us the order reference so we can review the platform record."],
-      ["Response time", "We aim to acknowledge support requests within a reasonable time. Resolution may depend on information from your bank, UPI app or other service provider."]
-    ]
-  }
 } as const;
 
 type PolicySlug = keyof typeof policies;
@@ -106,7 +96,6 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
             <p>{body}</p>
           </section>
         ))}
-        <div className="policy-contact">Need help? <a href={`mailto:${supportEmail}`}>{supportEmail}</a></div>
         <Link className="policy-back" href="/">← Return to UPI Gateway</Link>
       </article>
       <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
