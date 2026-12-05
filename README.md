@@ -103,21 +103,22 @@ Authorized provider adapters (sandbox first), real provider order creation/statu
 Merchants can enter a UPI ID, public merchant ID, and display name from the hamburger menu under **UPI details**. The app publishes a read-only details page at `/pay/<merchant-id>`. Only these three configured display fields are shown publicly. The details page is read-only and does not initiate a payment. The separate checkout page creates a direct UPI handoff for a specific active payment link. Neither the details page nor the notification-listener app verifies settlement or marks orders paid.
 
 
-## Merchant checkout (direct UPI handoff)
+## Merchant checkout (MivoPay hosted UPI checkout)
 
-- Create a merchant payment link from the dashboard after configuring the merchant display name, public merchant ID and UPI ID.
-- The public checkout page generates a standard `upi://pay` request with the merchant VPA, fixed amount, INR currency and order reference. It also renders a QR containing the same UPI URI. Expired or cancelled links do not show a payment action.
-- Customers should verify the payee name and amount in their UPI app before authorizing the transfer.
-- Funds are sent directly to the merchant's UPI account. This platform does not collect, pool, hold, route or settle those funds.
-- A UPI-app return, screenshot, customer claim, SMS or Android notification is not settlement proof. The order must remain pending until the merchant independently confirms the credit in the receiving bank account or an authorized payment provider. This confirmation is currently a manual operational step; automatic bank/provider settlement verification is not implemented.
-- The current notification listener uploads selected-app metadata only. It does not upload notification contents or infer payment amounts. Do not advertise SMS-based automatic confirmation as available until an explicit opt-in, privacy-reviewed local parser and robust reconciliation workflow have been implemented and tested.
-- Live commercial use for other merchants requires an eligible adult business representative to complete provider/bank onboarding and applicable legal/compliance review. Keep provider APIs in sandbox until those requirements are met.
+- Create a merchant payment link from the dashboard after setting the merchant display name. The merchant's personal UPI VPA is not used for this hosted checkout.
+- The checkout backend creates a MivoPay order using the fixed amount stored in Turso, then displays MivoPay's hosted cashier URL and returned QR code.
+- The exact amount returned by MivoPay is stored separately because unique-paise matching may adjust the requested amount by a few paise.
+- A signed `payment.success` webhook is checked against the raw request body using HMAC-SHA256. The provider order ID and exact amount must match the stored order before the transaction is marked paid.
+- The checkout status endpoint also queries MivoPay's authenticated order-status API as a fallback if a webhook is delayed or missed.
+- A redirect, screenshot, customer claim, SMS or Android notification is never settlement proof. Only the signed provider webhook or authenticated provider status API can mark an order paid.
+- This integration uses the MivoPay account configured by the platform operator. Confirm with MivoPay whether sub-merchant routing and settlement to individual platform merchants are supported and enabled. Do not claim that each merchant receives direct settlement unless MivoPay has contractually enabled that model.
+- Complete provider onboarding, migration, secret configuration, low-value live payment testing, webhook verification and dashboard reconciliation before enabling production traffic.
 
 ## Free plan
 
 The merchant workspace includes a **Free plan at ₹0/month** with **0% platform transaction commission**, payment links, hosted checkout buttons, and unlimited webhook endpoint registrations. The current implementation limits generated payment links/checkout buttons to **5 per UTC calendar month** per merchant. The allowance is counted when a payment link is created, not when money is received; it must not be described as five completed or settled transactions. Usage resets at the start of the next UTC month.
 
-The hosted payment button creates a normal payment link and embeds a link to that checkout page. The checkout is a direct UPI handoff to the merchant's configured UPI ID. It is not a payment aggregator or bank API.
+The hosted payment button creates a normal payment link and embeds a link to the MivoPay-hosted checkout page. Payment collection and verification are handled by the configured MivoPay merchant account.
 
 ### MacroDroid transaction-event bridge
 
