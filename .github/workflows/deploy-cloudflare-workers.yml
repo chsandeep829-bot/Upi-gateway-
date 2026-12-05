@@ -59,6 +59,10 @@ jobs:
             printf 'Missing GitHub Actions secrets: %s\\n' "${missing[*]}"
             exit 1
           fi
+          if [[ -n "${PAYMENT_WEBHOOK_SECRET:-}" && -z "${PAYMENT_PROVIDER_CODE:-}" ]] || [[ -z "${PAYMENT_WEBHOOK_SECRET:-}" && -n "${PAYMENT_PROVIDER_CODE:-}" ]]; then
+            echo "PAYMENT_WEBHOOK_SECRET and PAYMENT_PROVIDER_CODE must either both be set or both be empty."
+            exit 1
+          fi
           if [[ ! "$APP_ENCRYPTION_KEY" =~ ^[A-Fa-f0-9]{64}$ ]]; then
             echo "APP_ENCRYPTION_KEY must contain exactly 64 hexadecimal characters."
             exit 1
