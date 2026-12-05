@@ -27,7 +27,7 @@ export default async function CheckoutPage({
   const result = await getTurso().execute({
     sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.customer_name, p.description,
                  p.status, p.payment_status, p.expires_at,
-                 m.payment_merchant_name, m.public_merchant_id, m.upi_id
+                 m.payment_merchant_name, m.upi_id
           FROM payment_links p JOIN merchants m ON m.uid = p.merchant_uid
           WHERE p.token_hash = ? LIMIT 1`,
     args: [tokenHash]
@@ -82,7 +82,6 @@ export default async function CheckoutPage({
       <SandboxUpiButton
         theme={theme}
         merchantName={merchantName}
-        merchantId={String(link.public_merchant_id || "—")}
         description={String(link.description || "")}
         customerName={String(link.customer_name || "")}
         expires={expires}
