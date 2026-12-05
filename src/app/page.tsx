@@ -17,7 +17,7 @@ import CheckoutDesignStudio from "@/components/checkout-design-studio";
 import AdminDashboard from "@/components/admin-dashboard";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "admin" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification";
+type View = "overview" | "admin" | "profile" | "premium" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -121,7 +121,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("connect-merchant")}><CreditCard size={17}/> Connect Merchant</button>
           <button type="button" onClick={() => navigate("payment-verification")}><ClipboardCheck size={17}/> Payment Verification</button>
           <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
-          <button type="button" onClick={() => navigate("upi")}><CreditCard size={17}/> UPI details</button>
+          <button type="button" onClick={() => navigate("premium")}><ShieldCheck size={17}/> Premium</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
           <button type="button" onClick={() => setMenuOpen(false)}><X size={17}/> Close menu</button>
         </nav>
@@ -160,21 +160,24 @@ export default function Home() {
         <section className="dashboard">
           {view === "admin" && user.email?.trim().toLowerCase() === "chsandeep829@gmail.com" && <AdminDashboard />}
           {view === "overview" && <>
-            <div className="welcome-row home-welcome">
-              <div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Good to see you, {user.displayName?.split(" ")[0] || "there"}.</h1><p>Here’s your UPI Gateway workspace at a glance.</p></div>
-              <button className="signout" onClick={() => signOutUser()}><LogOut size={16} /> Sign out</button>
+            <div className="overview-header">
+              <div><div className="eyebrow">MERCHANT WORKSPACE</div><h1>Welcome back, {user.displayName?.split(" ")[0] || "there"}</h1><p>Your payment operations, plan and recent activity in one place.</p></div>
+              <button className="signout" onClick={() => signOutUser()}><LogOut size={16}/> Sign out</button>
             </div>
-            <div className="home-hero">
-              <div className="home-hero-copy"><span className="home-kicker"><Activity size={14}/> WORKSPACE OVERVIEW</span><h2>Your payments,<br/><span>under control.</span></h2><p>Review payment activity, manage API access and connect supported merchant payment providers.</p><button className="hero-action" onClick={() => navigate("tools")}>Open transactions & tools <ArrowUpRight size={16}/></button></div>
-              <div className="hero-visual"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-phone"><div className="phone-speaker"/><CreditCard size={30}/><strong>Merchant</strong><span>Provider connections</span><small>Secure workspace</small></div><div className="hero-float"><CheckCircle2 size={17}/><span>Activity monitor</span></div></div>
+            <div className="overview-hero">
+              <div className="overview-hero-copy"><span className="overview-chip"><Activity size={14}/> LIVE WORKSPACE</span><h2>Payments made<br/><span>easier to manage.</span></h2><p>Create payment links, review activity and manage your integrations from one secure workspace.</p><div className="overview-actions"><button className="hero-action" onClick={() => navigate("payment-links")}>Create payment link <ArrowUpRight size={16}/></button><button className="overview-secondary" onClick={() => navigate("premium")}>Explore Premium <ShieldCheck size={16}/></button></div></div>
+              <div className="overview-hero-art"><div className="overview-glow"/><div className="overview-art-card"><div className="overview-art-top"><span>UPI GATEWAY</span><span><i/> ACTIVE</span></div><div className="overview-art-icon"><CreditCard size={30}/></div><strong>Merchant console</strong><small>One workspace. Clear visibility.</small><div className="overview-art-bars"><i/><i/><i/></div></div><div className="overview-art-float"><CheckCircle2 size={16}/> Workspace ready</div></div>
             </div>
+            <div className="overview-section-title"><div><div className="eyebrow">AT A GLANCE</div><h2>Workspace activity</h2></div><button className="overview-text-button" onClick={() => navigate("tools")}>View transactions <ArrowUpRight size={15}/></button></div>
             <DashboardSnapshot />
             <OrderReconciliation />
-            <SubscriptionPlans />
-            <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
+            <div className="overview-section-title"><div><div className="eyebrow">GET MORE CAPACITY</div><h2>Upgrade your plan</h2><p>View available tiers, prices and monthly allowances.</p></div><button className="overview-text-button" onClick={() => navigate("premium")}>View all plans <ArrowUpRight size={15}/></button></div>
+            <div className="overview-plan-teaser"><div><span className="overview-chip"><ShieldCheck size={13}/> PREMIUM PLANS</span><strong>More links. More room to grow.</strong><p>Choose Starter, Growth or Business based on your monthly needs.</p></div><button className="hero-action" onClick={() => navigate("premium")}>Compare plans <ArrowUpRight size={16}/></button></div>
+            <div className="overview-section-title"><div><div className="eyebrow">SHORTCUTS</div><h2>Quick access</h2></div></div>
             <div className="home-shortcuts">
-              <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("payment-links")}><span className="shortcut-icon"><Link2 size={19}/></span><strong>Payment links</strong><small>Create and manage links</small><ArrowUpRight size={16}/></button>
               <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API & Docs</strong><small>API keys and integration guide</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("connect-merchant")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Connect merchant</strong><small>Configure notification forwarding</small><ArrowUpRight size={16}/></button>
             </div>
           </>}
           {view === "profile" && <section className="profile-page">
@@ -187,26 +190,7 @@ export default function Home() {
               {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
             </form>
           </section>}
-          {view === "upi" && <section className="profile-page upi-settings-page">
-            <div className="eyebrow">PAYMENT PAGE SETTINGS</div><h1>UPI details</h1>
-            <p>Enter the details customers should see on your public payment-details page. This page displays information only; it does not initiate or verify a payment.</p>
-            <form onSubmit={async (event) => {
-              event.preventDefault(); if (!user) return;
-              setProfileBusy(true); setProfileMessage("");
-              try {
-                const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim() || paymentMerchantName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), upiId: upiId.trim(), merchantId: merchantId.trim(), paymentMerchantName: paymentMerchantName.trim(), country: "IN", currency: "INR", onboardingStatus: "profile_complete" };
-                await saveMerchantProfile(profile); setProfileMessage("UPI details saved.");
-              } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save UPI details."); }
-              finally { setProfileBusy(false); }
-            }} className="profile-form profile-form-page">
-              <label className="field-label">UPI ID<input value={upiId} onChange={(event) => setUpiId(event.target.value)} placeholder="yourname@bank" autoComplete="off" required /></label>
-              <label className="field-label">Merchant ID<input value={merchantId} onChange={(event) => setMerchantId(event.target.value)} placeholder="e.g. STORE_001" minLength={3} maxLength={40} autoComplete="off" required /></label>
-              <label className="field-label">Merchant name<input value={paymentMerchantName} onChange={(event) => setPaymentMerchantName(event.target.value)} placeholder="Name customers should see" minLength={2} maxLength={100} required /></label>
-              <div className="upi-public-preview"><strong>Public payment-details URL</strong><code>{typeof window !== "undefined" ? window.location.origin : ""}/pay/{merchantId || "YOUR_MERCHANT_ID"}</code><span>Anyone with this URL can view the details you save.</span>{merchantId.trim() && <a className="upi-public-link" href={`/pay/${encodeURIComponent(merchantId.trim())}`} target="_blank" rel="noreferrer">Open public payment page ↗</a>}</div>
-              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save UPI details"}</button>
-              {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
-            </form>
-          </section>}
+          {view === "premium" && <><div className="welcome-row"><div><div className="eyebrow">UPGRADE YOUR WORKSPACE</div><h1>Premium plans</h1><p>Choose the payment-link capacity and tools that fit your business.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><SubscriptionPlans /></>}
           {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Review payment links, transactions, private files and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="operations" activeTab="links" onTabChange={() => {}} /></>}
           {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
           {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
