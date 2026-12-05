@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
     const db = getTurso();
     const existing = await db.execute({
-      sql: `SELECT o.id,o.amount_minor,o.currency,o.status,o.created_at,p.token_ciphertext,p.order_ref,p.payment_status,p.expires_at
+      sql: `SELECT o.id,o.amount_minor,o.currency,o.status,o.created_at,o.provider_account_id,o.webhook_provider_code,p.token_ciphertext,p.order_ref,p.payment_status,p.expires_at
             FROM payment_orders o JOIN payment_links p ON p.id=o.id
             WHERE o.merchant_uid=? AND o.provider_code='upi_intent' AND o.idempotency_key=? LIMIT 1`,
       args: [identity.merchantUid,idempotencyKey]
@@ -52,13 +52,15 @@ export async function POST(request: Request) {
       const row = existing.rows[0];
       if (Number(row.amount_minor) !== amountMinor || String(row.currency) !== currency) return NextResponse.json({ error: "This idempotency key was already used with different order details." }, { status: 409 });
       const token = decryptSecret(String(row.token_ciphertext));
-      return NextResponse.json({ order: { id: String(row.id), orderRef: String(row.order_ref), amountMinor, currency, status: String(row.payment_status || "pending"), checkoutUrl: `${origin(request)}/checkout/${token}`, expiresAt: String(row.expires_at), mode: "live_upi_intent", paymentInitiated: false, verification: "notification_reconciliation_only" }, idempotentReplay: true }, { status: 200 });
+      return NextResponse.json({ order: { id: String(row.id), orderRef: String(row.order_ref), amountMinor, currency, status: String(row.payment_status || "pending"), checkoutUrl: `${origin(request)}/checkout/${token}`, expiresAt: String(row.expires_at), mode: "live_upi_intent", paymentInitiated: false, verification: "notification_reconciliation_only", merchantAccountId: String(row.provider_account_id || identity.merchantUid) }, idempotentReplay: true }, { status: 200 });
     }
 
-    const merchant = await db.execute({ sql: "SELECT payment_merchant_name,upi_id FROM merchants WHERE uid=? LIMIT 1", args: [identity.merchantUid] });
+    const merchant = await db.execute({ sql: "SELECT payment_merchant_name,upi_id,public_merchant_id FROM merchants WHERE uid=? LIMIT 1", args: [identity.merchantUid] });
     const profile = merchant.rows[0];
     const upiId = String(profile?.upi_id || "").trim();
     const merchantName = String(profile?.payment_merchant_name || "").trim();
+    const merchantAccountId = String(profile?.public_merchant_id || identity.merchantUid).trim();
+    const webhookProviderCode = (process.env.PAYMENT_PROVIDER_CODE || "").trim();
     if (!profile || merchantName.length < 2 || !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) return NextResponse.json({ error: "Complete your merchant display name and valid UPI ID in the dashboard before creating live orders." }, { status: 409 });
 
     const expiresAt = new Date(Date.now() + expiresInMinutes * 60000).toISOString();
@@ -73,16 +75,16 @@ export async function POST(request: Request) {
         VALUES (?,?,?,?,?,?, 'INR', ?, ?, 'active', ?)`,
         args: [id,identity.merchantUid,tokenHash,encryptSecret(token),orderRef,amountMinor,customerName,description,expiresAt] });
       await tx.execute({ sql: `INSERT INTO payment_orders
-        (id,merchant_uid,provider_code,provider_order_id,amount_minor,currency,status,idempotency_key,expires_at)
-        VALUES (?,?,'upi_intent',?,?, 'INR','pending',?,?)`,
-        args: [id,identity.merchantUid,orderRef,amountMinor,idempotencyKey,expiresAt] });
+        (id,merchant_uid,provider_code,provider_order_id,amount_minor,currency,status,idempotency_key,expires_at,provider_account_id,webhook_provider_code)
+        VALUES (?,?,'upi_intent',?,?, 'INR','pending',?,?,?,?)`,
+        args: [id,identity.merchantUid,orderRef,amountMinor,idempotencyKey,expiresAt,merchantAccountId,webhookProviderCode || null] });
       await tx.commit();
     } catch (error) {
       await tx.rollback().catch(()=>undefined);
       throw error;
     }
     await recordAuditEvent(identity.merchantUid,identity.merchantUid,"live_api_order.created",{orderId:id,orderRef,amountMinor,currency});
-    return NextResponse.json({ order: { id,orderRef,amountMinor,currency,status:"pending",checkoutUrl:`${origin(request)}/checkout/${token}`,expiresAt,mode:"live_upi_intent",paymentInitiated:false,verification:"notification_reconciliation_only" }, idempotentReplay:false }, { status:201, headers: { "Cache-Control":"no-store", "X-RateLimit-Limit":String(rate.limit), "X-RateLimit-Remaining":String(rate.remaining) } });
+    return NextResponse.json({ order: { id,orderRef,amountMinor,currency,status:"pending",checkoutUrl:`${origin(request)}/checkout/${token}`,expiresAt,mode:"live_upi_intent",paymentInitiated:false,verification:"notification_reconciliation_only",merchantAccountId }, idempotentReplay:false }, { status:201, headers: { "Cache-Control":"no-store", "X-RateLimit-Limit":String(rate.limit), "X-RateLimit-Remaining":String(rate.remaining) } });
   } catch (error) { return failure(error); }
 }
 
