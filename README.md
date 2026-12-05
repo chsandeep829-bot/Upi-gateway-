@@ -1,35 +1,26 @@
 # UPI Gateway
 
-A merchant workspace for UPI checkout links and payment-provider integration setup. Built with Next.js, Firebase Authentication, Turso/libSQL and private Backblaze B2 storage.
+A merchant workspace for UPI checkout links and merchant business details. Built with Next.js, Firebase Authentication, Turso/libSQL and private Backblaze B2 storage.
 
 ## Architecture
 
 - **Firebase Authentication** — email/password and Google sign-in.
-- **Turso/libSQL** — merchant profiles, provider connection metadata, API-key hashes, payment links, orders, transactions and audit events.
+- **Turso/libSQL** — merchant profiles, merchant-account metadata, API-key hashes, payment links, orders, transactions and audit events.
 - **Backblaze B2** — private storage for merchant-owned non-sensitive assets.
-- **Next.js server routes** — verify Firebase ID tokens, enforce merchant ownership and encrypt provider credentials before storing them.
+- **Next.js server routes** — verify Firebase ID tokens, enforce merchant ownership and encrypt saved merchant details before storing them.
 
 ## Connect Merchant
 
-The dashboard's **Connect Merchant** page collects merchant API details for:
-- Paytm Payment Gateway
-- PhonePe Payment Gateway
-- BharatPe (only where official merchant API access is issued)
-- Razorpay
-- Cashfree Payments
-- PayU
-- CCAvenue
-- Easebuzz
-- Instamojo
-- Other provider (custom details)
+The dashboard's **Connect Merchant** page is for saving business account details — it is **not a payment-gateway API setup**.
 
-Choose a provider and enter only the credentials issued to your business by its official merchant onboarding process. Secret fields are encrypted at rest using `APP_ENCRYPTION_KEY`.
+Available merchant profiles:
+- **PhonePe Business** — business name, merchant UPI ID and optional merchant ID/reference if shown in the account.
+- **Google Pay for Business** — business name, business UPI ID (VPA) and optional merchant/business reference if shown.
+- **BharatPe for Business** — business name, merchant UPI ID and optional merchant ID/reference if shown.
 
-**Saving credentials records a pending connection only.** It does not mean a working payment adapter exists, the provider has approved the account, or live payments can be processed. A provider-specific adapter, official authorization, sandbox testing and server-side payment verification are required before activation.
+The UPI ID is required. Merchant ID/reference is optional because the exact identifier shown can vary by provider and account. These details are encrypted at rest using `APP_ENCRYPTION_KEY`.
 
-Google Pay, PhonePe UPI, Paytm UPI and BHIM are customer-facing UPI apps. They can scan a merchant UPI QR or open a UPI intent; they are not interchangeable merchant gateway APIs.
-
-Never enter a UPI PIN, OTP, personal banking password, card PIN or consumer-app login in this application.
+Saving these details only stores the merchant profile in this application. It does not log in to the provider's app, link the provider account, create a payment-gateway integration, or verify incoming payments. No API keys, API secrets, cookies, tokens, UPI PINs, OTPs, banking passwords or consumer-app passwords are requested.
 
 ## Checkout behaviour
 
