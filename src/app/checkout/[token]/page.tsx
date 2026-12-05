@@ -40,19 +40,61 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
   const expires = new Date(String(link.expires_at)).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
   return (
-    <main className="shell">
-      <section className="payment-page checkout-page">
-        <div className="payment-page-brand"><span className="payment-page-brand-mark">U</span><span>UPI Gateway</span></div>
-        <div className="eyebrow">SECURE MERCHANT PAYMENT</div>
-        <h1>{merchantName}</h1>
-        <div className="checkout-amount"><span>Requested amount</span><strong>₹{amount}</strong></div>
-        {String(link.description || "") && <div className="payment-detail"><span>Description</span><strong>{String(link.description)}</strong></div>}
-        {String(link.customer_name || "") && <div className="payment-detail"><span>Customer</span><strong>{String(link.customer_name)}</strong></div>}
-        <div className="payment-detail"><span>Merchant ID</span><strong>{String(link.public_merchant_id || "—")}</strong></div>
-        <div className="payment-detail"><span>Order reference</span><strong>{orderRef}</strong></div>
-        <div className="payment-detail"><span>Link expires</span><strong>{expires} IST</strong></div>
-        <MivoPayCheckout token={token} />
-        <div className="payment-disclaimer"><strong>Secure payment verification.</strong> Payment is marked successful only after MivoPay sends a valid signed payment-success webhook or its authenticated order-status API confirms payment. Returning from the cashier page, a screenshot or a customer claim is never treated as proof of payment.</div>
+    <main className="shell checkout-shell">
+      <style>{`
+        .checkout-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 16px;background:radial-gradient(ellipse at top,#25324b 0%,#111827 55%,#090f1c 100%)}
+        .checkout-card{width:100%;max-width:440px;background:#fff;color:#111827;border-radius:20px;overflow:hidden;box-shadow:0 28px 90px rgba(0,0,0,.38);animation:checkoutRise .4s ease-out}
+        @keyframes checkoutRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+        .checkout-head{background:#0b1221;color:white;padding:25px 25px 30px;position:relative}
+        .checkout-brand{display:flex;align-items:center;gap:9px;color:#cbd5e1;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+        .checkout-brand-mark{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#2563eb;color:white;font-weight:800;font-size:16px}
+        .checkout-merchant{font-size:21px;font-weight:700;margin:20px 0 13px;letter-spacing:-.02em}
+        .checkout-amount-big{display:flex;align-items:baseline;gap:5px;font-size:34px;font-weight:800;letter-spacing:-.04em}
+        .checkout-amount-big span{font-size:21px;color:#cbd5e1}
+        .checkout-head-note{font-size:11px;color:#9ca3af;margin-top:5px}
+        .checkout-body{padding:22px 24px 20px}
+        .checkout-step{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:750;margin-bottom:14px}
+        .checkout-step-number{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:#eaf1ff;color:#2563eb;font-size:11px}
+        .checkout-meta{display:grid;gap:9px;margin:0 0 18px}
+        .checkout-meta-row{display:flex;justify-content:space-between;gap:14px;font-size:11px;color:#6b7280}
+        .checkout-meta-row strong{color:#374151;text-align:right;font-weight:650;overflow-wrap:anywhere}
+        .checkout-divider{height:1px;background:#e5e7eb;margin:18px 0}
+        .checkout-apps{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:12px}
+        .checkout-app-chip{border:1px solid #e5e7eb;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:750;color:#374151;background:#fff}
+        .checkout-foot{padding:12px 16px;background:#f9fafb;border-top:1px solid #f3f4f6;text-align:center;color:#6b7280;font-size:9px;letter-spacing:.1em;text-transform:uppercase}
+        @media(max-width:420px){.checkout-shell{padding:12px}.checkout-card{border-radius:16px}.checkout-body{padding:19px}}
+      `}</style>
+      <section className="checkout-card">
+        <header className="checkout-head">
+          <div className="checkout-brand"><span className="checkout-brand-mark">U</span><span>UPI Gateway · Secure Checkout</span></div>
+          <h1 className="checkout-merchant">{merchantName}</h1>
+          <div className="checkout-amount-big"><span>₹</span>{amount}</div>
+          <p className="checkout-head-note">Amount requested by the merchant · INR</p>
+        </header>
+        <div className="checkout-body">
+          <div className="checkout-step"><span className="checkout-step-number">1</span><span>Review payment details</span></div>
+          <div className="checkout-meta">
+            {String(link.description || "") && <div className="checkout-meta-row"><span>Description</span><strong>{String(link.description)}</strong></div>}
+            {String(link.customer_name || "") && <div className="checkout-meta-row"><span>Customer</span><strong>{String(link.customer_name)}</strong></div>}
+            <div className="checkout-meta-row"><span>Merchant ID</span><strong>{String(link.public_merchant_id || "—")}</strong></div>
+            <div className="checkout-meta-row"><span>Order reference</span><strong>{orderRef}</strong></div>
+            <div className="checkout-meta-row"><span>Link expires</span><strong>{expires} IST</strong></div>
+          </div>
+          <div className="checkout-divider" />
+          <div className="checkout-step"><span className="checkout-step-number">2</span><span>Scan and pay using any UPI app</span></div>
+          <MivoPayCheckout token={token} />
+          <div className="checkout-apps" aria-label="Supported UPI apps">
+            <span className="checkout-app-chip">Google Pay</span>
+            <span className="checkout-app-chip">PhonePe</span>
+            <span className="checkout-app-chip">Paytm</span>
+            <span className="checkout-app-chip">BHIM</span>
+          </div>
+          <div className="checkout-divider" />
+          <div className="checkout-step"><span className="checkout-step-number">3</span><span>Wait for payment confirmation</span></div>
+          <p style={{fontSize:11,lineHeight:1.6,color:"#6b7280",margin:0}}>Keep this page open. Your order will update after the payment provider confirms the transaction.</p>
+          <p style={{fontSize:10,lineHeight:1.55,color:"#9ca3af",margin:"14px 0 0"}}>Never share your UPI PIN or OTP. UPI Gateway will never ask for them.</p>
+        </div>
+        <footer className="checkout-foot"> <span aria-hidden="true">🔒</span> &nbsp; Encrypted connection · Secure payment verification</footer>
       </section>
     </main>
   );
