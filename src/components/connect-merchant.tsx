@@ -62,11 +62,11 @@ export default function ConnectMerchant() {
     catch(e){setError(e instanceof Error?e.message:"Could not remove provider.");}
     finally{setBusy(false);}
   }
-  return <section className="profile-page connect-app-page">
+  return <section className="profile-page connect-merchant-page">
     <div className="eyebrow">MERCHANT INTEGRATIONS</div>
     <h1>Connect Merchant</h1>
     <p>Choose a payment provider, enter the merchant credentials it issued to your business, and save them securely.</p>
-    <div className="notice listener-safety"><ShieldCheck size={18}/><div><strong>Only official merchant credentials</strong><p>Never enter your UPI PIN, OTP, personal banking password, card PIN or consumer-app login. Credentials are encrypted before being stored. Saving details alone does not activate payment processing.</p></div></div>
+    <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Only official merchant credentials</strong><p>Never enter your UPI PIN, OTP, personal banking password, card PIN or consumer-app login. Credentials are encrypted before being stored. Saving details alone does not activate payment processing.</p></div></div>
     <div className="provider-grid">
       {catalog.map(item=><button type="button" key={item.code} className={selected===item.code?"provider-card selected":"provider-card"} onClick={()=>{setSelected(item.code);setValues({});setError("");setNotice("");}}><span>{item.name}</span><small>{item.category}</small></button>)}
     </div>
