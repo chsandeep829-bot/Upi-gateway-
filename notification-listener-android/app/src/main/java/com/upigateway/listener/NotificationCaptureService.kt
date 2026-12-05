@@ -43,21 +43,26 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("postedAt", sbn.postTime)
         LocalEventStore.append(this, record)
 
-        // Dashboard API receives metadata only. Keep sourceType stable for API compatibility.
+        // Only explicitly selected apps are forwarded. Content is redacted on-device before upload.
         val eventId = UUID.randomUUID().toString()
+        val source = if (packageName == "com.google.android.apps.nbu.paisa.user") "google_pay" else "bank_sms"
         val metadata = JSONObject()
-            .put("eventId", eventId)
-            .put("eventUid", eventId)
-            .put("deviceId", prefs.getString("device_id", "local-device") ?: "local-device")
-            .put("packageName", packageName)
-            .put("sourceType", "upi")
-            .put("postedAt", sbn.postTime)
+            .put("source", source)
+            .put("app", packageName)
+            .put("package", packageName)
+            .put("sender", packageName)
+            .put("title", safeTitle)
+            .put("notification", safePreview)
+            .put("message", safePreview)
+            .put("received_at", java.time.Instant.ofEpochMilli(sbn.postTime).toString())
+            .put("device", android.os.Build.MODEL)
+
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val workManager = WorkManager.getInstance(applicationContext)
-        if (!prefs.getString("device_token", null).isNullOrBlank()) {
+        if (!SecureSettings.get(applicationContext, "gateway_device_token").isNullOrBlank()) {
             val gatewayUpload = OneTimeWorkRequestBuilder<NotificationMetadataWorker>()
                 .setInputData(workDataOf("event_json" to metadata.toString()))
                 .setConstraints(constraints)
