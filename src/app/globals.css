@@ -607,3 +607,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .policy-index-item>span:last-child{color:#9fc4ff;font-size:20px}
 .support-email{color:#9fc4ff;font-weight:750;text-decoration:none}
 .support-email:hover{text-decoration:underline}
+
+
+/* Signed webhook reconciliation workspace */
+.provider-success{display:inline-flex;align-items:center;gap:5px;color:#78dfb2;font-size:11px;font-weight:750;white-space:nowrap}
+.webhook-url{max-width:min(58vw,620px);overflow-wrap:anywhere;text-align:right;color:#a9c5ff;font-size:11px}
+.webhook-sample{max-height:260px;overflow:auto;margin:12px 0;padding:14px;border:1px solid #304766;border-radius:11px;background:#091321;color:#cfe0ff;font:11px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.forwarded-event-list{display:grid;gap:10px;margin-top:14px}
+.forwarded-event{min-width:0;padding:14px;border:1px solid #2a3c57;border-radius:12px;background:#0b1728}
+.forwarded-event .tool-row{padding:0;border:0;background:transparent;align-items:flex-start}
+.forwarded-event .tool-help{overflow-wrap:anywhere}
+.forwarded-event-message{margin:10px 0;color:#d7e3f5;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.forwarded-event code{overflow-wrap:anywhere;color:#a9c5ff}
+@media(max-width:640px){.webhook-url{max-width:48vw;font-size:10px}.forwarded-event{padding:11px}.webhook-sample{font-size:10px}}
