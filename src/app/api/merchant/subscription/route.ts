@@ -73,22 +73,36 @@ export async function POST(request: Request) {
       sql: "INSERT OR IGNORE INTO merchant_subscriptions (merchant_uid, plan_code, billing_cycle, status) VALUES (?, 'free', 'monthly', 'active')",
       args: [identity.uid]
     });
-    await db.execute({
-      sql: `UPDATE merchant_subscriptions
-            SET pending_plan_code = ?, pending_billing_cycle = ?,
-                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-            WHERE merchant_uid = ?`,
-      args: [planCode as PlanCode, billingCycle as BillingCycle, identity.uid]
-    });
     const selected = SUBSCRIPTION_PLANS[planCode as PlanCode];
     const price = billingCycle === "yearly" ? selected.yearlyPrice : selected.monthlyPrice;
+    const merchant = await db.execute({ sql: "SELECT payment_merchant_name, upi_id FROM merchants WHERE uid = ? LIMIT 1", args: [identity.uid] });
+    const profile = merchant.rows[0];
+    const upiId = String(profile?.upi_id || "").trim();
+    if (!profile || String(profile.payment_merchant_name || "").trim().length < 2 || !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
+      return NextResponse.json({ error: "Add your merchant display name and valid UPI ID before purchasing Premium." }, { status: 409 });
+    }
+    const { createHash, randomBytes, randomUUID } = await import("node:crypto");
+    const { encryptSecret } = await import("@/lib/crypto");
+    const token = randomBytes(32).toString("base64url");
+    const id = randomUUID();
+    const orderRef = `MBG-${randomBytes(5).toString("hex").toUpperCase()}`;
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const description = `PREMIUM_SUBSCRIPTION|plan=${planCode}|cycle=${billingCycle}|uid=${identity.uid}`;
+    const tx = await db.transaction("write");
+    try {
+      await tx.execute({ sql: `UPDATE merchant_subscriptions SET pending_plan_code=?, pending_billing_cycle=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE merchant_uid=?`, args: [planCode, billingCycle, identity.uid] });
+      await tx.execute({ sql: `INSERT INTO payment_links (id,merchant_uid,token_hash,token_ciphertext,order_ref,amount_minor,currency,customer_name,description,status,expires_at)
+        VALUES (?,?,?,?,?,?, 'INR', ?, ?, 'active', ?)`, args: [id,identity.uid,tokenHash,encryptSecret(token),orderRef,price*100,String(identity.name || ""),description,expiresAt] });
+      await tx.execute({ sql: `INSERT INTO payment_orders (id,merchant_uid,provider_code,provider_order_id,amount_minor,currency,status,expires_at)
+        VALUES (?,?,'upi_intent',?,?, 'INR','pending',?)`, args: [id,identity.uid,orderRef,price*100,expiresAt] });
+      await tx.commit();
+    } catch (error) { await tx.rollback().catch(()=>undefined); throw error; }
+    const base = process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
     return NextResponse.json({
-      ok: true,
-      status: "pending",
-      message: "Your plan request is saved. Paid features will remain locked until a supported subscription payment is confirmed and the plan is activated.",
-      requestedPlan: selected.name,
-      billingCycle,
-      priceInr: price
-    }, { status: 202 });
+      ok: true, status: "payment_pending", message: "Your Premium checkout is ready. Complete the UPI payment; the selected plan will activate after your server matches the incoming notification to this exact order reference and amount.",
+      requestedPlan: selected.name, billingCycle, priceInr: price, orderRef,
+      checkoutUrl: `${new URL(base).origin}/checkout/${token}`, expiresAt
+    }, { status: 201 });
   } catch (error) { return fail(error); }
 }
