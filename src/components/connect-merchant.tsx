@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { CheckCircle2, CircleAlert, PlugZap, ShieldCheck, Trash2 } from "lucide-react";
+import { CircleAlert, PlugZap, ShieldCheck, Trash2 } from "lucide-react";
 
 type Provider = { provider_code: string; display_name: string; status: string; updated_at: string; configured: number };
 type Field = { key: string; label: string; secret?: boolean; placeholder?: string };
