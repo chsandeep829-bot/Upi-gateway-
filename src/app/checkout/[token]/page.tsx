@@ -5,8 +5,12 @@ import SandboxUpiButton from "./SandboxUpiButton";
 
 export const runtime = "nodejs";
 
-export default async function CheckoutPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+const CHECKOUT_THEMES = ["cricket","purple-bloom","royal-gold","neon-shield","forest","heritage","cosmic","black-gold","aurora","festive"] as const;
+type CheckoutTheme = typeof CHECKOUT_THEMES[number];
+
+export default async function CheckoutPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ theme?: string }> }) {
+  const [{ token }, query] = await Promise.all([params, searchParams]);
+  const theme: CheckoutTheme = CHECKOUT_THEMES.includes(query.theme as CheckoutTheme) ? query.theme as CheckoutTheme : "cricket";
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) notFound();
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const result = await getTurso().execute({
@@ -44,6 +48,18 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
   return (
     <main className="shell checkout-shell">
       <style>{`
+        .checkout-card.theme-purple-bloom .checkout-head{background:radial-gradient(circle at 80% 10%,#8d28a8,#250b35 60%,#100719)}.checkout-card.theme-purple-bloom .checkout-body{background:linear-gradient(145deg,#1a0925,#310d42);color:#fff}.checkout-card.theme-purple-bloom .checkout-meta-row,.checkout-card.theme-purple-bloom .checkout-meta-row strong{color:#e9d6f5}.checkout-card.theme-purple-bloom .checkout-step{color:#ffe3ff}.checkout-card.theme-purple-bloom .checkout-step-number{background:#7625a0;color:#fff}
+        .checkout-card.theme-royal-gold .checkout-head{background:linear-gradient(135deg,#fff8e9,#d7ad5b);color:#21170a}.checkout-card.theme-royal-gold .checkout-head-note{color:#6e5426}.checkout-card.theme-royal-gold .checkout-amount-big span{color:#8b6928}.checkout-card.theme-royal-gold .checkout-body{background:linear-gradient(145deg,#fffdf7,#f4e5c5)}
+        .checkout-card.theme-neon-shield .checkout-head{background:radial-gradient(circle at 50% 0,#075b91,#031326 70%)}.checkout-card.theme-neon-shield .checkout-body{background:linear-gradient(160deg,#031b34,#061024);color:#e5faff}.checkout-card.theme-neon-shield .checkout-meta-row,.checkout-card.theme-neon-shield .checkout-meta-row strong{color:#b9eaff}.checkout-card.theme-neon-shield .checkout-step{color:#8deaff}
+        .checkout-card.theme-forest .checkout-head{background:linear-gradient(135deg,#1b5b2d,#082414)}.checkout-card.theme-forest .checkout-body{background:linear-gradient(145deg,#f4f8e8,#dcebc9)}
+        .checkout-card.theme-heritage .checkout-head{background:linear-gradient(135deg,#f8b45c,#7e2c12);color:#281207}.checkout-card.theme-heritage .checkout-head-note{color:#61300e}.checkout-card.theme-heritage .checkout-body{background:linear-gradient(145deg,#fff0cf,#f4d6a4)}
+        .checkout-card.theme-cosmic .checkout-head{background:radial-gradient(ellipse at 75% 15%,#334ac4,#0b103f 60%,#080a24)}.checkout-card.theme-cosmic .checkout-body{background:linear-gradient(145deg,#090f3a,#17104a);color:#fff}.checkout-card.theme-cosmic .checkout-meta-row,.checkout-card.theme-cosmic .checkout-meta-row strong{color:#d3d9ff}.checkout-card.theme-cosmic .checkout-step{color:#c2caff}
+        .checkout-card.theme-black-gold .checkout-head{background:linear-gradient(135deg,#35302a,#080808 65%);border-bottom:2px solid #d4a43d}.checkout-card.theme-black-gold .checkout-body{background:linear-gradient(145deg,#191714,#080808);color:#fff}.checkout-card.theme-black-gold .checkout-meta-row,.checkout-card.theme-black-gold .checkout-meta-row strong{color:#e8d5a5}.checkout-card.theme-black-gold .checkout-step{color:#f1d58e}
+        .checkout-card.theme-aurora .checkout-head{background:linear-gradient(120deg,#071c58,#183d9e 55%,#651b9c)}.checkout-card.theme-aurora .checkout-body{background:linear-gradient(145deg,#07133b,#251052);color:#fff}.checkout-card.theme-aurora .checkout-meta-row,.checkout-card.theme-aurora .checkout-meta-row strong{color:#d5e1ff}
+        .checkout-card.theme-festive .checkout-head{background:radial-gradient(circle at 50% 0,#7c286c,#2b0b39 72%)}.checkout-card.theme-festive .checkout-body{background:linear-gradient(145deg,#2d0c39,#4a164d);color:#fff}.checkout-card.theme-festive .checkout-meta-row,.checkout-card.theme-festive .checkout-meta-row strong{color:#f4d8f1}.checkout-card.theme-festive .checkout-step{color:#ffdf9b}
+        .checkout-card.theme-purple-bloom .checkout-foot,.checkout-card.theme-neon-shield .checkout-foot,.checkout-card.theme-cosmic .checkout-foot,.checkout-card.theme-black-gold .checkout-foot,.checkout-card.theme-aurora .checkout-foot,.checkout-card.theme-festive .checkout-foot{background:#090b18;color:#c8d4ef;border-color:#ffffff20}
+        .checkout-card.theme-purple-bloom .checkout-divider,.checkout-card.theme-neon-shield .checkout-divider,.checkout-card.theme-cosmic .checkout-divider,.checkout-card.theme-black-gold .checkout-divider,.checkout-card.theme-aurora .checkout-divider,.checkout-card.theme-festive .checkout-divider{background:#ffffff30}
+        .checkout-card.theme-purple-bloom .sandbox-upi-action button,.checkout-card.theme-neon-shield .sandbox-upi-action button,.checkout-card.theme-cosmic .sandbox-upi-action button,.checkout-card.theme-black-gold .sandbox-upi-action button,.checkout-card.theme-aurora .sandbox-upi-action button,.checkout-card.theme-festive .sandbox-upi-action button{border-color:#ffffff45}
         .checkout-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 16px;background:radial-gradient(ellipse at top,#25324b 0%,#111827 55%,#090f1c 100%)}
         .checkout-card{width:100%;max-width:440px;background:#fff;color:#111827;border-radius:20px;overflow:hidden;box-shadow:0 28px 90px rgba(0,0,0,.38);animation:checkoutRise .4s ease-out}
         @keyframes checkoutRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
@@ -66,7 +82,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
         .checkout-foot{padding:12px 16px;background:#f9fafb;border-top:1px solid #f3f4f6;text-align:center;color:#6b7280;font-size:9px;letter-spacing:.1em;text-transform:uppercase}
         @media(max-width:420px){.checkout-shell{padding:12px}.checkout-card{border-radius:16px}.checkout-body{padding:19px}}
       `}</style>
-      <section className="checkout-card">
+      <section className={"checkout-card theme-" + theme}>
         <header className="checkout-head">
           <div className="checkout-brand"><span className="checkout-brand-mark">U</span><span>UPI Gateway · UPI Checkout</span></div>
           <h1 className="checkout-merchant">{merchantName}</h1>
