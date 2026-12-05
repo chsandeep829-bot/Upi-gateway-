@@ -4,6 +4,7 @@ import { getTurso } from "@/lib/turso";
 import SandboxUpiButton from "./SandboxUpiButton";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const CHECKOUT_THEMES = ["cricket","purple-bloom","royal-gold","neon-shield","forest","heritage","cosmic","black-gold","aurora","festive"] as const;
 type CheckoutTheme = typeof CHECKOUT_THEMES[number];
@@ -64,16 +65,15 @@ export default async function CheckoutPage({
     timeStyle: "short",
     timeZone: "Asia/Kolkata"
   });
-  // Use the broadly compatible UPI intent fields. Keep the gateway order
-  // reference in the transaction note instead of the optional "tr" field,
-  // which some UPI apps reject for merchant QR intents.
-  const transactionNote = [String(link.description || "").trim(), orderRef]
+  // Use the saved receiving VPA and include the unique gateway order reference.
+  const transactionNote = [String(link.description || "").trim(), `Order ${orderRef}`]
     .filter(Boolean).join(" · ").slice(0, 80);
   const upiUri = "upi://pay?" + new URLSearchParams({
     pa: upiId,
     pn: merchantName,
     am: (amountMinor / 100).toFixed(2),
     cu: "INR",
+    tr: orderRef,
     tn: transactionNote
   }).toString();
 
