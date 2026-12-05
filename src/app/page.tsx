@@ -3,19 +3,20 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, Palette, ShieldCheck, UserRound, X } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, Palette, ShieldCheck, UserRound, X, ClipboardCheck } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
 import DashboardSnapshot from "@/components/dashboard-snapshot";
 import PaymentButtonBuilder from "@/components/payment-button-builder";
 import ConnectMerchant from "@/components/connect-merchant";
+import PaymentVerification from "@/components/payment-verification";
 import SubscriptionPlans from "@/components/subscription-plans";
 import OrderReconciliation from "@/components/order-reconciliation";
 import CheckoutDesignStudio from "@/components/checkout-design-studio";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs";
+type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -116,6 +117,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
           <button type="button" onClick={() => navigate("connect-merchant")}><CreditCard size={17}/> Connect Merchant</button>
+          <button type="button" onClick={() => navigate("payment-verification")}><ClipboardCheck size={17}/> Payment Verification</button>
           <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
           <button type="button" onClick={() => navigate("upi")}><CreditCard size={17}/> UPI details</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
@@ -207,6 +209,7 @@ export default function Home() {
           {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "connect-merchant" && <ConnectMerchant />}
+          {view === "payment-verification" && <PaymentVerification />}
           {view === "checkout-designs" && <><div className="welcome-row"><div><div className="eyebrow">CHECKOUT DESIGN STUDIO</div><h1>Checkout Designs</h1><p>Explore and select from 10 premium customer checkout themes.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><CheckoutDesignStudio /></>}
 
         </section>
