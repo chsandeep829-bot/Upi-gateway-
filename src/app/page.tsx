@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, ShieldCheck, UserRound, X } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, Palette, ShieldCheck, UserRound, X } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
@@ -12,9 +12,10 @@ import PaymentButtonBuilder from "@/components/payment-button-builder";
 import ConnectMerchant from "@/components/connect-merchant";
 import SubscriptionPlans from "@/components/subscription-plans";
 import OrderReconciliation from "@/components/order-reconciliation";
+import CheckoutDesignStudio from "@/components/checkout-design-studio";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant";
+type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -110,6 +111,7 @@ export default function Home() {
           <div className="drawer-title">UPI Gateway<span>PAYMENT OPERATIONS</span></div>
           <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
           <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
+          <button type="button" onClick={() => navigate("checkout-designs")}><Palette size={17}/> Checkout Designs</button>
           <button type="button" onClick={() => navigate("button-builder")}><MousePointerClick size={17}/> Payment button builder</button>
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
@@ -205,6 +207,7 @@ export default function Home() {
           {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "connect-merchant" && <ConnectMerchant />}
+          {view === "checkout-designs" && <><div className="welcome-row"><div><div className="eyebrow">CHECKOUT DESIGN STUDIO</div><h1>Checkout Designs</h1><p>Explore and select from 10 premium customer checkout themes.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><CheckoutDesignStudio /></>}
 
         </section>
       )}
