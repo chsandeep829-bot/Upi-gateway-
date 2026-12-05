@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const status = (url.searchParams.get("status") || "").toLowerCase();
     if (status && !["pending", "needs_review", "paid", "failed"].includes(status)) {
-      return NextResponse.json({ error: "Status must be pending, paid or failed." }, { status: 400 });
+      return NextResponse.json({ error: "Status must be pending, needs_review, paid or failed." }, { status: 400 });
     }
     const rawLimit = Number(url.searchParams.get("limit") || 50);
     const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
         args: [...args, limit]
       }),
       getTurso().execute({
-        sql: "SELECT payment_status, COUNT(*) AS count, COALESCE(SUM(amount_minor), 0) AS amount_minor FROM payment_links WHERE merchant_uid = ? GROUP BY payment_status",
+        sql: "SELECT CASE WHEN reconciliation_status = 'needs_review' THEN 'needs_review' ELSE payment_status END AS payment_status, COUNT(*) AS count, COALESCE(SUM(amount_minor), 0) AS amount_minor FROM payment_links WHERE merchant_uid = ? GROUP BY CASE WHEN reconciliation_status = 'needs_review' THEN 'needs_review' ELSE payment_status END",
         args: [identity.uid]
       })
     ]);
