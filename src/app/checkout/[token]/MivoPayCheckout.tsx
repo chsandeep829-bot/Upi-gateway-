@@ -62,7 +62,7 @@ export default function MivoPayCheckout({ token }: { token: string }) {
       } catch {
         if (!stopped) setStatus("Waiting for payment confirmation. This page will retry automatically.");
       }
-      if (!stopped) timer = setTimeout(poll, 4000);
+      if (!stopped) timer = setTimeout(poll, 8000);
     };
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); };
