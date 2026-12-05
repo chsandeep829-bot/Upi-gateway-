@@ -77,7 +77,7 @@ export async function POST(request: Request) {
       amountMinor?: unknown; customerName?: unknown; description?: unknown; expiresAt?: unknown;
     };
     if (typeof body.amountMinor !== "number" || !Number.isSafeInteger(body.amountMinor) ||
-        body.amountMinor < 100 || body.amountMinor > 10000000) {
+        body.amountMinor < 100 || body.amountMinor > 100000000) {
       return NextResponse.json({ error: "Enter an amount from ₹1 to ₹10,00,000." }, { status: 400 });
     }
     const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       link: {
         id, orderRef, url: `${appOrigin(request)}/checkout/${token}`,
         amountMinor: body.amountMinor, currency: "INR", customerName, description,
-        status: "active", verificationStatus: "PENDING", expiresAt: expiresAt.toISOString()
+        status: "active", expiresAt: expiresAt.toISOString()
       },
       mode: "instructions_only",
       paymentInitiated: false
