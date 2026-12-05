@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTurso } from "@/lib/turso";
-import { handlePaymentWebhook } from "@/lib/webhook-intake";
+import { handlePaymentWebhook, type WebhookDb } from "@/lib/webhook-intake";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const response = await handlePaymentWebhook(request, {
       secret,
       providerCode,
-      db: () => getTurso() as unknown as Exclude<Parameters<typeof handlePaymentWebhook>[1]["db"], Function>
+      db: () => getTurso() as unknown as WebhookDb
     });
     const body = await response.json();
     return NextResponse.json(body, { status: response.status, headers: { "Cache-Control": "no-store" } });
