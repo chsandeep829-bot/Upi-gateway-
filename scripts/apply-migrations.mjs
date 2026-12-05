@@ -38,7 +38,8 @@ try {
     "0015_mivopay_provider.sql",
     "0016_remove_mivopay_checkout.sql",
     "0017_remove_notification_features.sql",
-    "0018_subscription_plans.sql"
+    "0018_subscription_plans.sql",
+    "0019_upi_order_reconciliation.sql"
   ];
 
   for (const filename of migrations) {

@@ -10,7 +10,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) notFound();
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const result = await getTurso().execute({
-    sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.customer_name, p.description, p.status,
+    sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.customer_name, p.description, p.status, p.payment_status,
                  p.expires_at, m.payment_merchant_name, m.public_merchant_id, m.upi_id
           FROM payment_links p JOIN merchants m ON m.uid = p.merchant_uid
           WHERE p.token_hash = ? LIMIT 1`,
@@ -84,7 +84,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
           </div>
           <div className="checkout-divider" />
           <div className="checkout-step"><span className="checkout-step-number">2</span><span>Pay using your UPI app</span></div>
-          <SandboxUpiButton upiUri={upiUri} upiId={upiId} amount={amount} orderRef={orderRef} />
+          <SandboxUpiButton upiUri={upiUri} upiId={upiId} amount={amount} orderRef={orderRef} token={token} />
           <div className="checkout-meta-row"><span>Pay to UPI ID</span><strong>{upiId}</strong></div>
           <div className="checkout-apps" aria-label="Supported UPI apps">
             <span className="checkout-app-chip">Google Pay</span>
@@ -93,7 +93,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
             <span className="checkout-app-chip">BHIM</span>
           </div>
           <div className="checkout-divider" />
-          <div className="checkout-step"><span className="checkout-step-number">3</span><span>Wait for payment confirmation</span></div>
+          <div className="checkout-step"><span className="checkout-step-number">3</span><span>Wait for verified payment confirmation</span></div>
           <p style={{fontSize:11,lineHeight:1.6,color:"#6b7280",margin:0}}>After approving the payment in your UPI app, return to this page. Opening an app or copying payment details does not confirm that money was received. The order stays pending until an authorized provider integration verifies the payment.</p>
           <p style={{fontSize:10,lineHeight:1.55,color:"#9ca3af",margin:"14px 0 0"}}>Never share your UPI PIN or OTP. Enter your PIN only inside your trusted UPI app.</p>
         </div>

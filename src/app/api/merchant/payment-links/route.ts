@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     await ensureMerchantRecord({ uid: identity.uid, email: identity.email, name: identity.name });
     const result = await getTurso().execute({
       sql: `SELECT id, token_ciphertext, order_ref, amount_minor, currency, customer_name, description,
-                   status, expires_at, created_at
+                   status, payment_status, expires_at, created_at
             FROM payment_links WHERE merchant_uid = ? ORDER BY created_at DESC LIMIT 100`,
       args: [identity.uid]
     });
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
         customerName: String(row.customer_name || ""),
         description: String(row.description || ""),
         status,
+        paymentStatus: String(row.payment_status || "pending"),
         expiresAt: String(row.expires_at),
         createdAt: String(row.created_at)
       };
@@ -148,6 +149,13 @@ export async function POST(request: Request) {
           VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'active', ?)`,
         args: [id, identity.uid, tokenHash, encryptSecret(token), orderRef, body.amountMinor, customerName, description, expiresAt.toISOString()]
       });
+      // The order and its checkout link are created atomically. Amounts are persisted in paise.
+      await tx.execute({
+        sql: `INSERT INTO payment_orders
+          (id, merchant_uid, provider_code, provider_order_id, amount_minor, currency, status)
+          VALUES (?, ?, 'upi_intent', ?, ?, 'INR', 'pending')`,
+        args: [id, identity.uid, orderRef, body.amountMinor]
+      });
       await tx.commit();
     } catch (error) {
       await tx.rollback().catch(() => undefined);
@@ -157,9 +165,9 @@ export async function POST(request: Request) {
       link: {
         id, orderRef, url: `${appOrigin(request)}/checkout/${token}`,
         amountMinor: body.amountMinor, currency: "INR", customerName, description,
-        status: "active", expiresAt: expiresAt.toISOString()
+        status: "active", paymentStatus: "pending", expiresAt: expiresAt.toISOString()
       },
-      mode: "instructions_only",
+      mode: "upi_intent_pending_verification",
       paymentInitiated: false
     }, { status: 201 });
   } catch (error) { return fail(error); }
