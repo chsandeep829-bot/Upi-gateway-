@@ -5,6 +5,7 @@ import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
 import { getTurso } from "@/lib/turso";
 import { getPlanLimit, SUBSCRIPTION_PLANS, type PlanCode } from "@/lib/plans";
+import { isAdminIdentity } from "@/lib/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
     });
     const planCode = String(subscriptionResult.rows[0]?.plan_code || "free") as PlanCode;
     const plan = SUBSCRIPTION_PLANS[planCode] || SUBSCRIPTION_PLANS.free;
-    const monthlyLimit = getPlanLimit(planCode);
+    const monthlyLimit = isAdminIdentity(identity) ? 1000000 : getPlanLimit(planCode);
     const links = result.rows.map((row) => {
       const expired = String(row.status) === "active" && Date.parse(String(row.expires_at)) <= Date.now();
       const status = expired ? "expired" : String(row.status);
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
         createdAt: String(row.created_at)
       };
     });
-    return NextResponse.json({ links, merchantUpiId: String(merchantProfile?.upi_id || ""), merchantName: String(merchantProfile?.payment_merchant_name || ""), plan: { code: planCode, name: plan.name, monthlyLimit, monthlyUsed, monthlyRemaining: Math.max(0, monthlyLimit - monthlyUsed), platformCommission: "0%" } }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    return NextResponse.json({ links, merchantUpiId: String(merchantProfile?.upi_id || ""), merchantName: String(merchantProfile?.payment_merchant_name || ""), plan: { code: isAdminIdentity(identity) ? "premium" : planCode, name: isAdminIdentity(identity) ? "Premium (Admin)" : plan.name, monthlyLimit, monthlyUsed, monthlyRemaining: Math.max(0, monthlyLimit - monthlyUsed), platformCommission: "0%" } }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) { return fail(error); }
 }
 
