@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
-import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, ShieldCheck, UserRound, Webhook, X } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, ShieldCheck, UserRound, X } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
@@ -169,7 +169,6 @@ export default function Home() {
             <div className="home-shortcuts">
               <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>
               <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API & Docs</strong><small>API keys, webhooks and integration guide</small><ArrowUpRight size={16}/></button>
-              <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><Webhook size={19}/></span><strong>Webhook settings</strong><small>Configure endpoint and signing secret</small><ArrowUpRight size={16}/></button>
             </div>
           </>}
           {view === "profile" && <section className="profile-page">
@@ -203,7 +202,7 @@ export default function Home() {
             </form>
           </section>}
           {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Review payment links, transactions, private files and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="operations" activeTab="links" onTabChange={() => {}} /></>}
-          {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and webhook settings, and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
+          {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
           {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "connect-merchant" && <ConnectMerchant />}
