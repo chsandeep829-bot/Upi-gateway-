@@ -104,33 +104,36 @@ export async function POST(request: Request) {
               await tx.rollback();
               paymentStatus = String(currentOrder?.payment_status || "pending");
             } else {
+              let transactionRefAlreadyUsed = false;
               if (parsed.transactionRef) {
                 const duplicate = await tx.execute({
                   sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
                   args: [String(order.id), parsed.transactionRef, parsed.transactionRef]
                 });
-                if (duplicate.rows.length) {
-                  await tx.rollback();
-                  mismatch = "transaction_reference_already_used";
-                } else {
+                transactionRefAlreadyUsed = duplicate.rows.length > 0;
+              }
+              if (transactionRefAlreadyUsed) {
+                await tx.rollback();
+                mismatch = "transaction_reference_already_used";
+              } else {
+                if (parsed.transactionRef) {
                   await tx.execute({
                     sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=COALESCE(provider_transaction_id,?),utr=COALESCE(utr,?),paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
                     args: [parsed.transactionRef, parsed.transactionRef, nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
                   });
+                } else {
+                  await tx.execute({
+                    sql: "UPDATE payment_links SET payment_status='paid',paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
+                    args: [nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
+                  });
                 }
-              } else {
-                await tx.execute({
-                  sql: "UPDATE payment_links SET payment_status='paid',paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
-                  args: [nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
-                });
-              }
 
-              const refreshed = await tx.execute({
-                sql: "SELECT payment_status,description FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
-                args: [String(order.id), String(connection.merchant_uid)]
-              });
-              const paidRow = refreshed.rows[0];
-              if (String(paidRow?.payment_status) === "paid") {
+                const refreshed = await tx.execute({
+                  sql: "SELECT payment_status,description FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
+                  args: [String(order.id), String(connection.merchant_uid)]
+                });
+                const paidRow = refreshed.rows[0];
+                if (String(paidRow?.payment_status) === "paid") {
                 await tx.execute({
                   sql: "UPDATE payment_orders SET status='paid',reconciliation_status='auto_matched',provider_transaction_id=COALESCE(?,provider_transaction_id),updated_at=? WHERE id=? AND merchant_uid=?",
                   args: [parsed.transactionRef || null, nowIso, String(order.id), String(connection.merchant_uid)]
