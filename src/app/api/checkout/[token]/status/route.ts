@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
   try {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const result = await getTurso().execute({
-      sql: `SELECT p.order_ref, p.amount_minor, p.currency, p.payment_status, p.provider_transaction_id,
+      sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.payment_status, p.provider_transaction_id,
                    p.paid_at, p.expires_at, p.status
             FROM payment_links p WHERE p.token_hash = ? LIMIT 1`,
       args: [tokenHash]
@@ -35,7 +35,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       status,
       providerTransactionId: row.provider_transaction_id ? String(row.provider_transaction_id) : null,
       paidAt: row.paid_at ? String(row.paid_at) : null,
-      linkStatus: String(row.status),
+      linkStatus: expired ? "expired" : String(row.status),
       expiresAt: String(row.expires_at)
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
