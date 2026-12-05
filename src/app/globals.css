@@ -597,3 +597,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .policy-back{display:inline-flex;margin-top:22px;color:#9fc4ff;font-size:12px;text-decoration:none}
 .policy-back:hover{text-decoration:underline}
 @media(max-width:600px){.site-footer nav{gap:10px 13px}.policy-page{width:calc(100% - 22px);margin:20px auto 32px;padding:20px 16px}.policy-section{padding:15px 0}}
+
+
+.policy-index-list{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.policy-index-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border:1px solid #293f5d;border-radius:13px;background:#142238;color:#eaf2ff;text-decoration:none;transition:border-color .18s,transform .18s,background .18s}
+.policy-index-item:hover{border-color:#578bd0;background:#192c46;transform:translateY(-1px)}
+.policy-index-item strong{display:block;font:700 14px 'Space Grotesk'}
+.policy-index-item small{display:block;margin-top:5px;color:#9fb2cb;font-size:11px;line-height:1.55}
+.policy-index-item>span:last-child{color:#9fc4ff;font-size:20px}
+.support-email{color:#9fc4ff;font-weight:750;text-decoration:none}
+.support-email:hover{text-decoration:underline}
