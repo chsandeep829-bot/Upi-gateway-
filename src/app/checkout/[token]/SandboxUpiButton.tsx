@@ -27,12 +27,11 @@ const THEME_COPY: Record<Theme, { name: string; eyebrow: string; mark: string }>
 };
 
 export default function SandboxUpiButton({
-  theme, merchantName, merchantId, description, customerName, expires,
+  theme, merchantName, description, customerName, expires,
   upiUri, upiId, amount, orderRef, token
 }: {
   theme: Theme;
   merchantName: string;
-  merchantId: string;
   description: string;
   customerName: string;
   expires: string;
@@ -91,7 +90,6 @@ export default function SandboxUpiButton({
       {description && <div className="pc-detail"><span>For</span><strong>{description}</strong></div>}
       {customerName && <div className="pc-detail"><span>Customer</span><strong>{customerName}</strong></div>}
       <div className="pc-detail"><span>Order reference</span><strong>{orderRef}</strong></div>
-      <div className="pc-detail"><span>Merchant ID</span><strong>{merchantId}</strong></div>
       <div className="pc-detail"><span>Expires (IST)</span><strong>{expires}</strong></div>
     </section>
   );
@@ -114,7 +112,7 @@ export default function SandboxUpiButton({
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
       <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
-      <small>Paying to: {upiId}</small>
+      <small className="pc-paying-to">Paying to UPI ID: <strong>{upiId}</strong></small>
       <small>Confirm this UPI ID, merchant name and amount in your UPI app before approving.</small>
     </section>
   );
@@ -137,9 +135,9 @@ export default function SandboxUpiButton({
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "Payment confirmation has been recorded. Check your bank account before treating this order as paid." :
+      <p>{status === "paid" ? "The order is marked paid in the gateway. Check your bank statement or UPI app to confirm the credit." :
         status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
-        "UPI payment is not verified automatically on this checkout. After paying, the merchant must confirm receipt against their bank account. This page refreshes the order status automatically."}</p>
+        "Payment is pending. Your order reference helps identify this request, but it cannot prove that money was received. The merchant must confirm the credit in their bank account."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
       {statusError && <small>{statusError}</small>}
       <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
