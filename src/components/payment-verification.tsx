@@ -52,7 +52,7 @@ export default function PaymentVerification() {
   return <section className="profile-page">
     <div className="eyebrow">PAYMENT OPERATIONS</div>
     <h1>Payment Verification</h1>
-    <p>Live inbox of payment alerts forwarded from your connected Android device.</p>
+    <p>Live inbox of payment notifications forwarded by your connected Android Notification Forwarder app.</p>
     <div className="provider-form-card">
       <div className="tool-row">
         <div><strong><Activity size={17}/> Forwarded messages</strong><p className="tool-help">Auto-refreshes every 5 seconds · Showing latest 100</p></div>
@@ -60,7 +60,7 @@ export default function PaymentVerification() {
       </div>
       <p className="tool-help">Last refreshed: {lastUpdated ? lastUpdated.toLocaleTimeString() : "Loading…"}</p>
       {error && <p className="tool-error" role="alert">{error}</p>}
-      {loading ? <p className="tool-help">Loading forwarded messages…</p> : events.length === 0 ? <div className="empty-state"><Clock3 size={22}/><strong>No forwarded messages yet</strong><p>Connect MacroDroid and send a test payment-alert event to see it here.</p></div> :
+      {loading ? <p className="tool-help">Loading forwarded messages…</p> : events.length === 0 ? <div className="empty-state"><Clock3 size={22}/><strong>No forwarded messages yet</strong><p>Connect your Android Notification Forwarder app and send a test notification to see it here.</p></div> :
         <div className="forwarded-event-list">{events.map(event => <article className="forwarded-event" key={event.id}>
           <div className="tool-row"><strong>{event.source === "bank_sms" ? "Bank SMS" : event.app_name || "Google Pay notification"}</strong><span className="provider-pending">Unverified alert</span></div>
           {event.title && <strong>{event.title}</strong>}
