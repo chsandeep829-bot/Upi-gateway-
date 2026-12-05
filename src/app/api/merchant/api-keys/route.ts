@@ -26,17 +26,20 @@ export async function POST(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
     await ensureMerchantRecord(identity);
-    const body = await request.json().catch(() => ({})) as { label?: unknown };
+    const body = await request.json().catch(() => ({})) as { label?: unknown; expiresInDays?: unknown };
     const label = typeof body.label === "string" ? body.label.trim().slice(0, 60) : "";
     if (label.length < 2) return NextResponse.json({ error: "Key label must contain at least 2 characters." }, { status: 400 });
+    const expiresInDays = body.expiresInDays === undefined ? 90 : body.expiresInDays;
+    if (typeof expiresInDays !== "number" || !Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 365) return NextResponse.json({ error: "Expiry must be between 1 and 365 days." }, { status: 400 });
+    const expiresAt = new Date(Date.now() + expiresInDays * 86400000).toISOString();
     const key = createApiKey();
     const id = randomUUID();
     await getTurso().execute({
-      sql: "INSERT INTO api_keys (id, merchant_uid, label, key_prefix, key_hash) VALUES (?, ?, ?, ?, ?)",
-      args: [id, identity.uid, label, key.prefix, key.hash]
+      sql: "INSERT INTO api_keys (id, merchant_uid, label, key_prefix, key_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+      args: [id, identity.uid, label, key.prefix, key.hash, expiresAt]
     });
-    await recordAuditEvent(identity.uid, identity.uid, "api_key.created", { keyId: id, label });
-    return NextResponse.json({ id, label, prefix: key.prefix, secret: key.raw, warning: "Copy this key now. It cannot be displayed again. This is a test-mode API key; it cannot collect or verify live payments." }, { status: 201 });
+    await recordAuditEvent(identity.uid, identity.uid, "api_key.created", { keyId: id, label, expiresAt });
+    return NextResponse.json({ id, label, prefix: key.prefix, secret: key.raw, expiresAt, warning: "Copy this key now. It cannot be displayed again. This is a test-mode API key; it cannot collect or verify live payments." }, { status: 201 });
   } catch (error) {
     const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
     console.error("API key creation failed:", error);

@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { getTurso } from "@/lib/turso";
+import { recordAuditEvent } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type PaymentEvent = {
-  eventId?: unknown; eventType?: unknown; orderRef?: unknown;
-  amountMinor?: unknown; currency?: unknown; transactionId?: unknown;
-};
+type PaymentEvent = { eventId?: unknown; eventType?: unknown; orderRef?: unknown; amountMinor?: unknown; currency?: unknown; transactionId?: unknown; providerCode?: unknown; merchantAccountId?: unknown };
 
 function validSignature(rawBody: string, supplied: string, secret: string) {
   const normalized = supplied.replace(/^sha256=/i, "").trim().toLowerCase();
@@ -18,95 +16,74 @@ function validSignature(rawBody: string, supplied: string, secret: string) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-/**
- * Generic signed-PSP webhook adapter. Adapt signature parsing and event mapping
- * to the selected PSP's official documentation before production use.
- */
+/** Generic signed intake only. No installed PSP adapter can independently verify settlement, so this route never marks PAID. */
 export async function POST(request: Request) {
   const secret = process.env.PAYMENT_WEBHOOK_SECRET;
-  if (!secret) return NextResponse.json({ error: "Payment webhook is not configured." }, { status: 503 });
+  const configuredProvider = (process.env.PAYMENT_PROVIDER_CODE || "").trim().toLowerCase();
+  if (!secret || !configuredProvider) return NextResponse.json({ error: "No verified payment-provider adapter is configured." }, { status: 503 });
   const rawBody = await request.text();
-  if (rawBody.length > 64 * 1024) return NextResponse.json({ error: "Payload too large." }, { status: 413 });
-  if (!validSignature(rawBody, request.headers.get("x-payment-signature") || "", secret)) {
-    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
-  }
-
+  if (Buffer.byteLength(rawBody, "utf8") > 64 * 1024) return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+  if (!validSignature(rawBody, request.headers.get("x-payment-signature") || "", secret)) return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   let event: PaymentEvent;
-  try { event = JSON.parse(rawBody) as PaymentEvent; }
-  catch { return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 }); }
+  try { event = JSON.parse(rawBody) as PaymentEvent; } catch { return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 }); }
 
   const eventId = typeof event.eventId === "string" ? event.eventId.trim() : "";
   const eventType = typeof event.eventType === "string" ? event.eventType.trim().toLowerCase() : "";
   const orderRef = typeof event.orderRef === "string" ? event.orderRef.trim() : "";
   const transactionId = typeof event.transactionId === "string" ? event.transactionId.trim() : "";
+  const providerCode = typeof event.providerCode === "string" ? event.providerCode.trim().toLowerCase() : "";
+  const merchantAccountId = typeof event.merchantAccountId === "string" ? event.merchantAccountId.trim() : "";
   const amountMinor = event.amountMinor;
   const currency = typeof event.currency === "string" ? event.currency.toUpperCase() : "";
-  const providerCode = (process.env.PAYMENT_PROVIDER_CODE || "configured_psp").toLowerCase();
-
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(eventId) || !/^[A-Za-z0-9_-]{4,80}$/.test(orderRef) ||
       !Number.isSafeInteger(amountMinor) || Number(amountMinor) < 1 || currency !== "INR" ||
-      !["payment.succeeded", "payment.failed", "payment.pending"].includes(eventType) ||
+      !["payment.succeeded","payment.failed","payment.pending"].includes(eventType) ||
+      !/^[a-z0-9_-]{2,64}$/.test(providerCode) || !merchantAccountId || merchantAccountId.length > 128 ||
       (eventType === "payment.succeeded" && !transactionId)) {
     return NextResponse.json({ error: "Webhook fields are missing or invalid." }, { status: 400 });
   }
+  if (providerCode !== configuredProvider) return NextResponse.json({ error: "Webhook provider mismatch." }, { status: 403 });
 
   try {
     const db = getTurso();
-    const orderResult = await db.execute({
-      sql: `SELECT o.id, o.merchant_uid, o.amount_minor, o.currency, o.status, p.id AS payment_link_id
-            FROM payment_orders o JOIN payment_links p ON p.id = o.id
-            WHERE o.provider_order_id = ? AND p.order_ref = ? LIMIT 1`,
+    const found = await db.execute({
+      sql: `SELECT o.id,o.merchant_uid,o.amount_minor,o.currency,o.status,o.provider_code,o.provider_account_id,o.expires_at,p.expires_at AS link_expires_at
+            FROM payment_orders o JOIN payment_links p ON p.id=o.id
+            WHERE o.provider_order_id=? AND p.order_ref=? LIMIT 1`,
       args: [orderRef, orderRef]
     });
-    const order = orderResult.rows[0];
+    const order = found.rows[0];
     if (!order) return NextResponse.json({ error: "Order reference not found." }, { status: 404 });
-    if (Number(order.amount_minor) !== Number(amountMinor) || String(order.currency) !== currency) {
-      return NextResponse.json({ error: "Webhook amount or currency does not match the order." }, { status: 409 });
+    if (String(order.provider_code).toLowerCase() !== providerCode || !order.provider_account_id || String(order.provider_account_id) !== merchantAccountId) {
+      await recordAuditEvent(String(order.merchant_uid), "provider-webhook", "payment.webhook_mismatch", { orderRef, providerCode, merchantAccountId });
+      return NextResponse.json({ error: "Provider or merchant account does not match the assigned order." }, { status: 403 });
     }
-
+    if (Number(order.amount_minor) !== Number(amountMinor) || String(order.currency) !== currency) {
+      await recordAuditEvent(String(order.merchant_uid), "provider-webhook", "payment.webhook_amount_mismatch", { orderRef, providerCode });
+      return NextResponse.json({ error: "Webhook amount or currency mismatch." }, { status: 409 });
+    }
     const tx = await db.transaction("write");
     try {
       const inserted = await tx.execute({
-        sql: "INSERT OR IGNORE INTO payment_reconciliation_events (provider_code, provider_event_id, order_ref, event_type) VALUES (?, ?, ?, ?)",
-        args: [providerCode, eventId, orderRef, eventType]
+        sql: "INSERT OR IGNORE INTO payment_reconciliation_events (provider_code,provider_event_id,order_ref,event_type) VALUES (?,?,?,?)",
+        args: [providerCode,eventId,orderRef,eventType]
       });
-      if (Number(inserted.rowsAffected) === 0) {
-        await tx.commit();
-        return NextResponse.json({ ok: true, duplicate: true });
-      }
-      if (String(order.status) !== "paid") {
-        const nextStatus = eventType === "payment.succeeded" ? "paid" : eventType === "payment.failed" ? "failed" : "pending";
+      if (!Number(inserted.rowsAffected)) { await tx.commit(); return NextResponse.json({ ok: true, duplicate: true }); }
+      if (eventType === "payment.succeeded") {
+        const expiry = Date.parse(String(order.expires_at || order.link_expires_at || ""));
+        const late = !Number.isFinite(expiry) || expiry <= Date.now();
         const now = new Date().toISOString();
-        await tx.execute({
-          sql: "UPDATE payment_orders SET status = ?, provider_code = ?, updated_at = ? WHERE id = ? AND status != 'paid'",
-          args: [nextStatus, providerCode, now, String(order.id)]
-        });
-        await tx.execute({
-          sql: `UPDATE payment_links
-                SET payment_status = ?, provider_transaction_id = CASE WHEN ? = 'paid' THEN ? ELSE provider_transaction_id END,
-                    paid_at = CASE WHEN ? = 'paid' THEN ? ELSE paid_at END,
-                    last_reconciled_at = ?, updated_at = ?
-                WHERE id = ? AND payment_status != 'paid'`,
-          args: [nextStatus, nextStatus, transactionId || null, nextStatus, now, now, now, String(order.payment_link_id)]
-        });
-        if (eventType !== "payment.pending") {
-          await tx.execute({
-            sql: `INSERT OR IGNORE INTO transactions
-              (id, merchant_uid, order_id, provider_transaction_id, amount_minor, currency, status, provider_payload_json)
-              VALUES (?, ?, ?, ?, ?, 'INR', ?, ?)`,
-            args: [randomUUID(), String(order.merchant_uid), String(order.id), transactionId || null,
-              Number(order.amount_minor), nextStatus, JSON.stringify({ providerCode, eventId, eventType })]
-          });
-        }
+        await tx.execute({ sql: "UPDATE payment_links SET payment_status='needs_review',last_reconciled_at=?,updated_at=? WHERE id=? AND payment_status NOT IN ('paid','refunded')", args: [now,now,String(order.id)] });
+        await tx.execute({ sql: "UPDATE payment_orders SET status='needs_review',updated_at=? WHERE id=? AND status NOT IN ('paid','refunded')", args: [now,String(order.id)] });
+        await tx.commit();
+        await recordAuditEvent(String(order.merchant_uid), "provider-webhook", late ? "payment.late_success_signal_review" : "payment.success_signal_review", { orderRef,providerCode,eventId,transactionId,requiresIndependentStatusCheck:true });
+        return NextResponse.json({ ok:true,status:"needs_review",late,paid:false }, { status:202 });
       }
       await tx.commit();
-      return NextResponse.json({ ok: true, reconciled: true });
-    } catch (error) {
-      await tx.rollback().catch(() => undefined);
-      throw error;
-    }
+      return NextResponse.json({ ok:true,recorded:true,paid:false }, { status:202 });
+    } catch (error) { await tx.rollback().catch(() => undefined); throw error; }
   } catch (error) {
-    console.error("Payment webhook reconciliation failed:", error);
-    return NextResponse.json({ error: "Could not reconcile payment event." }, { status: 500 });
+    console.error("Payment webhook review intake failed:", error);
+    return NextResponse.json({ error: "Could not record payment event." }, { status: 500 });
   }
 }
