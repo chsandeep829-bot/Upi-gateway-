@@ -4,7 +4,7 @@ type WebhookDb = DbExecutor & {
   transaction(mode: "write"): Promise<DbExecutor & { commit(): Promise<void>; rollback(): Promise<void> }>;
 };
 
-type Dependencies = { secret?: string; providerCode?: string; db: WebhookDb };
+type Dependencies = { secret?: string; providerCode?: string; db: WebhookDb | (() => WebhookDb) };
 
 function json(body: Record<string, unknown>, status: number) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -57,10 +57,11 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
   }
   if (providerCode !== configuredProvider) return json({ error: "Provider mismatch" }, 403);
 
-  const duplicate = await deps.db.execute({ sql: "SELECT event_id FROM webhook_events WHERE event_id = ? LIMIT 1", args: [eventId] });
+  const db = typeof deps.db === "function" ? deps.db() : deps.db;
+  const duplicate = await db.execute({ sql: "SELECT event_id FROM webhook_events WHERE event_id = ? LIMIT 1", args: [eventId] });
   if (duplicate.rows.length) return json({ accepted: true, duplicate: true, paid: false }, 200);
 
-  const found = await deps.db.execute({
+  const found = await db.execute({
     sql: `SELECT o.id, o.merchant_uid, o.amount_minor, o.currency, COALESCE(o.webhook_provider_code,o.provider_code) AS provider_code,
                  o.provider_account_id, o.status, p.payment_status
           FROM payment_orders o LEFT JOIN payment_links p ON p.id = o.id
@@ -76,7 +77,7 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
   }
 
   const now = new Date().toISOString();
-  const tx = await deps.db.transaction("write");
+  const tx = await db.transaction("write");
   try {
     const inserted = await tx.execute({
       sql: `INSERT OR IGNORE INTO webhook_events
@@ -100,8 +101,10 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
       });
       await tx.execute({
         sql: `UPDATE payment_links SET payment_status='needs_review',last_reconciled_at=?,updated_at=?
-              WHERE id=? AND payment_status NOT IN ('paid','refunded')`,
-        args: [now, now, String(order.id)]
+              WHERE id=? AND payment_status NOT IN ('paid','refunded')
+                AND EXISTS (SELECT 1 FROM payment_orders WHERE id=? AND status NOT IN ('paid','refunded')
+                  AND reconciliation_status NOT IN ('operator_approved','operator_rejected'))`,
+        args: [now, now, String(order.id), String(order.id)]
       });
     }
     await tx.execute({
