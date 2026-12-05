@@ -94,12 +94,15 @@ export async function POST(request: Request) {
     }
 
     const merchant = await getTurso().execute({
-      sql: "SELECT public_merchant_id, payment_merchant_name FROM merchants WHERE uid = ? LIMIT 1",
+      sql: "SELECT public_merchant_id, payment_merchant_name, upi_id FROM merchants WHERE uid = ? LIMIT 1",
       args: [identity.uid]
     });
     const profile = merchant.rows[0];
     if (!profile || !String(profile.payment_merchant_name || "").trim()) {
       return NextResponse.json({ error: "Set your merchant display name before creating a payment link." }, { status: 409 });
+    }
+    if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(String(profile.upi_id || "").trim())) {
+      return NextResponse.json({ error: "Add a valid merchant UPI ID in UPI Details before creating a payment link." }, { status: 409 });
     }
 
     const token = randomBytes(32).toString("base64url");
