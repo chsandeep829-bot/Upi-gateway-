@@ -61,7 +61,7 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
   if (duplicate.rows.length) return json({ accepted: true, duplicate: true, paid: false }, 200);
 
   const found = await deps.db.execute({
-    sql: `SELECT o.id, o.merchant_uid, o.amount_minor, o.currency, o.provider_code,
+    sql: `SELECT o.id, o.merchant_uid, o.amount_minor, o.currency, COALESCE(o.webhook_provider_code,o.provider_code) AS provider_code,
                  o.provider_account_id, o.status, p.payment_status
           FROM payment_orders o LEFT JOIN payment_links p ON p.id = o.id
           WHERE o.provider_order_id = ? LIMIT 1`,
