@@ -21,7 +21,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "links" | "docs"; onTabChange: (tab: "keys" | "links" | "docs") => void }) {
+export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "webhooks" | "links" | "docs"; onTabChange: (tab: "keys" | "webhooks" | "links" | "docs") => void }) {
   const [keys,setKeys]=useState<ApiKey[]>([]);
   const [assets,setAssets]=useState<Asset[]>([]);
   const [transactions,setTransactions]=useState<Transaction[]>([]);
@@ -37,24 +37,24 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [busy,setBusy]=useState(false);
   const [refreshing,setRefreshing]=useState(false);
   const [lastRefreshed,setLastRefreshed]=useState<Date|null>(null);
-  const [tab,setTab]=useState<"keys"|"links"|"docs">(activeTab);
-  useEffect(()=>{setTab(activeTab);},[activeTab]);
-  function selectTab(next:"keys"|"links"|"docs"){setTab(next);onTabChange(next);}
+  const [tab,setTab]=useState<"keys"|"docs"|"links">(activeTab==="docs"?"docs":section==="operations"?"links":"keys");
+  useEffect(()=>{setTab(activeTab==="docs"?"docs":section==="operations"?"links":"keys");},[activeTab,section]);
+  function selectTab(next:"keys"|"docs"|"links"){setTab(next);onTabChange(next);}
 
   const refresh=useCallback(async()=>{
     setRefreshing(true);
     try{
-      const [keyData,assetData,transactionData,auditData]=await Promise.all([
-        api<{keys:ApiKey[]}>("/api/merchant/api-keys"),
-        api<{assets:Asset[]}>("/api/storage/assets"),
-        api<{transactions:Transaction[];pagination?:{total:number}}>("/api/merchant/transactions?limit=10"),
-        api<{events:AuditEvent[]}>("/api/merchant/audit?limit=10")
-      ]);
-      setKeys(keyData.keys||[]);setAssets(assetData.assets||[]);
-      setTransactions(transactionData.transactions||[]);setTransactionTotal(transactionData.pagination?.total??transactionData.transactions.length);
-      setAuditEvents(auditData.events||[]);setLastRefreshed(new Date());setError("");
+      const requests:Promise<unknown>[]=[api<{keys:ApiKey[]}>("/api/merchant/api-keys")];
+      if(section==="operations") requests.push(api<{assets:Asset[]}>("/api/storage/assets"),api<{transactions:Transaction[];pagination?:{total:number}}>("/api/merchant/transactions?limit=10"),api<{events:AuditEvent[]}>("/api/merchant/audit?limit=10"));
+      const [keyData,assetData,transactionData,auditData]=await Promise.all(requests) as [{keys:ApiKey[]},{assets:Asset[]},{transactions:Transaction[];pagination?:{total:number}},{events:AuditEvent[]}];
+      setKeys(keyData.keys||[]);
+      if(section==="operations"){
+        setAssets(assetData.assets||[]);setTransactions(transactionData.transactions||[]);setTransactionTotal(transactionData.pagination?.total??transactionData.transactions.length);
+        setAuditEvents(auditData.events||[]);
+      }
+      setLastRefreshed(new Date());setError("");
     }finally{setRefreshing(false);}
-  },[]);
+  },[section]);
   useEffect(()=>{refresh().catch(e=>setError(e instanceof Error?e.message:"Could not load merchant tools."));},[refresh]);
 
   async function perform(action:()=>Promise<void>){
@@ -91,11 +91,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   }
 
   return <section className="tools-panel" id="integration-management">
-    <div className="tools-heading"><div><div className="eyebrow">{section==="api"?"DEVELOPER CENTRE":"PAYMENT OPERATIONS"}</div><h2>{section==="api"?"API & Docs":"Operations tools"}</h2><p>{section==="api"?"Manage API keys and read the integration guide.":"Manage payment links, transaction records and private merchant files."}</p>{lastRefreshed&&<span className="refresh-meta">Updated {lastRefreshed.toLocaleTimeString()}</span>}</div><button className="refresh-button" type="button" onClick={()=>refresh().catch(e=>setError(e instanceof Error?e.message:"Could not refresh."))} disabled={refreshing||busy}><RefreshCw size={16} className={refreshing?"spin":""}/><span>{refreshing?"Refreshing":"Refresh"}</span></button></div>
-    {section==="api"?<div className="tools-tabs">
-      <button className={tab==="keys"?"active":""} onClick={()=>selectTab("keys")}><KeyRound size={15}/> API keys</button>
-      <button className={tab==="docs"?"active":""} onClick={()=>selectTab("docs")}><BookOpen size={15}/> Integration docs</button>
-    </div>:<div className="tools-tabs"><button className="active" onClick={()=>selectTab("links")}><Link2 size={15}/> Payment links</button></div>}
+    <div className="tools-heading"><div><div className="eyebrow">{section==="api"?"DEVELOPER CENTRE":"PAYMENT OPERATIONS"}</div><h2>{section==="api"?"API & Docs":"Operations tools"}</h2><p>{section==="api"?"Manage API keys and read integration documentation.":"Manage payment links, transaction records and private merchant files."}</p>{lastRefreshed&&<span className="refresh-meta">Updated {lastRefreshed.toLocaleTimeString()}</span>}</div><button className="refresh-button" type="button" onClick={()=>refresh().catch(e=>setError(e instanceof Error?e.message:"Could not refresh."))} disabled={refreshing||busy}><RefreshCw size={16} className={refreshing?"spin":""}/><span>{refreshing?"Refreshing":"Refresh"}</span></button></div>
+    {section==="api"?<div className="tools-tabs"><button className={tab==="keys"?"active":""} onClick={()=>selectTab("keys")}><KeyRound size={15}/> API keys</button><button className={tab==="docs"?"active":""} onClick={()=>selectTab("docs")}><BookOpen size={15}/> Integration docs</button></div>:<div className="tools-tabs"><button className="active" onClick={()=>selectTab("links")}><Link2 size={15}/> Payment links</button></div>}
     {error&&<p className="tool-error" role="alert">{error}</p>}
     {notice&&<p className="tool-notice" role="status">{notice}</p>}
     {oneTimeSecret&&<div className="secret-once"><strong>Copy this secret now</strong><code>{oneTimeSecret}</code><button onClick={()=>navigator.clipboard.writeText(oneTimeSecret)}><Copy size={14}/> Copy secret</button></div>}
