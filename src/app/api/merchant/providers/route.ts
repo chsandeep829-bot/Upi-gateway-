@@ -43,6 +43,7 @@ export async function PUT(request: Request) {
     const upiId = typeof credentials.upiId === "string" ? credentials.upiId.trim().toLowerCase() : "";
     const merchantId = typeof credentials.merchantId === "string" ? credentials.merchantId.trim().slice(0, 120) : "";
     if (!businessName) throw new Error("Business name is required.");
+    if (!merchantId || merchantId.length < 2) throw new Error("Merchant ID is required.");
     if (!/^[\w.-]{2,256}@[\w.-]{2,64}$/.test(upiId)) throw new Error("Enter a valid merchant UPI ID.");
     const serialized = JSON.stringify({ businessName, merchantId, upiId });
     const ciphertext = encryptSecret(serialized);
