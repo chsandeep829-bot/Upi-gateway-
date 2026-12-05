@@ -31,6 +31,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [selectedFile,setSelectedFile]=useState<File|null>(null);
   const [label,setLabel]=useState("Server integration");
+  const [keyMode,setKeyMode]=useState<"test"|"live">("test");
   const [oneTimeSecret,setOneTimeSecret]=useState("");
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
@@ -69,7 +70,7 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     finally{setBusy(false);}
   }
   async function createKey(){
-    await perform(async()=>{const result=await api<{secret:string;warning:string}>("/api/merchant/api-keys","POST",{label});setOneTimeSecret(result.secret);setNotice(result.warning);});
+    await perform(async()=>{const result=await api<{secret:string;warning:string}>("/api/merchant/api-keys","POST",{label,mode:keyMode});setOneTimeSecret(result.secret);setNotice(result.warning);});
   }
   async function uploadAsset(){
     if(!selectedFile)return;
@@ -102,8 +103,8 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     {notice&&<p className="tool-notice" role="status">{notice}</p>}
     {oneTimeSecret&&<div className="secret-once"><strong>Copy this secret now</strong><code>{oneTimeSecret}</code><button onClick={()=>navigator.clipboard.writeText(oneTimeSecret)}><Copy size={14}/> Copy secret</button></div>}
     {section==="api"&&tab==="keys"&&<div className="tool-content">
-      <div className="inline-create"><input value={label} onChange={e=>setLabel(e.target.value)} maxLength={60} placeholder="Key label"/><button disabled={busy||label.trim().length<2} onClick={createKey}><Plus size={15}/> Create key</button></div>
-      {keys.length===0?<p className="empty-state">No API keys yet. Create one for your server integration.</p>:keys.map(key=><div className="tool-row" key={key.id}><div><strong>{key.label}</strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={()=>perform(async()=>{await api("/api/merchant/api-keys","DELETE",{id:key.id});})}><Trash2 size={15}/> Revoke</button></div>)}
+      <div className="inline-create"><input value={label} onChange={e=>setLabel(e.target.value)} maxLength={60} placeholder="Key label"/><select value={keyMode} onChange={e=>setKeyMode(e.target.value as "test"|"live")} aria-label="API key environment"><option value="test">Test key</option><option value="live">Live UPI key</option></select><button disabled={busy||label.trim().length<2} onClick={createKey}><Plus size={15}/> Create {keyMode} key</button></div>
+      {keys.length===0?<p className="empty-state">No API keys yet. Create one for your server integration.</p>:keys.map(key=><div className="tool-row" key={key.id}><div><strong>{key.label} <span className="api-key-mode">{key.key_prefix.startsWith("UPI_GATEWAY_LIVE_")?"LIVE":"TEST"}</span></strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={()=>perform(async()=>{await api("/api/merchant/api-keys","DELETE",{id:key.id});})}><Trash2 size={15}/> Revoke</button></div>)}
     </div>}
     {section==="api"&&tab==="docs"&&<ApiDocumentation/>}
     {section==="operations"&&<PaymentLinks/>}
