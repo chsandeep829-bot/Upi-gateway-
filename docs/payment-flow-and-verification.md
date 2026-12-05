@@ -1,40 +1,49 @@
-# Payment flow and verification boundary
+# UPI checkout, webhook verification and reconciliation
 
-## Current checkout mode: direct UPI handoff
+## Checkout behaviour
+- The authenticated merchant creates a payment link. The amount is persisted in Turso as integer paise; checkout reads that server-stored amount and builds the UPI parameters.
+- Checkout shows the unique order reference in the UPI `tr` field, formatted INR amount, app launch options and an optional QR code.
+- Web browsers cannot reliably enumerate installed Android apps. The system UPI link delegates app selection to Android; app-specific intent URLs are best-effort only. A native Android wrapper needs Android package visibility declarations and native intent resolution.
+- Android native wrapper manifest package visibility example:
+```xml
+<queries>
+  <intent>
+    <action android:name="android.intent.action.VIEW" />
+    <data android:scheme="upi" android:host="pay" />
+  </intent>
+</queries>
+```
+  The native layer can query activities for an `ACTION_VIEW` intent with `upi://pay`, present installed handlers, and launch the selected handler. This Next.js web repository does not contain a native Android application/manifest.
+- The QR encodes the same UPI URI. It is a payment initiation aid, not proof of payment.
 
-A merchant payment link builds a standard `upi://pay` URI using the merchant's configured UPI ID, display name, fixed INR amount and order reference. The checkout exposes that URI through an **Open UPI app** link and a QR code containing the same URI.
+## Order creation and status
+- Payment-link creation inserts a matching `payment_orders` row in the same Turso transaction. Order ID and reference are generated server-side. Migration 0019 backfills order records for existing payment links.
+- Public checkout status is read-only and keyed by the high-entropy checkout token. Client callbacks never change payment state.
+- Merchant reconciliation is available at `GET /api/merchant/reconciliation` with Firebase bearer authentication. Optional filters: `status=pending|paid|failed`, `limit=1..100`.
+- Checkout polls `GET /api/checkout/{token}/status`; only a verified provider webhook changes an order to paid or failed.
 
-This is a direct handoff from the customer's device to a UPI app. If the customer authorizes a transfer, the transfer is addressed to the merchant's configured UPI ID. This platform does not act as a payment aggregator, collect or pool customer funds, hold funds, or settle funds.
+## Signed webhook adapter contract
+Endpoint: `POST /api/webhooks/payments`
 
-The direct handoff does not tell this server whether the customer completed the transfer or whether the merchant received the credit. The order must remain pending.
+Header: `X-Payment-Signature: sha256=<lowercase hex HMAC-SHA256>`
 
-## Verification boundary
+The signature is HMAC-SHA256 over the exact raw request body using `PAYMENT_WEBHOOK_SECRET`. Example JSON:
+```json
+{
+  "eventId": "provider-event-unique-id",
+  "eventType": "payment.succeeded",
+  "orderRef": "UPI-ABC1234567",
+  "amountMinor": 12500,
+  "currency": "INR",
+  "transactionId": "provider-transaction-id"
+}
+```
+Supported events: `payment.succeeded`, `payment.failed`, `payment.pending`. Success requires a provider transaction ID. The handler validates signature, event ID, order reference, exact paise amount and INR currency; duplicate events are idempotent. Paid orders cannot be downgraded by later failure/pending events.
 
-The following are not settlement proof and must never mark an order as paid:
+**Production limitation:** This is a generic signed-webhook adapter contract, not a live integration with a named PSP. Before production, implement the selected provider's official signature verification/canonicalization, event schema and server-side order/status API as required. Do not assume a provider can emit this exact payload. Raw UPI intents and QR codes do not provide trusted settlement confirmation. UPI apps may apply NPCI/PSP risk checks to unverified merchant VPA/intent requests.
 
-- returning to the website from a UPI app;
-- a customer statement or screenshot;
-- a browser redirect or app callback;
-- a customer-entered transaction reference.
-
-Without an authorized, independently verifiable bank or payment-provider source, the order remains pending.
-
-## Requirements for a future provider integration
-
-A future integration must use a provider/bank interface the merchant is authorized to use. Server-side verification must cover:
-
-- provider signature against the raw webhook body;
-- timestamp/replay protection and idempotency;
-- merchant/account identity;
-- provider order and payment identifiers;
-- exact amount and currency;
-- a final successful/captured/settled state as defined by that provider.
-
-Only a verified server-side provider result may mark an order paid. Secrets must remain server-side and must never be committed or exposed to browser code. Provider onboarding and applicable payment-system rules must be completed by the eligible business representative before live use.
-
-## Current implementation contract
-
-- Direct UPI intent and matching QR are available for active merchant payment links.
-- The test-order API remains a separate non-payment adapter and always reports `paymentInitiated: false`.
-- Provider credentials saved in **Connect Merchant** are encrypted and remain pending until a provider-specific adapter is implemented and tested.
-- No payment is automatically marked paid by a client-side action.
+## Environment placeholders
+- `MERCHANT_UPI_VPA`, `MERCHANT_NAME`: optional defaults; authenticated merchant profile remains authoritative for a payment link.
+- `PAYMENT_PROVIDER_CODE`: provider adapter identifier.
+- `PAYMENT_GATEWAY_BASE_URL`, `PAYMENT_STATUS_ENDPOINT`: placeholders for provider-specific server adapter.
+- `PAYMENT_WEBHOOK_SECRET`: server-only webhook secret. Store it in deployment secrets, never in Git or client code.

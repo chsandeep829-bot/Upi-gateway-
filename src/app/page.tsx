@@ -11,6 +11,7 @@ import DashboardSnapshot from "@/components/dashboard-snapshot";
 import PaymentButtonBuilder from "@/components/payment-button-builder";
 import ConnectMerchant from "@/components/connect-merchant";
 import SubscriptionPlans from "@/components/subscription-plans";
+import OrderReconciliation from "@/components/order-reconciliation";
 
 type AuthMode = "login" | "register";
 type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant";
@@ -161,6 +162,7 @@ export default function Home() {
               <div className="hero-visual"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-phone"><div className="phone-speaker"/><CreditCard size={30}/><strong>Merchant</strong><span>Provider connections</span><small>Secure workspace</small></div><div className="hero-float"><CheckCircle2 size={17}/><span>Activity monitor</span></div></div>
             </div>
             <DashboardSnapshot />
+            <OrderReconciliation />
             <SubscriptionPlans />
             <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
             <div className="home-shortcuts">
