@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     await ensureMerchantRecord({ uid: identity.uid, email: identity.email, name: identity.name });
     const result = await getTurso().execute({
       sql: `SELECT id, token_ciphertext, order_ref, amount_minor, currency, customer_name, description,
-                   status, verification_status, gateway_order_id, gateway_amount_minor, gateway_utr, gateway_paid_at, expires_at, created_at
+                   status, expires_at, created_at
             FROM payment_links WHERE merchant_uid = ? ORDER BY created_at DESC LIMIT 100`,
       args: [identity.uid]
     });
@@ -61,12 +61,6 @@ export async function GET(request: Request) {
         customerName: String(row.customer_name || ""),
         description: String(row.description || ""),
         status,
-        verificationStatus: String(row.verification_status || "PENDING"),
-        provider: row.gateway_order_id ? "mivopay" : null,
-        providerOrderId: row.gateway_order_id ? String(row.gateway_order_id) : null,
-        paidAmountMinor: row.gateway_amount_minor == null ? null : Number(row.gateway_amount_minor),
-        utr: row.gateway_utr ? String(row.gateway_utr) : null,
-        paidAt: row.gateway_paid_at == null ? null : Number(row.gateway_paid_at),
         expiresAt: String(row.expires_at),
         createdAt: String(row.created_at)
       };
@@ -83,8 +77,8 @@ export async function POST(request: Request) {
       amountMinor?: unknown; customerName?: unknown; description?: unknown; expiresAt?: unknown;
     };
     if (typeof body.amountMinor !== "number" || !Number.isSafeInteger(body.amountMinor) ||
-        body.amountMinor < 100 || body.amountMinor > 10000000) {
-      return NextResponse.json({ error: "MivoPay supports payment amounts from ₹1 to ₹1,00,000." }, { status: 400 });
+        body.amountMinor < 100 || body.amountMinor > 100000000) {
+      return NextResponse.json({ error: "Enter an amount from ₹1 to ₹10,00,000." }, { status: 400 });
     }
     const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -100,12 +94,15 @@ export async function POST(request: Request) {
     }
 
     const merchant = await getTurso().execute({
-      sql: "SELECT public_merchant_id, payment_merchant_name FROM merchants WHERE uid = ? LIMIT 1",
+      sql: "SELECT public_merchant_id, payment_merchant_name, upi_id FROM merchants WHERE uid = ? LIMIT 1",
       args: [identity.uid]
     });
     const profile = merchant.rows[0];
     if (!profile || !String(profile.payment_merchant_name || "").trim()) {
       return NextResponse.json({ error: "Set your merchant display name before creating a payment link." }, { status: 409 });
+    }
+    if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(String(profile.upi_id || "").trim())) {
+      return NextResponse.json({ error: "Add a valid merchant UPI ID in UPI Details before creating a payment link." }, { status: 409 });
     }
 
     const token = randomBytes(32).toString("base64url");
@@ -145,7 +142,7 @@ export async function POST(request: Request) {
       link: {
         id, orderRef, url: `${appOrigin(request)}/checkout/${token}`,
         amountMinor: body.amountMinor, currency: "INR", customerName, description,
-        status: "active", verificationStatus: "PENDING", expiresAt: expiresAt.toISOString()
+        status: "active", expiresAt: expiresAt.toISOString()
       },
       mode: "instructions_only",
       paymentInitiated: false

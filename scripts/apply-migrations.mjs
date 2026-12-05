@@ -35,7 +35,9 @@ try {
     "0013_free_plan_usage.sql",
     "014_notification_test_events.sql",
     "0011_macrodroid_integration.sql",
-    "0015_mivopay_provider.sql"
+    "0015_mivopay_provider.sql",
+    "0016_remove_mivopay_checkout.sql",
+    "0017_remove_notification_features.sql"
   ];
 
   for (const filename of migrations) {
