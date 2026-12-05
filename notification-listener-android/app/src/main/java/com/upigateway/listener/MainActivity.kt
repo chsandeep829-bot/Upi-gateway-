@@ -99,36 +99,30 @@ class MainActivity : Activity() {
         root.addView(text("Choose which apps this device monitors. Notification content stays on your phone. SMS sharing is manual and always reviewed in your SMS app.", 15, false, muted))
         space(20)
 
-        if (prefs.getString("device_token", null).isNullOrBlank()) {
+        if (SecureSettings.get(this, "gateway_device_token").isNullOrBlank()) {
             card {
-                addView(text("CONNECT TO UPI GATEWAY", 11, true, cyan))
+                addView(text("CONNECT YOUR PHONE", 11, true, cyan))
                 space(8)
-                val pendingCode = prefs.getString("pending_pair_code", null)
-                if (pendingCode.isNullOrBlank()) {
-                    addView(text("Generate a one-time 8-digit code on this Android device, then enter it in your signed-in UPI Gateway dashboard.", 14, false, muted))
-                    space(12)
-                    actionButton("Generate 8-digit connection code", true) { createDevicePairingCode() }
-                } else {
-                    addView(text("Your one-time connection code", 13, true, muted))
-                    space(6)
-                    addView(text(pendingCode, 34, true, white))
-                    space(8)
-                    addView(text("Enter this code in Dashboard → Connect App. It expires in 5 minutes and can be used once.", 13, false, muted))
-                    space(12)
-                    actionButton("Check connection", true) { checkDevicePairingStatus() }
-                    space(7)
-                    actionButton("Generate a new code", false) { createDevicePairingCode() }
-                }
+                addView(text("Use the device token generated in UPI Gateway → Connect Merchant → MacroDroid. Paste it here once; it is encrypted on this phone.", 14, false, muted))
+                space(12)
+                actionButton("Connect to UPI Gateway", true) { configureGatewayToken() }
             }
         } else {
             card {
                 addView(text("GATEWAY CONNECTION", 11, true, cyan))
                 space(8)
-                addView(text("Connected successfully", 18, true, white))
+                addView(text("Device token saved securely", 18, true, white))
                 space(5)
-                addView(text("This device is paired. Event metadata syncs to your dashboard. A narrowly detected incoming amount may be sent to your configured Telegram destination as unverified.", 13, false, muted))
+                addView(text("Selected app notifications are forwarded to your Payment Verification panel. Alerts remain unverified and never automatically mark an order paid.", 13, false, muted))
                 space(10)
-                actionButton("Disconnect from gateway", false) { disconnectGateway() }
+                actionButton("Send connection test", true) { sendTestEventToWebsite() }
+                space(8)
+                actionButton("Change connection token", false) { configureGatewayToken() }
+                space(8)
+                actionButton("Disconnect device", false) {
+                    SecureSettings.put(this@MainActivity, "gateway_device_token", "")
+                    render()
+                }
             }
         }
         space(14)
@@ -146,14 +140,14 @@ class MainActivity : Activity() {
             }
             space(8)
             actionButton("Send test notification", false) { sendTestNotification() }
-            if (!prefs.getString("device_token", null).isNullOrBlank()) {
+            if (!SecureSettings.get(this, "gateway_device_token").isNullOrBlank()) {
                 space(8)
                 actionButton("Send test to website", true) { sendTestEventToWebsite() }
                 space(5)
-                addView(text("Sends a clearly labelled TEST_NOTIFICATION event to your paired UroRelay dashboard. It is never a payment.", 12, false, muted))
+                addView(text("Sends a test event to your UPI Gateway connection. It is never a payment.", 12, false, muted))
             } else {
                 space(5)
-                addView(text("The local test alert stays on this phone. Pair with UroRelay to enable the website delivery test.", 12, false, muted))
+                addView(text("Connect your gateway token to enable the website delivery test.", 12, false, muted))
             }
         }
         space(14)
@@ -269,37 +263,40 @@ class MainActivity : Activity() {
 
 
     private fun sendTestEventToWebsite() {
-        val token = prefs.getString("device_token", null)
+        val token = SecureSettings.get(this, "gateway_device_token")
         if (token.isNullOrBlank()) {
-            Toast.makeText(this, "Connect this device to UroRelay first.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Connect your UPI Gateway device token first.", Toast.LENGTH_LONG).show()
             return
         }
-        Toast.makeText(this, "Sending test event to UroRelay…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Testing UPI Gateway connection…", Toast.LENGTH_SHORT).show()
         Executors.newSingleThreadExecutor().execute {
-            var message = "Test event sent to UroRelay. Refresh Operations → Android notification events."
-            var success = false
+            var message = "Connection test accepted by UPI Gateway."
             try {
-                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/test").openConnection() as HttpURLConnection)
+                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/macrodroid/notification").openConnection() as HttpURLConnection)
                 try {
                     connection.requestMethod = "POST"
                     connection.connectTimeout = 12000
                     connection.readTimeout = 12000
                     connection.doOutput = true
-                    connection.setRequestProperty("Authorization", "Device " + token)
+                    connection.setRequestProperty("Authorization", "Bearer " + token)
                     connection.setRequestProperty("Content-Type", "application/json")
-                    connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+                    val payload = JSONObject()
+                        .put("source", "test")
+                        .put("test", true)
+                        .put("app", "UPI Gateway SMS & Notification Forwarder")
+                        .put("message", "Android device connection test")
+                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                     val status = connection.responseCode
                     val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                     val json = JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
-                    success = status in 200..299 && json.optBoolean("accepted") && json.optBoolean("isTest")
-                    if (!success) message = json.optString("error", "UroRelay did not accept the test event. Check the connection and try again.")
+                    if (status !in 200..299 || !json.optBoolean("accepted")) {
+                        message = json.optString("error", "Connection failed (HTTP $status). Check the device token.")
+                    }
                 } finally { connection.disconnect() }
             } catch (error: Exception) {
-                message = error.message ?: "Could not reach UroRelay. Check your internet connection."
+                message = error.message ?: "Could not reach UPI Gateway. Check your internet connection."
             }
-            runOnUiThread {
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            }
+            runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -451,136 +448,34 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun createDevicePairingCode() {
-        val random = SecureRandom()
-        val code = String.format("%08d", random.nextInt(100_000_000))
-        val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString()
-        val tokenBytes = ByteArray(32).also { random.nextBytes(it) }
-        val deviceToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes)
-        prefs.edit().putString("device_id", deviceId).putString("pending_pair_code", code)
-            .putString("pending_device_token", deviceToken).apply()
-        Toast.makeText(this, "Registering your one-time code…", Toast.LENGTH_SHORT).show()
-        Executors.newSingleThreadExecutor().execute {
-            var failure: String? = null
-            try {
-                val connection = URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection
-                try {
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 12000
-                    connection.readTimeout = 12000
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    val payload = JSONObject().put("action", "device_create").put("code", code)
-                        .put("deviceId", deviceId).put("deviceToken", deviceToken)
-                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-                    val json = JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
-                    if (connection.responseCode !in 200..299 || !json.optBoolean("created")) failure = json.optString("error", "Could not register the pairing code.")
-                } finally { connection.disconnect() }
-            } catch (error: Exception) { failure = error.message ?: "Could not connect to the gateway." }
-            runOnUiThread {
-                if (failure != null) {
-                    prefs.edit().remove("pending_pair_code").remove("pending_device_token").apply()
-                    Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
+    private fun configureGatewayToken() {
+        val field = EditText(this).apply {
+            hint = "Paste your newly generated device token"
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(SecureSettings.get(this@MainActivity, "gateway_device_token").orEmpty())
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(field, matchWrap())
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Connect to UPI Gateway")
+            .setMessage("Generate a fresh MacroDroid connection token in your signed-in dashboard, then paste it here. The token is stored encrypted using Android Keystore. Never share it with anyone.")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save and test") { _, _ ->
+                val token = field.text.toString().trim()
+                if (!token.startsWith("md_") || token.length !in 40..200) {
+                    Toast.makeText(this, "That token format does not look valid. Generate a fresh device token in the dashboard.", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
                 }
+                SecureSettings.put(this, "gateway_device_token", token)
                 render()
+                sendTestEventToWebsite()
             }
-        }
-    }
-
-    private fun checkDevicePairingStatus() {
-        val code = prefs.getString("pending_pair_code", null) ?: return
-        val deviceId = prefs.getString("device_id", null) ?: return
-        Toast.makeText(this, "Checking connection…", Toast.LENGTH_SHORT).show()
-        Executors.newSingleThreadExecutor().execute {
-            var claimed = false
-            var failure: String? = null
-            try {
-                val connection = URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection
-                try {
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 12000
-                    connection.readTimeout = 12000
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    val payload = JSONObject().put("action", "device_status").put("code", code).put("deviceId", deviceId)
-                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-                    val json = JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
-                    claimed = connection.responseCode in 200..299 && json.optBoolean("claimed")
-                    if (connection.responseCode !in 200..299) failure = json.optString("error", "Could not check pairing status.")
-                } finally { connection.disconnect() }
-            } catch (error: Exception) { failure = error.message ?: "Could not connect to the gateway." }
-            runOnUiThread {
-                if (claimed) {
-                    val token = prefs.getString("pending_device_token", null)
-                    if (!token.isNullOrBlank()) {
-                        prefs.edit().putString("device_token", token).remove("pending_device_token")
-                            .remove("pending_pair_code").apply()
-                        syncSelectedApps()
-                        Toast.makeText(this, "Device connected successfully.", Toast.LENGTH_LONG).show()
-                    }
-                } else Toast.makeText(this, failure ?: "Not connected yet. Enter the code in your dashboard, then check again.", Toast.LENGTH_LONG).show()
-                render()
-            }
-        }
-    }
-
-    private fun disconnectGateway() {
-        val token = prefs.getString("device_token", null)
-        Executors.newSingleThreadExecutor().execute {
-            try {
-                if (!token.isNullOrBlank()) {
-                    val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/pair").openConnection() as HttpURLConnection)
-                    try {
-                        connection.requestMethod = "POST"
-                        connection.connectTimeout = 10000
-                        connection.readTimeout = 10000
-                        connection.doOutput = true
-                        connection.setRequestProperty("Authorization", "Device " + token)
-                        connection.setRequestProperty("Content-Type", "application/json")
-                        connection.outputStream.use { it.write(JSONObject().put("action", "revoke").toString().toByteArray(Charsets.UTF_8)) }
-                        connection.responseCode
-                    } finally { connection.disconnect() }
-                }
-            } catch (error: Exception) {
-                android.util.Log.w("GatewayPairing", "Remote device revocation could not be confirmed", error)
-            }
-            runOnUiThread {
-                prefs.edit().remove("device_token").remove("device_id").apply()
-                render()
-            }
-        }
-    }
-
-    private fun syncSelectedApps() {
-        val token = prefs.getString("device_token", null) ?: return
-        val deviceId = prefs.getString("device_id", null) ?: return
-        val selected = getLaunchableApps().filter { prefs.getBoolean("selected_" + it.second, false) }.map { it.second }
-        Executors.newSingleThreadExecutor().execute {
-            try {
-                val payload = JSONObject()
-                    .put("deviceId", deviceId)
-                    .put("upiPackages", JSONArray(selected))
-                    .put("providerPackages", JSONArray())
-                val connection = (URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/api/notification/sources").openConnection() as HttpURLConnection)
-                try {
-                    connection.requestMethod = "PUT"
-                    connection.connectTimeout = 12000
-                    connection.readTimeout = 12000
-                    connection.doOutput = true
-                    connection.setRequestProperty("Authorization", "Device " + token)
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                    if (connection.responseCode !in 200..299) {
-                        val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        android.util.Log.w("GatewayPairing", "Could not sync app selection: HTTP " + connection.responseCode + " " + detail)
-                    }
-                } finally { connection.disconnect() }
-            } catch (error: Exception) {
-                android.util.Log.w("GatewayPairing", "Could not sync selected apps", error)
-            }
-        }
+            .show()
     }
 
     private fun showAppChooser() {
@@ -605,7 +500,6 @@ class MainActivity : Activity() {
                 apps.forEachIndexed { i, app ->
                     prefs.edit().putBoolean("selected_" + app.second, checked[i]).apply()
                 }
-                syncSelectedApps()
                 render()
             }
             .show()
