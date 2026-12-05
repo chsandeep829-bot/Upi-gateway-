@@ -81,7 +81,7 @@ export default function MivoPayCheckout({ token }: { token: string }) {
         <>
           <div className="checkout-amount"><span>Exact amount (including gateway adjustment)</span><strong>₹{amount}</strong></div>
           {order.qrUrl && <div className="sandbox-qr-frame"><img src={order.qrUrl} width="188" height="188" alt="MivoPay UPI payment QR" referrerPolicy="no-referrer"/></div>}
-          <a className="button button-primary" href={order.payUrl} target="_blank" rel="noopener noreferrer">Open secure MivoPay checkout</a>
+          <a className="gateway-demo-button blue" style={{ display: "inline-block", textDecoration: "none", textAlign: "center" }} href={order.payUrl} target="_blank" rel="noopener noreferrer">Open secure MivoPay checkout</a>
           {order.expiresAt && <small>Payment link expiry: {new Date(order.expiresAt * 1000).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</small>}
         </>
       )}
