@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { getTurso } from "@/lib/turso";
-import SandboxQr from "./SandboxQr";
 import SandboxUpiButton from "./SandboxUpiButton";
 
 export const runtime = "nodejs";
@@ -84,9 +83,8 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
             <div className="checkout-meta-row"><span>Link expires</span><strong>{expires} IST</strong></div>
           </div>
           <div className="checkout-divider" />
-          <div className="checkout-step"><span className="checkout-step-number">2</span><span>Scan and pay using any UPI app</span></div>
-          <SandboxQr upiUri={upiUri} />
-          <SandboxUpiButton upiUri={upiUri} />
+          <div className="checkout-step"><span className="checkout-step-number">2</span><span>Pay using your UPI app</span></div>
+          <SandboxUpiButton upiUri={upiUri} upiId={upiId} amount={amount} orderRef={orderRef} />
           <div className="checkout-meta-row"><span>Pay to UPI ID</span><strong>{upiId}</strong></div>
           <div className="checkout-apps" aria-label="Supported UPI apps">
             <span className="checkout-app-chip">Google Pay</span>
@@ -96,10 +94,10 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
           </div>
           <div className="checkout-divider" />
           <div className="checkout-step"><span className="checkout-step-number">3</span><span>Wait for payment confirmation</span></div>
-          <p style={{fontSize:11,lineHeight:1.6,color:"#6b7280",margin:0}}>After paying, return to the merchant. This UPI QR does not send a bank confirmation to this website. The order stays pending until an authorized provider integration verifies the payment.</p>
+          <p style={{fontSize:11,lineHeight:1.6,color:"#6b7280",margin:0}}>After approving the payment in your UPI app, return to this page. Opening an app or copying payment details does not confirm that money was received. The order stays pending until an authorized provider integration verifies the payment.</p>
           <p style={{fontSize:10,lineHeight:1.55,color:"#9ca3af",margin:"14px 0 0"}}>Never share your UPI PIN or OTP. Enter your PIN only inside your trusted UPI app.</p>
         </div>
-        <footer className="checkout-foot"> <span aria-hidden="true">🔒</span> &nbsp; UPI intent · Merchant details</footer>
+        <footer className="checkout-foot"> <span aria-hidden="true">🔒</span> &nbsp; Direct UPI payment · Merchant details</footer>
       </section>
     </main>
   );
