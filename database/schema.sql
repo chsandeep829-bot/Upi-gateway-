@@ -40,16 +40,6 @@ CREATE TABLE IF NOT EXISTS api_keys (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
-CREATE TABLE IF NOT EXISTS webhook_endpoints (
-  id TEXT PRIMARY KEY,
-  merchant_uid TEXT NOT NULL REFERENCES merchants(uid) ON DELETE CASCADE,
-  url TEXT NOT NULL,
-  secret_ciphertext TEXT NOT NULL,
-  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-
 CREATE TABLE IF NOT EXISTS payment_orders (
   id TEXT PRIMARY KEY,
   merchant_uid TEXT NOT NULL REFERENCES merchants(uid) ON DELETE CASCADE,
@@ -87,7 +77,6 @@ CREATE TABLE IF NOT EXISTS audit_events (
 
 CREATE INDEX IF NOT EXISTS idx_provider_connections_merchant ON provider_connections(merchant_uid);
 CREATE INDEX IF NOT EXISTS idx_api_keys_merchant ON api_keys(merchant_uid);
-CREATE INDEX IF NOT EXISTS idx_webhooks_merchant ON webhook_endpoints(merchant_uid);
 CREATE INDEX IF NOT EXISTS idx_orders_merchant_created ON payment_orders(merchant_uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_transactions_merchant_created ON transactions(merchant_uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_merchant_created ON audit_events(merchant_uid, created_at);
