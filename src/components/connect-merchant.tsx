@@ -18,7 +18,7 @@ async function api<T>(method = "GET", body?: unknown): Promise<T> {
     ...(body ? { body: JSON.stringify(body) } : {})
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "MacroDroid request failed.");
+  if (!response.ok) throw new Error(data.error || "Device connection request failed.");
   return data as T;
 }
 
@@ -28,8 +28,7 @@ export default function ConnectMerchant() {
   const [upiId, setUpiId] = useState("");
   const [merchantName, setMerchantName] = useState("");
   const [secret, setSecret] = useState("");
-  const [webhookUrl, setWebhookUrl] = useState("");
-  const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -89,29 +88,23 @@ export default function ConnectMerchant() {
   async function createSecret() {
     setBusy(true); setError(""); setNotice(""); setSecret(""); setCopied(false);
     try {
-      const result = await api<{ connection: Connection; secret: string; webhookUrl: string; warning: string }>("POST", { deviceLabel: "Google Pay Android phone" });
+      const result = await api<{ connection: Connection; secret: string; warning: string }>("POST", { deviceLabel: "Android Notification Forwarder" });
       setConnection(result.connection);
       setSecret(result.secret);
-      setWebhookUrl(result.webhookUrl);
       setNotice(result.warning);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create secret."); }
     finally { setBusy(false); }
   }
 
   async function revoke() {
-    if (!window.confirm("Revoke the MacroDroid secret? Your phone will stop forwarding events until it is reconnected.")) return;
+    if (!window.confirm("Revoke this Android device token? Your phone will stop forwarding notifications until you create and add a new token.")) return;
     setBusy(true); setError(""); setNotice(""); setSecret("");
-    try { await api("DELETE"); setConnection(null); setNotice("MacroDroid secret revoked."); }
+    try { await api("DELETE"); setConnection(null); setNotice("Android device token revoked."); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not revoke secret."); }
     finally { setBusy(false); }
   }
 
-  async function copyConfiguration() {
-    if (!secret || !webhookUrl) return;
-    const value = `URL: ${webhookUrl}\nMethod: POST\nHeader: Authorization: Bearer ${secret}\nHeader: Content-Type: application/json\nBody: {"source":"google_pay","app":"{not_app_name}","package":"{not_app_package}","title":"{not_title}","notification":"{notification}","received_at":"{datetime}","device":"{device_name}"}`;
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-  }
+
 
   return <section className="profile-page connect-merchant-page">
     <div className="eyebrow">PAYMENT ALERT CONNECTIONS</div>
@@ -140,23 +133,23 @@ export default function ConnectMerchant() {
     </div>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><Smartphone size={17}/> 2. MacroDroid</strong><span>{deviceOnline ? "Live · Online" : connection ? "Connected · Waiting for device" : "Not connected"}</span></div>
-      <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Private device secret</strong><p>Generated securely, stored as a one-way hash, and shown only once. Do not share it or include it in screenshots.</p></div></div>
+      <div className="asset-heading"><strong><Smartphone size={17}/> 2. Android Notification Forwarder</strong><span>{deviceOnline ? "Live · Online" : connection ? "Connected · Waiting for device" : "Not connected"}</span></div>
+      <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Private device token</strong><p>Generate a token here, then paste it into your Android Notification Forwarder app. The server stores only a one-way hash and shows the token once. Never share it or include it in screenshots.</p></div></div>
       {connection ? <>
         <div className="tool-row"><div><strong>{connection.device_label}</strong><p>Secret prefix: <code>{connection.token_prefix}••••••••</code></p><p>Created {new Date(connection.created_at).toLocaleString()}</p></div><span className={deviceOnline ? "provider-connected" : "provider-pending"}><CheckCircle2 size={14}/> {deviceOnline ? "Live" : "Registered"}</span></div>
-        <p className="tool-help">Device status: <strong>{deviceOnline ? "Online — request received in the last 60 seconds" : "Offline / waiting — send a test request from MacroDroid"}</strong><br/>Last request: {connection.last_seen_at ? new Date(connection.last_seen_at).toLocaleString() : "No request received yet"}<br/>Last event: {connection.last_notification_at ? new Date(connection.last_notification_at).toLocaleString() : "No alert received yet"}<br/>Status refreshes automatically every 5 seconds.</p>
-        <button className="danger-button" type="button" disabled={busy} onClick={revoke}><Trash2 size={15}/> Revoke device secret</button>
+        <p className="tool-help">Device status: <strong>{deviceOnline ? "Online — request received in the last 60 seconds" : "Offline / waiting — open the Android app and test the connection"}</strong><br/>Last request: {connection.last_seen_at ? new Date(connection.last_seen_at).toLocaleString() : "No request received yet"}<br/>Last event: {connection.last_notification_at ? new Date(connection.last_notification_at).toLocaleString() : "No alert received yet"}<br/>Status refreshes automatically every 5 seconds.</p>
+        <button className="danger-button" type="button" disabled={busy} onClick={revoke}><Trash2 size={15}/> Disconnect Android device</button>
       </> : <>
-        <p className="tool-help">Connect MacroDroid on the Android phone where Google Pay notifications arrive. The UPI ID above is saved independently.</p>
-        <button className="submit-button" type="button" disabled={busy} onClick={createSecret}><KeyRound size={16}/> {busy ? "Generating…" : "Connect MacroDroid"}</button>
+        <p className="tool-help">Install the Android Notification Forwarder on the phone that receives your Google Pay or bank-app alerts. Generate a device token below, open the app, paste the token, and tap <strong>Test connection</strong>. Then grant Notification Access in Android settings and select the apps whose alerts you want to forward. The UPI ID above is saved independently.</p>
+        <button className="submit-button" type="button" disabled={busy} onClick={createSecret}><KeyRound size={16}/> {busy ? "Generating…" : "Generate Android app token"}</button>
       </>}
-      {secret && <div className="secret-once"><strong><AlertTriangle size={15}/> Copy this secret now — it cannot be displayed again</strong><code>{secret}</code><button type="button" onClick={() => navigator.clipboard.writeText(secret)}><Copy size={14}/> Copy secret</button><div className="tool-help">Webhook URL: <code>{webhookUrl}</code></div><button type="button" onClick={copyConfiguration}><Copy size={14}/> {copied ? "Configuration copied" : "Copy Google Pay forwarding configuration"}</button></div>}
-      <button className="refresh-button" type="button" disabled={busy} onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Refresh failed."))}><RefreshCw size={15}/> Refresh connection</button>
+      {secret && <div className="secret-once"><strong><AlertTriangle size={15}/> Copy this secret now — it cannot be displayed again</strong><code>{secret}</code><button type="button" onClick={() => navigator.clipboard.writeText(secret)}><Copy size={14}/> Copy secret</button><div className="tool-help">Open the Android app, paste this token, and use its built-in connection test. The app handles the secure connection automatically.</div></div>}
+      <div className="tool-help"><strong>App version:</strong> 1.8.0 · Android<br/><a href="https://github.com/chsandeep829-bot/Upi-gateway-/actions/runs/47555287098" target="_blank" rel="noreferrer" className="inline-link">Download signed Android APK from GitHub Actions</a><br/><span>Open the workflow run, then download the <code>upi-notification-listener-signed-release</code> artifact.</span></div><button className="refresh-button" type="button" disabled={busy} onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Refresh failed."))}><RefreshCw size={15}/> Refresh connection</button>
     </div>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><MessageSquareText size={17}/> Bank SMS transaction alerts</strong><span>Optional MacroDroid trigger</span></div>
-      <p className="tool-help">You can create a separate MacroDroid SMS Received trigger restricted to your bank's transaction-alert sender. Forward only payment-alert messages. Do not forward OTPs, verification codes, full SMS inboxes, or unrelated personal messages.</p>
+      <div className="asset-heading"><strong><MessageSquareText size={17}/> Bank and payment app alerts</strong><span>Optional</span></div>
+      <p className="tool-help">In the Android app, select the bank or payment apps whose notifications you want to forward. The app captures notifications only; it does not read your SMS inbox. A bank SMS can be forwarded only when your messaging or bank app displays it as a notification. Do not forward OTPs, verification codes, or unrelated personal messages.</p>
       <p className="tool-help">Forwarded messages appear in Payment Verification as unverified alerts. They are not sufficient proof of payment and are not automatically matched to or marked against an order.</p>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
