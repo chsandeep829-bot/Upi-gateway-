@@ -14,11 +14,11 @@ A merchant workspace for UPI checkout links and merchant business details. Built
 The dashboard's **Connect Merchant** page is for saving business account details — it is **not a payment-gateway API setup**.
 
 Available merchant profiles:
-- **PhonePe Business** — business name, merchant UPI ID and optional merchant ID/reference if shown in the account.
-- **Google Pay for Business** — business name, business UPI ID (VPA) and optional merchant/business reference if shown.
+- **PhonePe Business** — business name, required merchant ID and merchant UPI ID.
+- **Google Pay for Business** — business name, required merchant/business ID and business UPI ID (VPA).
 - **BharatPe for Business** — business name, merchant UPI ID and optional merchant ID/reference if shown.
 
-The UPI ID is required. Merchant ID/reference is optional because the exact identifier shown can vary by provider and account. These details are encrypted at rest using `APP_ENCRYPTION_KEY`.
+Business name, merchant ID/business ID and UPI ID are required for each saved business profile. These details are encrypted at rest using `APP_ENCRYPTION_KEY`.
 
 Saving these details only stores the merchant profile in this application. It does not log in to the provider's app, link the provider account, create a payment-gateway integration, or verify incoming payments. No API keys, API secrets, cookies, tokens, UPI PINs, OTPs, banking passwords or consumer-app passwords are requested.
 
