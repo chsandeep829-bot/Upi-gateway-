@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { getTurso } from "@/lib/turso";
-import MivoPayCheckout from "./MivoPayCheckout";
+import SandboxQr from "./SandboxQr";
+import SandboxUpiButton from "./SandboxUpiButton";
 
 export const runtime = "nodejs";
 
@@ -11,7 +12,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const result = await getTurso().execute({
     sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.customer_name, p.description, p.status,
-                 p.expires_at, m.payment_merchant_name, m.public_merchant_id
+                 p.expires_at, m.payment_merchant_name, m.public_merchant_id, m.upi_id
           FROM payment_links p JOIN merchants m ON m.uid = p.merchant_uid
           WHERE p.token_hash = ? LIMIT 1`,
     args: [tokenHash]
@@ -31,13 +32,15 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
 
   const amountMinor = Number(link.amount_minor);
   const merchantName = String(link.payment_merchant_name || "").trim();
+  const upiId = String(link.upi_id || "").trim();
   const orderRef = String(link.order_ref || "").trim();
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 100000000 ||
-      merchantName.length < 2 || merchantName.length > 100) {
+      merchantName.length < 2 || merchantName.length > 100 || !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
     return <main className="shell"><section className="payment-not-found"><h1>Payment link unavailable</h1><p>The merchant payment details are incomplete or invalid. Contact the merchant for assistance.</p></section></main>;
   }
   const amount = (amountMinor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const expires = new Date(String(link.expires_at)).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const upiUri = "upi://pay?" + new URLSearchParams({ pa: upiId, pn: merchantName, am: (amountMinor / 100).toFixed(2), cu: "INR", tn: String(link.description || orderRef).slice(0, 80), tr: orderRef }).toString();
 
   return (
     <main className="shell checkout-shell">
@@ -66,7 +69,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
       `}</style>
       <section className="checkout-card">
         <header className="checkout-head">
-          <div className="checkout-brand"><span className="checkout-brand-mark">U</span><span>UPI Gateway · Secure Checkout</span></div>
+          <div className="checkout-brand"><span className="checkout-brand-mark">U</span><span>UPI Gateway · UPI Checkout</span></div>
           <h1 className="checkout-merchant">{merchantName}</h1>
           <div className="checkout-amount-big"><span>₹</span>{amount}</div>
           <p className="checkout-head-note">Amount requested by the merchant · INR</p>
@@ -82,7 +85,9 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
           </div>
           <div className="checkout-divider" />
           <div className="checkout-step"><span className="checkout-step-number">2</span><span>Scan and pay using any UPI app</span></div>
-          <MivoPayCheckout token={token} />
+          <SandboxQr upiUri={upiUri} />
+          <SandboxUpiButton upiUri={upiUri} />
+          <div className="checkout-meta-row"><span>Pay to UPI ID</span><strong>{upiId}</strong></div>
           <div className="checkout-apps" aria-label="Supported UPI apps">
             <span className="checkout-app-chip">Google Pay</span>
             <span className="checkout-app-chip">PhonePe</span>
@@ -91,10 +96,10 @@ export default async function CheckoutPage({ params }: { params: Promise<{ token
           </div>
           <div className="checkout-divider" />
           <div className="checkout-step"><span className="checkout-step-number">3</span><span>Wait for payment confirmation</span></div>
-          <p style={{fontSize:11,lineHeight:1.6,color:"#6b7280",margin:0}}>Keep this page open. Your order will update after the payment provider confirms the transaction.</p>
-          <p style={{fontSize:10,lineHeight:1.55,color:"#9ca3af",margin:"14px 0 0"}}>Never share your UPI PIN or OTP. UPI Gateway will never ask for them.</p>
+          <p style={{fontSize:11,lineHeight:1.6,color:"#6b7280",margin:0}}>After paying, return to the merchant. This UPI QR does not send a bank confirmation to this website. The order stays pending until an authorized provider integration verifies the payment.</p>
+          <p style={{fontSize:10,lineHeight:1.55,color:"#9ca3af",margin:"14px 0 0"}}>Never share your UPI PIN or OTP. Enter your PIN only inside your trusted UPI app.</p>
         </div>
-        <footer className="checkout-foot"> <span aria-hidden="true">🔒</span> &nbsp; Encrypted connection · Secure payment verification</footer>
+        <footer className="checkout-foot"> <span aria-hidden="true">🔒</span> &nbsp; UPI intent · Merchant details</footer>
       </section>
     </main>
   );
