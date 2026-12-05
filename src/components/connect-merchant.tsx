@@ -15,10 +15,10 @@ const catalog: MerchantApp[] = [
     description: "Save the business account details shown in your PhonePe Business merchant profile.",
     fields: [
       { key: "businessName", label: "Business name" },
-      { key: "merchantId", label: "Merchant ID (if shown in your account)", optional: true },
+      { key: "merchantId", label: "Merchant ID" },
       { key: "upiId", label: "Merchant UPI ID", placeholder: "business@upi" }
     ],
-    note: "Use the merchant UPI ID from your PhonePe Business account. Do not enter your personal PhonePe password, UPI PIN or OTP."
+    note: "Enter the Merchant ID and UPI ID shown in your PhonePe Business account. Do not enter your personal PhonePe password, UPI PIN or OTP."
   },
   {
     code: "google_pay_business",
@@ -26,10 +26,10 @@ const catalog: MerchantApp[] = [
     description: "Save your Google Pay for Business profile and the UPI ID linked to your business.",
     fields: [
       { key: "businessName", label: "Business name" },
-      { key: "merchantId", label: "Merchant ID / business reference (if shown)", optional: true },
+      { key: "merchantId", label: "Merchant ID / Business ID" },
       { key: "upiId", label: "Business UPI ID (VPA)", placeholder: "business@upi" }
     ],
-    note: "Google's business onboarding uses business information and a UPI ID/VPA. A separate merchant ID may not be shown for every account, so that field is optional."
+    note: "Enter the Merchant ID / Business ID and UPI ID (VPA) shown in your Google Pay for Business profile. Do not enter a UPI PIN, OTP or app password."
   },
   {
     code: "bharatpe_business",
@@ -40,7 +40,7 @@ const catalog: MerchantApp[] = [
       { key: "merchantId", label: "Merchant ID (if shown in your account)", optional: true },
       { key: "upiId", label: "Merchant UPI ID", placeholder: "business@upi" }
     ],
-    note: "Use the UPI ID and merchant reference displayed in your BharatPe for Business account. Never enter your UPI PIN, OTP or app password."
+    note: "Enter the Merchant ID and UPI ID displayed in your BharatPe for Business account. Never enter your UPI PIN, OTP or app password."
   }
 ];
 
