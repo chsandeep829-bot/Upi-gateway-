@@ -3,13 +3,13 @@
 Android companion app for pairing a phone with the UPI Gateway dashboard, monitoring notifications from apps explicitly selected by the device owner, and composing user-reviewed SMS messages.
 
 ## Notification forwarding
-1. Generate an 8-digit one-time pairing code in the Android app.
-2. Enter it in the signed-in merchant dashboard under **Connect App**.
-3. Check the connection in the Android app.
+1. In the signed-in UPI Gateway dashboard, open **Connect Merchant → MacroDroid** and generate a fresh device token.
+2. Open this Android app and paste that token under **Connect to UPI Gateway**. The token is encrypted with Android Keystore on the phone.
+3. Send the connection test; a successful test confirms that the webhook accepted the token.
 4. Grant Android Notification Access and explicitly select the apps to monitor.
 5. Pause/resume monitoring or disconnect the device at any time.
 
-Only selected-app notification events are captured. Notification previews are redacted and encrypted locally. The gateway receives metadata only: event ID, retry ID, paired device ID, package name, source type and timestamp. A conservative on-device parser may recognize an incoming amount when a currency amount appears alongside an incoming-payment phrase. If recognized, only the amount in paise and the `INCOMING_UNVERIFIED` label are sent to the configured Telegram destination; raw notification text is never sent. The amount is a notification-derived estimate, not payment verification.
+Only selected-app notification events are captured. Notification previews are redacted and encrypted locally. The gateway receives only on-device-redacted notification title and preview, app/package label, source and timestamp. Google Pay package notifications are labelled `google_pay`; other selected apps are labelled `bank_sms`. OTP-like alerts are rejected by the gateway. A conservative on-device parser may recognize an incoming amount, but no amount is used to settle an order. Every forwarded alert remains unverified.
 
 ## SMS sharing
 The **Compose and review SMS** feature opens the device's installed SMS app using Android's SMS composer. The user enters the recipient and message, reviews it, and must tap Send in that app. This app does not request READ_SMS, RECEIVE_SMS or SEND_SMS permissions and does not silently read or forward incoming SMS messages.
@@ -42,3 +42,7 @@ Package name: `com.upigateway.listener`.
 - Telegram receives event metadata and, only when the conservative local parser recognizes an incoming amount, the amount in paise marked `INCOMING_UNVERIFIED`. Raw notification title/body, previews, OTPs, passwords, UTRs, account identifiers and payment status are never sent. Custom HTTPS webhooks remain metadata-only.
 - Use only a Telegram bot/group and HTTPS endpoint that you own or are authorized to use. Keep bot tokens and webhook secrets private.
 - A detected amount can be missed or misclassified because notification wording varies. Telegram labels it NOT VERIFIED. A successful notification delivery is not payment confirmation. Verify payment independently through an authenticated provider API/webhook.
+
+
+## Gateway connection (v1.8.0)
+The Android app now uses the existing UPI Gateway MacroDroid device-token connection and `/api/macrodroid/notification` webhook directly. Generate a new token in the dashboard and paste it into the app. Do not reuse a token that has been shared or exposed. The app does not require MacroDroid to be installed. Notification access is separate from SMS inbox access: this app still does not request READ_SMS, RECEIVE_SMS or SEND_SMS.
