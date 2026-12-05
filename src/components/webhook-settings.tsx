@@ -55,13 +55,13 @@ export default function WebhookSettings() {
   return <section className="tools-panel webhook-settings" id="webhook-settings">
     <div className="tools-heading">
       <div><div className="eyebrow">DEVELOPER INTEGRATIONS</div><h2>Webhook settings</h2>
-        <p>Send payment event notifications to an HTTPS endpoint that you control.</p>
+        <p>Save the HTTPS destination and signing secret for your merchant integration.</p>
       </div>
       <button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading || busy}><RefreshCw size={16}/><span>Refresh</span></button>
     </div>
     <div className="asset-section">
       <div className="asset-heading"><strong><Webhook size={16}/> Your webhook destination</strong>
-        <span>{settings.enabled ? "Enabled" : "Not enabled"}</span>
+        <span>{settings.enabled ? "Configured" : "Not configured"}</span>
       </div>
       <label className="field-label">Webhook URL
         <input type="url" inputMode="url" autoComplete="url" placeholder="https://your-domain.com/api/payment-webhook" value={url} onChange={e => setUrl(e.target.value)} maxLength={2048}/>
@@ -81,8 +81,8 @@ export default function WebhookSettings() {
     </div>
     <div className="asset-section">
       <div className="asset-heading"><strong>Webhook delivery contract</strong><button type="button" className="overview-text-button" onClick={() => navigator.clipboard.writeText("X-Webhook-Signature: sha256=<hex HMAC-SHA256 of the exact raw request body>")}><Copy size={14}/> Copy signature header</button></div>
-      <p className="tool-help">When delivery is enabled, your receiver should validate an HMAC-SHA256 signature over the exact raw JSON body using your signing secret. The signature header format is <code>X-Webhook-Signature: sha256=&lt;hex&gt;</code>.</p>
-      <p className="tool-help">Saving this destination configures the merchant endpoint and secret. It does not mark an order paid; payment status remains subject to the gateway's server-side verification and reconciliation rules.</p>
+      <p className="tool-help">For signed delivery, your receiver should validate an HMAC-SHA256 signature over the exact raw JSON body using your signing secret. The signature header format is <code>X-Webhook-Signature: sha256=&lt;hex&gt;</code>.</p>
+      <p className="tool-help">Important: this commit adds per-merchant URL and secret storage only. Automatic outbound event delivery is not connected yet. Saving this destination does not send notifications or mark an order paid; payment status remains subject to server-side verification and reconciliation.</p>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
