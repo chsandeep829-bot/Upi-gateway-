@@ -40,7 +40,8 @@ try {
     "0017_remove_notification_features.sql",
     "0018_subscription_plans.sql",
     "0019_upi_order_reconciliation.sql",
-    "0020_payment_integrity.sql"
+    "0020_payment_integrity.sql",
+    "0021_macrodroid_device_secrets.sql"
   ];
 
   for (const filename of migrations) {
