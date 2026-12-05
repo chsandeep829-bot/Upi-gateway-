@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { Copy, KeyRound, RefreshCw, ShieldCheck, Smartphone, Trash2, CheckCircle2, AlertTriangle, Bell, MessageSquareText } from "lucide-react";
+import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
+import { Copy, KeyRound, RefreshCw, ShieldCheck, Smartphone, Trash2, CheckCircle2, AlertTriangle, Bell, MessageSquareText, CreditCard } from "lucide-react";
 
 type Connection = { id: string; token_prefix: string; device_label: string; created_at: string; last_seen_at: string | null; last_notification_at: string | null };
+const UPI_ID_PATTERN = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/;
 
 async function api<T>(method = "GET", body?: unknown): Promise<T> {
   const user = auth?.currentUser;
@@ -22,19 +24,64 @@ async function api<T>(method = "GET", body?: unknown): Promise<T> {
 
 export default function ConnectMerchant() {
   const [connection, setConnection] = useState<Connection | null>(null);
+  const [profile, setProfile] = useState<MerchantProfile | null>(null);
+  const [upiId, setUpiId] = useState("");
+  const [merchantName, setMerchantName] = useState("");
   const [secret, setSecret] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
+  const upiConnected = UPI_ID_PATTERN.test(upiId.trim());
 
   async function refresh() {
     const result = await api<{ connection: Connection | null }>();
     setConnection(result.connection);
   }
 
-  useEffect(() => { void refresh().catch(e => setError(e instanceof Error ? e.message : "Could not load connection status.")); }, []);
+  useEffect(() => {
+    void Promise.all([
+      refresh(),
+      auth?.currentUser ? getMerchantProfile(auth.currentUser.uid) : Promise.resolve(null)
+    ]).then(([, saved]) => {
+      setProfile(saved);
+      setUpiId(saved?.upiId || "");
+      setMerchantName(saved?.paymentMerchantName || saved?.businessName || "");
+    }).catch(e => setError(e instanceof Error ? e.message : "Could not load merchant settings."));
+  }, []);
+
+  async function saveUpi(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(""); setNotice("");
+    const normalizedUpi = upiId.trim();
+    const normalizedName = merchantName.trim();
+    if (!UPI_ID_PATTERN.test(normalizedUpi)) { setError("Enter a valid Google Pay UPI ID, such as business@okaxis."); return; }
+    if (normalizedName.length < 2 || normalizedName.length > 100) { setError("Merchant display name must contain 2–100 characters."); return; }
+    setProfileBusy(true);
+    try {
+      const user = auth?.currentUser;
+      if (!user) throw new Error("Please sign in again.");
+      const next: MerchantProfile = {
+        uid: user.uid,
+        businessName: (profile?.businessName || normalizedName).trim(),
+        contactName: profile?.contactName || user.displayName || "",
+        contactEmail: profile?.contactEmail || user.email || "",
+        website: profile?.website || "",
+        upiId: normalizedUpi,
+        merchantId: profile?.merchantId || "",
+        paymentMerchantName: normalizedName,
+        country: "IN",
+        currency: "INR",
+        onboardingStatus: "profile_complete"
+      };
+      await saveMerchantProfile(next);
+      setProfile(next);
+      setNotice("Google Pay UPI ID saved. New payment links will use this UPI ID and include each order reference.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save your UPI ID."); }
+    finally { setProfileBusy(false); }
+  }
 
   async function createSecret() {
     setBusy(true); setError(""); setNotice(""); setSecret(""); setCopied(false);
@@ -66,36 +113,50 @@ export default function ConnectMerchant() {
   return <section className="profile-page connect-merchant-page">
     <div className="eyebrow">PAYMENT ALERT CONNECTIONS</div>
     <h1>Connect Merchant</h1>
-    <p>Connect Google Pay as your payment-alert source and MacroDroid as the secure Android forwarder.</p>
+    <p>Start with the Google Pay UPI ID that should receive customer payments. Then connect your Android notification forwarder.</p>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><Bell size={17}/> Google Pay</strong><span>Notification source</span></div>
-      <p className="tool-help">Google Pay runs on your Android phone. MacroDroid listens for Google Pay payment notifications and forwards a minimal event to your UPI Gateway.</p>
-      <div className="tool-row"><strong>Google Pay notification listener</strong><span className={connection ? "provider-pending" : "tool-help"}>{connection ? "Forwarder token created" : "Waiting for MacroDroid"}</span></div>
-      <p className="tool-help">Open Google Pay → Settings → Notifications and keep payment notifications enabled. MacroDroid must have notification access and a Google Pay notification trigger.</p>
+      <div className="asset-heading"><strong><CreditCard size={17}/> 1. Google Pay UPI ID</strong><span>{upiConnected ? "Saved destination" : "Required first step"}</span></div>
+      <form className="profile-form" onSubmit={saveUpi}>
+        <label className="field-label">Google Pay UPI ID
+          <input value={upiId} onChange={event => setUpiId(event.target.value)} placeholder="yourbusiness@okaxis" autoComplete="off" spellCheck={false} required />
+        </label>
+        <label className="field-label">Merchant display name
+          <input value={merchantName} onChange={event => setMerchantName(event.target.value)} placeholder="Name customers see in checkout" minLength={2} maxLength={100} required />
+        </label>
+        <p className="tool-help">This UPI ID is used as the payment destination in generated UPI QR codes and app links. Keep it accurate and make sure it belongs to your merchant account.</p>
+        <button className="submit-button" type="submit" disabled={profileBusy || !UPI_ID_PATTERN.test(upiId.trim()) || merchantName.trim().length < 2}>{profileBusy ? "Saving…" : "Save Google Pay UPI ID"}</button>
+      </form>
+      {upiConnected && <p className="tool-notice"><CheckCircle2 size={15}/> UPI destination configured: <strong>{upiId.trim()}</strong></p>}
     </div>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><Smartphone size={17}/> MacroDroid</strong><span>{connection ? "Device secret active" : "Not connected"}</span></div>
+      <div className="asset-heading"><strong><Bell size={17}/> Payment routing</strong><span>UPI intent / QR</span></div>
+      <p className="tool-help">Each new payment link uses the saved Google Pay UPI ID, amount and merchant name. The unique order reference is included in the UPI payment request as the transaction reference (tr) and note (tn).</p>
+      <p className="tool-help">Important: this creates a direct UPI payment request; it does not connect to Google Pay's private transaction API or confirm settlement. An order stays pending until a trusted bank/payment-provider confirmation is integrated.</p>
+    </div>
+
+    <div className="provider-form-card">
+      <div className="asset-heading"><strong><Smartphone size={17}/> 2. MacroDroid</strong><span>{connection ? "Device secret active" : "Optional alert forwarder"}</span></div>
       <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Private device secret</strong><p>Generated securely, stored as a one-way hash, and shown only once. Do not share it or include it in screenshots.</p></div></div>
       {connection ? <>
         <div className="tool-row"><div><strong>{connection.device_label}</strong><p>Secret prefix: <code>{connection.token_prefix}••••••••</code></p><p>Created {new Date(connection.created_at).toLocaleString()}</p></div><span className="provider-pending"><CheckCircle2 size={14}/> Active</span></div>
         <p className="tool-help">Last request: {connection.last_seen_at ? new Date(connection.last_seen_at).toLocaleString() : "No request received yet"}<br/>Last event: {connection.last_notification_at ? new Date(connection.last_notification_at).toLocaleString() : "No alert received yet"}</p>
         <button className="danger-button" type="button" disabled={busy} onClick={revoke}><Trash2 size={15}/> Revoke device secret</button>
       </> : <>
-        <p className="tool-help">Generate a token for this phone. Any existing active token will be revoked automatically.</p>
+        <p className="tool-help">Connect MacroDroid on the Android phone where Google Pay notifications arrive. The UPI ID above is saved independently.</p>
         <button className="submit-button" type="button" disabled={busy} onClick={createSecret}><KeyRound size={16}/> {busy ? "Generating…" : "Connect MacroDroid"}</button>
       </>}
       {secret && <div className="secret-once"><strong><AlertTriangle size={15}/> Copy this secret now — it cannot be displayed again</strong><code>{secret}</code><button type="button" onClick={() => navigator.clipboard.writeText(secret)}><Copy size={14}/> Copy secret</button><div className="tool-help">Webhook URL: <code>{webhookUrl}</code></div><button type="button" onClick={copyConfiguration}><Copy size={14}/> {copied ? "Configuration copied" : "Copy Google Pay forwarding configuration"}</button></div>}
-      {error && <p className="tool-error" role="alert">{error}</p>}
-      {notice && <p className="tool-notice" role="status">{notice}</p>}
       <button className="refresh-button" type="button" disabled={busy} onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Refresh failed."))}><RefreshCw size={15}/> Refresh connection</button>
     </div>
 
     <div className="provider-form-card">
       <div className="asset-heading"><strong><MessageSquareText size={17}/> Bank SMS transaction alerts</strong><span>Optional MacroDroid trigger</span></div>
-      <p className="tool-help">You can create a separate MacroDroid SMS Received trigger restricted to your bank's transaction-alert sender. Forward only a minimal transaction-alert event. Do not forward OTPs, verification codes, full SMS inboxes, or unrelated personal messages.</p>
-      <p className="tool-help">The current webhook stores connection timestamps only; it does not save SMS or notification text, extract payment references, or confirm a payment.</p>
+      <p className="tool-help">You can create a separate MacroDroid SMS Received trigger restricted to your bank's transaction-alert sender. Forward only payment-alert messages. Do not forward OTPs, verification codes, full SMS inboxes, or unrelated personal messages.</p>
+      <p className="tool-help">Forwarded messages appear in Payment Verification as unverified alerts. They are not sufficient proof of payment and are not automatically matched to or marked against an order.</p>
     </div>
+    {error && <p className="tool-error" role="alert">{error}</p>}
+    {notice && <p className="tool-notice" role="status">{notice}</p>}
   </section>;
 }
