@@ -15,9 +15,10 @@ import SubscriptionPlans from "@/components/subscription-plans";
 import OrderReconciliation from "@/components/order-reconciliation";
 import CheckoutDesignStudio from "@/components/checkout-design-studio";
 import AdminDashboard from "@/components/admin-dashboard";
+import WebhookSettings from "@/components/webhook-settings";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "admin" | "profile" | "premium" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification";
+type View = "overview" | "admin" | "profile" | "premium" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -122,6 +123,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("button-builder")}><MousePointerClick size={17}/> Payment button builder</button>
           <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
+          <button type="button" onClick={() => navigate("webhooks")}><Link2 size={17}/> Webhooks</button>
           <button type="button" onClick={() => navigate("connect-merchant")}><CreditCard size={17}/> Connect Merchant</button>
           <button type="button" onClick={() => navigate("payment-verification")}><ClipboardCheck size={17}/> Payment Verification</button>
           <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
@@ -199,6 +201,7 @@ export default function Home() {
           {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
           {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
+          {view === "webhooks" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER INTEGRATIONS</div><h1>Webhooks</h1><p>Configure the URL and signing secret for your payment event receiver.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><WebhookSettings /></>}
           {view === "connect-merchant" && <ConnectMerchant />}
           {view === "payment-verification" && <PaymentVerification />}
           {view === "checkout-designs" && <><div className="welcome-row"><div><div className="eyebrow">CHECKOUT DESIGN STUDIO</div><h1>Checkout Designs</h1><p>Explore and select from 10 premium customer checkout themes.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><CheckoutDesignStudio /></>}
