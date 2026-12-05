@@ -28,7 +28,7 @@ const THEME_COPY: Record<Theme, { name: string; eyebrow: string; mark: string }>
 
 export default function SandboxUpiButton({
   theme, merchantName, description, customerName, expires,
-  upiUri, upiId, amount, orderRef, token
+  upiUri, upiId, amount, orderRef, token, isPremium
 }: {
   theme: Theme;
   merchantName: string;
@@ -40,6 +40,7 @@ export default function SandboxUpiButton({
   amount: string;
   orderRef: string;
   token: string;
+  isPremium: boolean;
 }) {
   const [copied, setCopied] = useState("");
   const [status, setStatus] = useState<PaymentStatus>("pending");
@@ -74,6 +75,12 @@ export default function SandboxUpiButton({
     const timer = window.setInterval(() => void refreshStatus(), 5000);
     return () => window.clearInterval(timer);
   }, [statusUrl]);
+
+  useEffect(() => {
+    if (!isPremium || status !== "paid") return;
+    const timer = window.setTimeout(() => window.location.assign("/?view=premium"), 3000);
+    return () => window.clearTimeout(timer);
+  }, [isPremium, status]);
 
   function launchApp(packageName: string) {
     window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=${packageName};end`;
@@ -195,6 +202,7 @@ export default function SandboxUpiButton({
           </section>
         ) : renderLayout()}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
+        {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
         {statusPanel()}
         {safeNote}
         <div className="pc-copy-feedback" aria-live="polite">{copyText}</div>
@@ -252,6 +260,7 @@ const styles = `
 .pc-safe-note{margin:13px 18px;color:var(--muted);font-size:9px;line-height:1.6}
 .pc-footer{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 16px;border-top:1px solid var(--line);background:#00000022;color:var(--text)}
 .pc-footer span{font-size:13px}.pc-footer strong{font-size:10px}.pc-footer small{font-size:9px;color:var(--muted)}
+.pc-return-premium{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px}.pc-return-premium button{border:1px solid var(--line);border-radius:10px;padding:10px 16px;background:#ffffff12;color:var(--text);font-size:11px;font-weight:800;cursor:pointer}.pc-return-premium small{color:var(--muted);font-size:9px}
 .pc-powered{margin-top:13px;color:#9aabc4;font-size:9px;letter-spacing:1px}
 .pc-copy-feedback{min-height:14px;text-align:center;color:var(--accent2);font-size:10px}
 .pc-purple-hero{background:radial-gradient(circle at 50% 65%,#762e8b,#250b35 72%,#100719);text-align:center}
