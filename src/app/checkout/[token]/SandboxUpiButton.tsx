@@ -183,7 +183,17 @@ export default function SandboxUpiButton({
     <div className={`pc-root theme-${theme}`}>
       <style>{styles}</style>
       <article className={`pc-card layout-${theme}`}>
-        {renderLayout()}
+        {status === "paid" ? (
+          <section className="pc-paid-confirmation" role="status" aria-live="polite">
+            <div className="pc-paid-icon">✓</div>
+            <div className="pc-paid-eyebrow">PAYMENT COMPLETED</div>
+            <h1>Payment received</h1>
+            <strong className="pc-paid-amount">₹{amount}</strong>
+            <p>This order has been marked as paid. The QR code and payment options are no longer available.</p>
+            <div className="pc-paid-reference"><span>Order reference</span><strong>{orderRef}</strong></div>
+            {providerTransactionId && <div className="pc-paid-reference"><span>Transaction reference</span><strong>{providerTransactionId}</strong></div>}
+          </section>
+        ) : renderLayout()}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
         {statusPanel()}
         {safeNote}
@@ -195,6 +205,7 @@ export default function SandboxUpiButton({
 }
 
 const styles = `
+.pc-paid-confirmation{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:42px 24px 36px;background:linear-gradient(145deg,#063b31,#09251f);color:#effff9}.pc-paid-icon{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:#0f9f6e;color:white;font-size:42px;font-weight:900;box-shadow:0 0 0 9px #10b98122}.pc-paid-eyebrow{margin-top:8px;color:#6ee7b7;font-size:10px;font-weight:900;letter-spacing:2px}.pc-paid-confirmation h1{margin:0;font-size:25px}.pc-paid-amount{font-size:34px;color:#a7f3d0}.pc-paid-confirmation p{max-width:330px;margin:0;color:#c2ded4;font-size:12px;line-height:1.6}.pc-paid-reference{display:flex;justify-content:space-between;gap:14px;width:100%;max-width:360px;padding:11px 0;border-top:1px solid #ffffff25;font-size:11px}.pc-paid-reference span{color:#a9c9bd}.pc-paid-reference strong{overflow-wrap:anywhere;text-align:right}
 .pc-root{--bg:#07152c;--surface:#0e2444;--surface2:#102d52;--text:#f7faff;--muted:#a9bfdc;--accent:#1e9bff;--accent2:#f5d56a;--line:#ffffff30;min-height:100vh;padding:28px 14px 36px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,#263b5d,#080e1b 70%);color:var(--text);font-family:Arial,Helvetica,sans-serif}
 .pc-card{width:min(100%,520px);overflow:hidden;border:1px solid var(--line);border-radius:26px;background:var(--surface);box-shadow:0 28px 90px #0008}
 .pc-hero{position:relative;overflow:hidden;padding:25px 25px 28px;background:linear-gradient(135deg,#061b48,#0878ff);color:#fff}
