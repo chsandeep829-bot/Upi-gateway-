@@ -44,7 +44,7 @@ export default function ConnectMerchant() {
   async function save(){
     setBusy(true);setError("");setNotice("");
     try{
-      const credentials=Object.fromEntries(active.fields.map(field=>[field.key,(values[field.key]||"").trim()]).filter(([,value])=>Boolean(value)));
+      const credentials=Object.fromEntries(active.fields.map(field=>[field.key,(values[field.key]||"").trim()] as const).filter(([,value])=>Boolean(value)));
       const missing=active.fields.filter(field=>!field.key.includes("optional") && !field.key.endsWith("Optional") && !credentials[field.key] && !/if issued/i.test(field.label));
       if(missing.length) throw new Error("Please complete: "+missing.map(field=>field.label).join(", "));
       const displayName=selected==="custom" ? (credentials.providerName || "Other provider") : active.name;
