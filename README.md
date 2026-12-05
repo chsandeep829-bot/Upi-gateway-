@@ -9,7 +9,7 @@ A merchant-facing UPI payment integration console built with Next.js, Firebase A
 - **Next.js server routes:** verify Firebase ID tokens, enforce merchant ownership, access Turso, encrypt provider secrets, and communicate with approved payment providers.
 
 ## Current status
-The authentication UI and merchant dashboard include merchant profiles, API-key lifecycle management, encrypted provider-credential storage, and webhook endpoint configuration. These features use Firebase ID-token-verified server routes backed by Turso. Backblaze B2 upload URL generation is server-side and scopes object keys to the authenticated merchant. Provider records remain pending until an approved provider adapter and sandbox verification are implemented. Merchant payment links now generate a direct UPI intent and scannable UPI QR addressed to the merchant's own configured UPI ID; funds, if paid, go directly to that merchant and are not held or settled by this platform. This direct handoff is not a bank/PSP integration and does not verify payment. Notification observations remain provisional and must never mark an order paid. Webhook delivery is implemented through the protected dispatcher with HMAC signatures and retry records; configure and monitor the dispatch workflow before relying on delivery in production.
+The authentication UI and merchant dashboard include merchant profiles, API-key lifecycle management, encrypted provider-credential storage, and webhook endpoint configuration. These features use Firebase ID-token-verified server routes backed by Turso. Backblaze B2 upload URL generation is server-side and scopes object keys to the authenticated merchant. The MivoPay V13 adapter is implemented on the feature/mivopay-auto-payments branch; live processing remains disabled until production credentials, the database migration, webhook configuration, provider approval and end-to-end settlement tests are completed. Merchant payment links now use MivoPay hosted checkout rather than a direct UPI intent. Notification observations remain provisional and must never mark an order paid. Webhook delivery is implemented through the protected dispatcher with HMAC signatures and retry records; configure and monitor the dispatch workflow before relying on delivery in production.
 
 ## Requirements
 - Node.js 20+
@@ -92,6 +92,7 @@ Retrieve it with `GET /api/v1/orders?id=ORDER_ID` using the same test API key. A
 - [x] Add transaction search, status filters and paginated merchant-scoped history
 - [x] Add per-test-API-key rate limits (60 requests per minute; requires migration 0002)
 - [ ] Add automated integration tests for checkout, notification metadata, webhook retries and merchant-scoped API access
+- [x] Add MivoPay V13 order creation, hosted cashier QR/link, signed webhook verification and status-API fallback (feature branch; live credentials and production validation pending)
 
 ### Phase 2 — Payment processing and production readiness
 Authorized provider adapters (sandbox first), real provider order creation/status verification, provider webhook signature verification, transaction ledger, refunds where supported, bank/provider reconciliation, observability and production validation. Outbound merchant notification webhooks are a separate feature and do not verify incoming payment settlement. The direct UPI handoff and demo order API are not payment processors and must remain isolated from production payment flows.
@@ -102,21 +103,22 @@ Authorized provider adapters (sandbox first), real provider order creation/statu
 Merchants can enter a UPI ID, public merchant ID, and display name from the hamburger menu under **UPI details**. The app publishes a read-only details page at `/pay/<merchant-id>`. Only these three configured display fields are shown publicly. The details page is read-only and does not initiate a payment. The separate checkout page creates a direct UPI handoff for a specific active payment link. Neither the details page nor the notification-listener app verifies settlement or marks orders paid.
 
 
-## Merchant checkout (direct UPI handoff)
+## Merchant checkout (MivoPay hosted UPI checkout)
 
-- Create a merchant payment link from the dashboard after configuring the merchant display name, public merchant ID and UPI ID.
-- The public checkout page generates a standard `upi://pay` request with the merchant VPA, fixed amount, INR currency and order reference. It also renders a QR containing the same UPI URI. Expired or cancelled links do not show a payment action.
-- Customers should verify the payee name and amount in their UPI app before authorizing the transfer.
-- Funds are sent directly to the merchant's UPI account. This platform does not collect, pool, hold, route or settle those funds.
-- A UPI-app return, screenshot, customer claim, SMS or Android notification is not settlement proof. The order must remain pending until the merchant independently confirms the credit in the receiving bank account or an authorized payment provider. This confirmation is currently a manual operational step; automatic bank/provider settlement verification is not implemented.
-- The current notification listener uploads selected-app metadata only. It does not upload notification contents or infer payment amounts. Do not advertise SMS-based automatic confirmation as available until an explicit opt-in, privacy-reviewed local parser and robust reconciliation workflow have been implemented and tested.
-- Live commercial use for other merchants requires an eligible adult business representative to complete provider/bank onboarding and applicable legal/compliance review. Keep provider APIs in sandbox until those requirements are met.
+- Create a merchant payment link from the dashboard after setting the merchant display name. The merchant's personal UPI VPA is not used for this hosted checkout.
+- The checkout backend creates a MivoPay order using the fixed amount stored in Turso, then displays MivoPay's hosted cashier URL and returned QR code.
+- The exact amount returned by MivoPay is stored separately because unique-paise matching may adjust the requested amount by a few paise.
+- A signed `payment.success` webhook is checked against the raw request body using HMAC-SHA256. The provider order ID and exact amount must match the stored order before the transaction is marked paid.
+- The checkout status endpoint also queries MivoPay's authenticated order-status API as a fallback if a webhook is delayed or missed.
+- A redirect, screenshot, customer claim, SMS or Android notification is never settlement proof. Only the signed provider webhook or authenticated provider status API can mark an order paid.
+- This integration uses the MivoPay account configured by the platform operator. Confirm with MivoPay whether sub-merchant routing and settlement to individual platform merchants are supported and enabled. Do not claim that each merchant receives direct settlement unless MivoPay has contractually enabled that model.
+- Complete provider onboarding, migration, secret configuration, low-value live payment testing, webhook verification and dashboard reconciliation before enabling production traffic.
 
 ## Free plan
 
 The merchant workspace includes a **Free plan at ₹0/month** with **0% platform transaction commission**, payment links, hosted checkout buttons, and unlimited webhook endpoint registrations. The current implementation limits generated payment links/checkout buttons to **5 per UTC calendar month** per merchant. The allowance is counted when a payment link is created, not when money is received; it must not be described as five completed or settled transactions. Usage resets at the start of the next UTC month.
 
-The hosted payment button creates a normal payment link and embeds a link to that checkout page. The checkout is a direct UPI handoff to the merchant's configured UPI ID. It is not a payment aggregator or bank API.
+The hosted payment button creates a normal payment link and embeds a link to the MivoPay-hosted checkout page. Payment collection and verification are handled by the configured MivoPay merchant account.
 
 ### MacroDroid transaction-event bridge
 
@@ -129,3 +131,32 @@ These records are **provisional notification/SMS observations**, not independent
 The legacy Android notification companion remains metadata-only and uses its existing device-pairing flow. The merchant's **Connect App** tab is now dedicated to MacroDroid setup.
 
 Webhook endpoint registration is unlimited in the current implementation. Delivery still depends on the configured scheduled dispatcher and the destination server; retries and HMAC signatures do not constitute payment verification.
+
+
+## MivoPay V13 payment processing
+
+The MivoPay adapter creates a provider order from the server, redirects the customer to MivoPay's hosted cashier, and marks the payment paid only after either (a) a valid HMAC-SHA256 `payment.success` webhook or (b) the authenticated MivoPay order-status API reports `paid`. The amount returned by MivoPay (including any unique-paise adjustment) is stored and used for reconciliation.
+
+### Required server environment variables
+
+- `MIVOPAY_API_KEY`: production API key from MivoPay → API Keys.
+- `MIVOPAY_WEBHOOK_SECRET`: webhook signing secret configured for this application endpoint.
+- `APP_BASE_URL`: canonical HTTPS application origin, used for the callback and customer return URLs.
+
+Never add these values to `NEXT_PUBLIC_*`, client-side code, source control, or Backblaze B2. Set them in the deployment platform's encrypted environment/secrets settings.
+
+### Database and deployment
+
+Run `npm run db:migrate` with the existing Turso credentials to apply `0015_mivopay_provider.sql`. Then configure the MivoPay API key and webhook secret in the deployment environment and redeploy. MivoPay receives the callback URL `/api/webhooks/mivopay` on each created order; allow that endpoint through any application firewall.
+
+### Checkout flow
+
+1. The public checkout token is resolved server-side and the fixed amount is read from Turso.
+2. The server creates one MivoPay order using the existing merchant order reference; it stores the provider's exact amount, order ID, cashier URL and QR URL.
+3. The customer pays on MivoPay's hosted cashier.
+4. The webhook signature is checked against the raw request body. The order ID and exact amount are matched before the transaction is marked paid.
+5. The checkout status endpoint also checks MivoPay's authenticated order-status API as a fallback.
+
+A provider create request with an uncertain network result is deliberately blocked from automatic retry to avoid accidentally creating a second payable order. Contact support and reconcile the MivoPay order before resetting such a link.
+
+**Important settlement model:** this configuration uses the MivoPay account/API key configured in the server environment. Confirm with MivoPay who receives and settles the funds, whether marketplace/sub-merchant routing is supported for your account, and what merchant onboarding/compliance is required. Do not represent each platform merchant as the settlement beneficiary unless MivoPay has explicitly enabled and documented that arrangement. A live payment test, webhook delivery test and reconciliation against the MivoPay dashboard are required before production use.

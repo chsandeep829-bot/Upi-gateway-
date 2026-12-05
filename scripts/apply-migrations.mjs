@@ -34,7 +34,8 @@ try {
     "0012_telegram_alert_destinations.sql",
     "0013_free_plan_usage.sql",
     "014_notification_test_events.sql",
-    "0011_macrodroid_integration.sql"
+    "0011_macrodroid_integration.sql",
+    "0015_mivopay_provider.sql"
   ];
 
   for (const filename of migrations) {
