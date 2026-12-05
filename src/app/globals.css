@@ -243,12 +243,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
   .shell{width:100%;max-width:100%;padding:14px 14px 20px;overflow-x:clip}
   .dashboard{width:100%;padding:28px 0}
   .connect-merchant-page{padding:16px}
-  .pairing-card .listener-icon,.pairing-card .listener-copy,.pairing-card>.listener-open{grid-column:1;grid-row:auto}
 }
 @media(max-width:380px){
   .shell{padding-inline:10px}
-  .connect-app-page{padding:12px}
-  .pairing-card{padding:13px}
   .brand{font-size:15px}
   .status{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
