@@ -1,5 +1,6 @@
 -- Rebuild payment_links without retired MivoPay and notification reconciliation fields.
 -- Preserve existing active links, merchant ownership and order references.
+DROP TABLE IF EXISTS payment_links_clean;
 CREATE TABLE payment_links_clean (
   id TEXT PRIMARY KEY,
   merchant_uid TEXT NOT NULL REFERENCES merchants(uid) ON DELETE CASCADE,
@@ -26,8 +27,8 @@ FROM payment_links;
 DROP TABLE payment_links;
 ALTER TABLE payment_links_clean RENAME TO payment_links;
 
-CREATE INDEX idx_payment_links_merchant_created ON payment_links(merchant_uid, created_at DESC);
-CREATE INDEX idx_payment_links_expiry ON payment_links(status, expires_at);
-CREATE UNIQUE INDEX idx_payment_links_order_ref ON payment_links(order_ref) WHERE order_ref IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_payment_links_merchant_created ON payment_links(merchant_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payment_links_expiry ON payment_links(status, expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_links_order_ref ON payment_links(order_ref) WHERE order_ref IS NOT NULL;
 
 DELETE FROM provider_connections WHERE provider_code = 'mivopay';
