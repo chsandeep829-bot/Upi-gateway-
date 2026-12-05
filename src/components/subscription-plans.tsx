@@ -63,8 +63,9 @@ export default function SubscriptionPlans() {
   async function requestUpgrade(planCode: Exclude<PlanCode, "free">) {
     setBusy(planCode); setNotice(""); setError("");
     try {
-      const result = await requestApi<{ message: string; requestedPlan: string; priceInr: number }>("POST", { planCode, billingCycle: cycle });
+      const result = await requestApi<{ message: string; requestedPlan: string; priceInr: number; checkoutUrl?: string }>("POST", { planCode, billingCycle: cycle });
       setNotice(result.message);
+      if (result.checkoutUrl) { window.location.assign(result.checkoutUrl); return; }
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not request plan.");
@@ -95,12 +96,12 @@ export default function SubscriptionPlans() {
           {cycle==="yearly"&&plan.monthly>0&&<div className="premium-billing-note">₹{Math.round(price/12).toLocaleString("en-IN")} per month, billed yearly</div>}
           <div className="premium-limit"><strong>{plan.limit.toLocaleString("en-IN")}</strong><span>payment links / month</span></div>
           <ul>{plan.features.map(feature=><li key={feature}><Check size={15}/>{feature}</li>)}</ul>
-          {plan.code==="free" ? <button className="premium-plan-button muted" disabled>Free plan</button> : <button className="premium-plan-button" disabled={loading||busy!==""||isCurrent} onClick={()=>void requestUpgrade(plan.code)}>{busy===plan.code?"Submitting…":isCurrent?"Current plan":"Request upgrade"}</button>}
+          {plan.code==="free" ? <button className="premium-plan-button muted" disabled>Free plan</button> : <button className="premium-plan-button" disabled={loading||busy!==""||isCurrent} onClick={()=>void requestUpgrade(plan.code)}>{busy===plan.code?"Submitting…":isCurrent?"Current plan":"Pay with UPI"}</button>}
         </article>;
       })}
     </div>
     {notice&&<p role="status" className="tool-notice premium-message">{notice}</p>}
     {error&&<p role="alert" className="tool-error premium-message">{error}</p>}
-    <div className="premium-footnote"><CheckCircle2 size={16}/><p><strong>Clear plan status.</strong> Upgrade requests are recorded for review. This release does not yet collect subscription fees online or automatically activate paid plans from a payment. Admin can grant or revoke access from the Admin Dashboard. Premium tiers currently change the payment-link allowance; features listed above that depend on support workflows may not be separately gated yet.</p></div>
+    <div className="premium-footnote"><CheckCircle2 size={16}/><p><strong>Clear plan status.</strong> Premium checkout uses your configured UPI payment link. The selected plan activates after your Android Notification Forwarder reports an incoming notification matching the unique order reference and exact amount. This is notification-based server matching, not independent bank verification. Keep your notification source connected.</p></div>
   </section>;
 }
