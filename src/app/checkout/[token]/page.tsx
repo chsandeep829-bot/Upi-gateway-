@@ -43,7 +43,8 @@ export default async function CheckoutPage({
         args: [String(link.id)]
       });
     }
-    return <main className="shell"><section className="payment-not-found"><h1>Payment link unavailable</h1><p>This link has expired or has been cancelled. Contact the merchant for a new link.</p></section></main>;
+    const isPremiumOrder = String(link.description || "").startsWith("PREMIUM_SUBSCRIPTION|");
+    return <main className="shell"><section className="payment-not-found"><h1>Payment link unavailable</h1><p>This link has expired or has been cancelled. {isPremiumOrder ? "Return to Premium plans to create a new order." : "Contact the merchant for a new link."}</p>{isPremiumOrder && <a className="submit-button" href="/?view=premium">Return to Premium plans</a>}</section></main>;
   }
 
   const amountMinor = Number(link.amount_minor);
@@ -93,6 +94,7 @@ export default async function CheckoutPage({
         amount={amount}
         orderRef={orderRef}
         token={token}
+        isPremium={String(link.description || "").startsWith("PREMIUM_SUBSCRIPTION|")}
       />
     </main>
   );
