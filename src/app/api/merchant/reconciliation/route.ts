@@ -10,18 +10,18 @@ export async function GET(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     const url = new URL(request.url);
     const status = (url.searchParams.get("status") || "").toLowerCase();
-    if (status && !["pending", "paid", "failed"].includes(status)) {
+    if (status && !["pending", "needs_review", "paid", "failed"].includes(status)) {
       return NextResponse.json({ error: "Status must be pending, paid or failed." }, { status: 400 });
     }
     const rawLimit = Number(url.searchParams.get("limit") || 50);
     const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
     const clauses = ["p.merchant_uid = ?"];
     const args: (string | number)[] = [identity.uid];
-    if (status) { clauses.push("p.payment_status = ?"); args.push(status); }
+    if (status) { clauses.push("(CASE WHEN p.reconciliation_status = 'needs_review' THEN 'needs_review' ELSE p.payment_status END) = ?"); args.push(status); }
     const [orders, totals] = await Promise.all([
       getTurso().execute({
         sql: `SELECT p.id, p.order_ref, p.amount_minor, p.currency, p.payment_status,
-                     p.provider_transaction_id, p.paid_at, p.last_reconciled_at,
+                     p.provider_transaction_id, p.paid_at, p.last_reconciled_at, p.reconciliation_status, p.review_reason, p.refund_status,
                      p.description, p.customer_name, p.created_at, p.expires_at,
                      o.provider_code, o.provider_order_id
               FROM payment_links p LEFT JOIN payment_orders o ON o.id = p.id
@@ -37,7 +37,9 @@ export async function GET(request: Request) {
       orders: orders.rows.map(row => ({
         id: String(row.id), orderRef: String(row.order_ref || ""),
         amountMinor: Number(row.amount_minor), currency: String(row.currency),
-        status: String(row.payment_status || "pending"),
+        status: String(row.reconciliation_status === "needs_review" ? "needs_review" : (row.payment_status || "pending")),
+        reviewReason: row.review_reason ? String(row.review_reason) : null,
+        refundStatus: String(row.refund_status || "none"),
         providerCode: row.provider_code ? String(row.provider_code) : "upi_intent",
         providerTransactionId: row.provider_transaction_id ? String(row.provider_transaction_id) : null,
         paidAt: row.paid_at ? String(row.paid_at) : null,
