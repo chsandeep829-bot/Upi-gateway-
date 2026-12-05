@@ -22,6 +22,7 @@ async function request<T>(method: "GET" | "PUT", body?: MerchantProfile): Promis
   const token = await user.getIdToken();
   const response = await fetch("/api/merchant/profile", {
     method,
+    cache: "no-store",
     headers: {
       Authorization: `Bearer ${token}`,
       ...(body ? { "Content-Type": "application/json" } : {})
