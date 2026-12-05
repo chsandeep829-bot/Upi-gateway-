@@ -46,16 +46,19 @@ export async function POST(request: Request) {
 
     const db = getTurso();
     const proposedId = randomUUID();
+    const testOrderRef = 'TEST-' + randomUUID().slice(0, 12).toUpperCase();
+    const merchantAccountId = identity.merchantUid;
+    const webhookProviderCode = (process.env.PAYMENT_PROVIDER_CODE || '').trim();
     await db.execute({
       sql: `INSERT INTO payment_orders
-            (id, merchant_uid, provider_code, amount_minor, currency, status, idempotency_key)
-            VALUES (?, ?, 'demo', ?, 'INR', 'test_created', ?)
+            (id, merchant_uid, provider_code, provider_order_id, amount_minor, currency, status, idempotency_key, provider_account_id, webhook_provider_code)
+            VALUES (?, ?, 'demo', ?, ?, 'INR', 'test_created', ?, ?, ?)
             ON CONFLICT(merchant_uid, idempotency_key) DO NOTHING`,
-      args: [proposedId, identity.merchantUid, Number(amountMinor), idempotencyKey]
+      args: [proposedId, identity.merchantUid, testOrderRef, Number(amountMinor), idempotencyKey, merchantAccountId, webhookProviderCode || null]
     });
 
     const result = await db.execute({
-      sql: "SELECT id, amount_minor, currency, status, provider_code, created_at FROM payment_orders WHERE merchant_uid = ? AND idempotency_key = ? LIMIT 1",
+      sql: "SELECT id, provider_order_id, provider_account_id, amount_minor, currency, status, provider_code, created_at FROM payment_orders WHERE merchant_uid = ? AND idempotency_key = ? LIMIT 1",
       args: [identity.merchantUid, idempotencyKey]
     });
     const order = result.rows[0];
@@ -74,6 +77,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       order: {
         id: order.id,
+        orderRef: order.provider_order_id,
+        merchantAccountId: order.provider_account_id || merchantAccountId,
         amountMinor: Number(order.amount_minor),
         currency: order.currency,
         status: order.status,
