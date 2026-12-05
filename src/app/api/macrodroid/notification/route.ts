@@ -71,7 +71,7 @@ export async function POST(request: Request) {
             });
             if (Number(accepted.rowsAffected) > 0) {
               autoAcceptedOrderRef = String(order.order_ref);
-              const subscriptionMeta = String(order.description || "").match(/^PREMIUM_SUBSCRIPTION\\|plan=(starter|growth|business)\\|cycle=(monthly|yearly)\\|uid=([A-Za-z0-9_-]+)$/);
+              const subscriptionMeta = String(order.description || "").match(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=([A-Za-z0-9_-]+)$/);
               if (subscriptionMeta && subscriptionMeta[3] === String(connection.merchant_uid)) {
                 const [, planCode, billingCycle] = subscriptionMeta;
                 const periodEnd = new Date(Date.now() + (billingCycle === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString();
