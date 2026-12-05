@@ -1,6 +1,6 @@
 type DbResult = { rows: Array<Record<string, unknown>>; rowsAffected?: number };
 type DbExecutor = { execute(input: { sql: string; args?: unknown[] }): Promise<DbResult> };
-type WebhookDb = DbExecutor & {
+export type WebhookDb = DbExecutor & {
   transaction(mode: "write"): Promise<DbExecutor & { commit(): Promise<void>; rollback(): Promise<void> }>;
 };
 
