@@ -33,8 +33,8 @@ The deployment workflow applies the ordered Turso migrations, builds and deploys
 ## Connect Merchant
 
 The Connect Merchant page stores business account details for:
-- PhonePe Business — business name, merchant UPI ID and optional merchant ID/reference.
-- Google Pay for Business — business name, business UPI ID (VPA) and optional merchant/business reference.
+- PhonePe Business — business name, required merchant ID and merchant UPI ID.
+- Google Pay for Business — business name, required merchant/business ID and business UPI ID (VPA).
 - BharatPe for Business — business name, merchant UPI ID and optional merchant ID/reference.
 
 This is a merchant profile form, not a payment-gateway API connection. It does not ask for API keys, API secrets, cookies, tokens, UPI PINs, OTPs or banking passwords. Merchant details are encrypted at rest using `APP_ENCRYPTION_KEY`. Saving a UPI ID does not independently verify payment settlement or enable provider payment processing.
