@@ -19,9 +19,9 @@ type Subscription = {
 
 const plans = [
   { code: "free" as const, name: "Free", monthly: 0, yearly: 0, limit: 5, description: "Free forever", features: ["5 payment links each month", "UPI payment instructions", "Basic dashboard", "1 merchant profile"] },
-  { code: "starter" as const, name: "Starter", monthly: 99, yearly: 990, limit: 25, description: "For individuals and small shops", features: ["All Free features", "Higher monthly payment-link allowance", "Payment-link management"] },
-  { code: "growth" as const, name: "Growth", monthly: 299, yearly: 2990, limit: 100, description: "For growing businesses", features: ["All Starter features", "Higher monthly payment-link allowance", "API tools and audit history"] },
-  { code: "business" as const, name: "Business", monthly: 699, yearly: 6990, limit: 500, description: "For higher-volume teams", features: ["All Growth features", "Highest monthly payment-link allowance", "Expanded audit history"] }
+  { code: "starter" as const, name: "Starter", monthly: 49, yearly: 490, limit: 25, description: "For individuals and small shops", features: ["All Free features", "Higher monthly payment-link allowance", "Payment-link management"] },
+  { code: "growth" as const, name: "Growth", monthly: 199, yearly: 1990, limit: 100, description: "For growing businesses", features: ["All Starter features", "Higher monthly payment-link allowance", "API tools and audit history"] },
+  { code: "business" as const, name: "Business", monthly: 499, yearly: 4990, limit: 500, description: "For higher-volume teams", features: ["All Growth features", "Highest monthly payment-link allowance", "Expanded audit history"] }
 ];
 
 async function requestApi<T>(method = "GET", body?: unknown): Promise<T> {
