@@ -140,7 +140,7 @@ class MainActivity : Activity() {
             }
             space(8)
             actionButton("Send test notification", false) { sendTestNotification() }
-            if (!SecureSettings.get(this, "gateway_device_token").isNullOrBlank()) {
+            if (!SecureSettings.get(this@MainActivity, "gateway_device_token").isNullOrBlank()) {
                 space(8)
                 actionButton("Send test to website", true) { sendTestEventToWebsite() }
                 space(5)
