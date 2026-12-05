@@ -11,8 +11,8 @@ android {
         applicationId = "com.upigateway.listener"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.8.0"
+        versionCode = 10
+        versionName = "1.9.0"
         buildConfigField("String", "API_BASE_URL", "\"https://upi-gateway.fancy-sunset-3893.workers.dev\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
