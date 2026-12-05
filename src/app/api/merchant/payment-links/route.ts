@@ -7,6 +7,7 @@ import { getTurso } from "@/lib/turso";
 import { getPlanLimit, SUBSCRIPTION_PLANS, type PlanCode } from "@/lib/plans";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 function fail(error: unknown) {
   const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
@@ -38,6 +39,8 @@ export async function GET(request: Request) {
       args: [identity.uid]
     });
     const origin = appOrigin(request);
+    const merchantResult = await getTurso().execute({ sql: "SELECT upi_id, payment_merchant_name FROM merchants WHERE uid = ? LIMIT 1", args: [identity.uid] });
+    const merchantProfile = merchantResult.rows[0];
     const usageResult = await getTurso().execute({
       sql: "SELECT payment_links_created FROM merchant_monthly_usage WHERE merchant_uid = ? AND month_key = strftime('%Y-%m','now') LIMIT 1",
       args: [identity.uid]
@@ -74,7 +77,7 @@ export async function GET(request: Request) {
         createdAt: String(row.created_at)
       };
     });
-    return NextResponse.json({ links, plan: { code: planCode, name: plan.name, monthlyLimit, monthlyUsed, monthlyRemaining: Math.max(0, monthlyLimit - monthlyUsed), platformCommission: "0%" } });
+    return NextResponse.json({ links, merchantUpiId: String(merchantProfile?.upi_id || ""), merchantName: String(merchantProfile?.payment_merchant_name || ""), plan: { code: planCode, name: plan.name, monthlyLimit, monthlyUsed, monthlyRemaining: Math.max(0, monthlyLimit - monthlyUsed), platformCommission: "0%" } }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) { return fail(error); }
 }
 
@@ -167,6 +170,8 @@ export async function POST(request: Request) {
         amountMinor: body.amountMinor, currency: "INR", customerName, description,
         status: "active", paymentStatus: "pending", expiresAt: expiresAt.toISOString()
       },
+      merchantUpiId: String(profile.upi_id).trim(),
+      merchantName: String(profile.payment_merchant_name).trim(),
       mode: "upi_intent_pending_verification",
       paymentInitiated: false
     }, { status: 201 });
