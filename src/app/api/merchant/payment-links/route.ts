@@ -83,8 +83,8 @@ export async function POST(request: Request) {
       amountMinor?: unknown; customerName?: unknown; description?: unknown; expiresAt?: unknown;
     };
     if (typeof body.amountMinor !== "number" || !Number.isSafeInteger(body.amountMinor) ||
-        body.amountMinor < 100 || body.amountMinor > 100000000) {
-      return NextResponse.json({ error: "Enter an amount from ₹1 to ₹10,00,000." }, { status: 400 });
+        body.amountMinor < 100 || body.amountMinor > 10000000) {
+      return NextResponse.json({ error: "MivoPay supports payment amounts from ₹1 to ₹1,00,000." }, { status: 400 });
     }
     const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
