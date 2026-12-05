@@ -47,6 +47,7 @@ export default function SandboxUpiButton({
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
   const query = useMemo(() => upiUri.split("?")[1] || "", [upiUri]);
+  const androidChooserUri = useMemo(() => `intent://pay?${query}#Intent;scheme=upi;end`, [query]);
   const statusUrl = `/api/checkout/${encodeURIComponent(token)}/status`;
   const copy = async (label: string, value: string) => {
     try {
@@ -144,7 +145,7 @@ export default function SandboxUpiButton({
     </section>
   );
 
-  const safeNote = <p className="pc-safe-note">🔒 Never share your UPI PIN or OTP. Enter your PIN only inside your trusted UPI app. Opening an app or scanning a QR does not confirm payment; only verified provider status can do that.</p>;
+  const safeNote = <p className="pc-safe-note">🔒 Never share your UPI PIN or OTP. Enter your PIN only inside your trusted UPI app. Opening an app or scanning a QR does not confirm payment; check your bank account to confirm receipt. Opening a UPI app or scanning the QR does not confirm payment.</p>;
 
   function renderLayout() {
     switch (theme) {
