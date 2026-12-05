@@ -35,6 +35,7 @@ export default function ConnectMerchant() {
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
   const upiConnected = UPI_ID_PATTERN.test(upiId.trim());
+  const deviceOnline = Boolean(connection?.last_seen_at && Date.now() - new Date(connection.last_seen_at).getTime() < 60_000);
 
   async function refresh() {
     const result = await api<{ connection: Connection | null }>();
@@ -137,11 +138,11 @@ export default function ConnectMerchant() {
     </div>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><Smartphone size={17}/> 2. MacroDroid</strong><span>{connection ? "Device secret active" : "Optional alert forwarder"}</span></div>
+      <div className="asset-heading"><strong><Smartphone size={17}/> 2. MacroDroid</strong><span>{deviceOnline ? "Live · Online" : connection ? "Connected · Waiting for device" : "Not connected"}</span></div>
       <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Private device secret</strong><p>Generated securely, stored as a one-way hash, and shown only once. Do not share it or include it in screenshots.</p></div></div>
       {connection ? <>
-        <div className="tool-row"><div><strong>{connection.device_label}</strong><p>Secret prefix: <code>{connection.token_prefix}••••••••</code></p><p>Created {new Date(connection.created_at).toLocaleString()}</p></div><span className="provider-pending"><CheckCircle2 size={14}/> Active</span></div>
-        <p className="tool-help">Last request: {connection.last_seen_at ? new Date(connection.last_seen_at).toLocaleString() : "No request received yet"}<br/>Last event: {connection.last_notification_at ? new Date(connection.last_notification_at).toLocaleString() : "No alert received yet"}</p>
+        <div className="tool-row"><div><strong>{connection.device_label}</strong><p>Secret prefix: <code>{connection.token_prefix}••••••••</code></p><p>Created {new Date(connection.created_at).toLocaleString()}</p></div><span className={deviceOnline ? "provider-connected" : "provider-pending"}><CheckCircle2 size={14}/> {deviceOnline ? "Live" : "Registered"}</span></div>
+        <p className="tool-help">Device status: <strong>{deviceOnline ? "Online — request received in the last 60 seconds" : "Offline / waiting — send a test request from MacroDroid"}</strong><br/>Last request: {connection.last_seen_at ? new Date(connection.last_seen_at).toLocaleString() : "No request received yet"}<br/>Last event: {connection.last_notification_at ? new Date(connection.last_notification_at).toLocaleString() : "No alert received yet"}<br/>Status refreshes automatically every 5 seconds.</p>
         <button className="danger-button" type="button" disabled={busy} onClick={revoke}><Trash2 size={15}/> Revoke device secret</button>
       </> : <>
         <p className="tool-help">Connect MacroDroid on the Android phone where Google Pay notifications arrive. The UPI ID above is saved independently.</p>
