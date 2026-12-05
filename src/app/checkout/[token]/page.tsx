@@ -64,13 +64,17 @@ export default async function CheckoutPage({
     timeStyle: "short",
     timeZone: "Asia/Kolkata"
   });
+  // Use the broadly compatible UPI intent fields. Keep the gateway order
+  // reference in the transaction note instead of the optional "tr" field,
+  // which some UPI apps reject for merchant QR intents.
+  const transactionNote = [String(link.description || "").trim(), orderRef]
+    .filter(Boolean).join(" · ").slice(0, 80);
   const upiUri = "upi://pay?" + new URLSearchParams({
     pa: upiId,
     pn: merchantName,
     am: (amountMinor / 100).toFixed(2),
     cu: "INR",
-    tn: String(link.description || orderRef).slice(0, 80),
-    tr: orderRef
+    tn: transactionNote
   }).toString();
 
   return (
