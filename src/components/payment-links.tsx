@@ -31,7 +31,7 @@ function money(amountMinor: number) {
 
 export default function PaymentLinks() {
   const [links, setLinks] = useState<PaymentLink[]>([]);
-  const [plan, setPlan] = useState<PlanUsage>({ name: "Free", monthlyLimit: 5, monthlyUsed: 0, monthlyRemaining: 5, platformCommission: "0%" });
+  const [plan, setPlan] = useState<PlanUsage>({ name: "Free", monthlyLimit: 10, monthlyUsed: 0, monthlyRemaining: 10, platformCommission: "0%" });
   const [amount, setAmount] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [description, setDescription] = useState("");
