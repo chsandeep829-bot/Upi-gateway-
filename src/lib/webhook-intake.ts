@@ -51,7 +51,7 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
   const currency = stringField("currency");
   if (!eventId || eventId.length > 128 || !["payment.succeeded", "payment.failed", "payment.pending"].includes(eventType) ||
       !orderRef || orderRef.length > 100 || !Number.isSafeInteger(amountMinor) || Number(amountMinor) <= 0 ||
-      currency !== "INR" || !transactionId || transactionId.length > 160 ||
+      !currency || !transactionId || transactionId.length > 160 ||
       !providerCode || providerCode.length > 64 || !merchantAccountId || merchantAccountId.length > 160) {
     return json({ error: "Invalid webhook payload" }, 400);
   }
@@ -71,7 +71,7 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
   if (!order) return json({ error: "Order not found" }, 404);
   if (String(order.provider_code) !== providerCode || !order.provider_account_id ||
       String(order.provider_account_id) !== merchantAccountId) return json({ error: "Merchant account mismatch" }, 403);
-  if (currency !== String(order.currency) || Number(amountMinor) !== Number(order.amount_minor)) {
+  if (currency !== "INR" || currency !== String(order.currency) || Number(amountMinor) !== Number(order.amount_minor)) {
     return json({ error: "Amount or currency mismatch" }, 409);
   }
 
