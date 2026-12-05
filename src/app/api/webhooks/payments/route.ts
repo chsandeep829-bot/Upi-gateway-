@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   try {
     const db = getTurso();
     const orderResult = await db.execute({
-      sql: `SELECT o.id, o.merchant_uid, o.amount_minor, o.currency, o.status, p.id AS payment_link_id
+      sql: `SELECT o.id, o.merchant_uid, o.amount_minor, o.currency, o.status, p.id AS payment_link_id, p.expires_at, p.payment_status
             FROM payment_orders o JOIN payment_links p ON p.id = o.id
             WHERE o.provider_order_id = ? AND p.order_ref = ? LIMIT 1`,
       args: [orderRef, orderRef]
@@ -62,6 +62,29 @@ export async function POST(request: Request) {
     if (!order) return NextResponse.json({ error: "Order reference not found." }, { status: 404 });
     if (Number(order.amount_minor) !== Number(amountMinor) || String(order.currency) !== currency) {
       return NextResponse.json({ error: "Webhook amount or currency does not match the order." }, { status: 409 });
+    }
+
+
+    if (eventType === "payment.succeeded") {
+      const expiry = Date.parse(String(order.expires_at));
+      if (!Number.isFinite(expiry) || Date.now() > expiry || String(order.payment_status) !== "pending") {
+        await db.execute({
+          sql: "UPDATE payment_links SET reconciliation_status = 'needs_review', review_reason = ?, last_reconciled_at = ? WHERE id = ? AND payment_status != 'paid'",
+          args: ["Late or non-pending provider success event requires review.", new Date().toISOString(), String(order.payment_link_id)]
+        });
+        return NextResponse.json({ ok: true, reviewRequired: true, credited: false }, { status: 202 });
+      }
+      const prior = await db.execute({
+        sql: "SELECT order_id FROM transactions WHERE provider_transaction_id = ? LIMIT 1",
+        args: [transactionId]
+      });
+      if (prior.rows.length && String(prior.rows[0].order_id) !== String(order.id)) {
+        await db.execute({
+          sql: "UPDATE payment_links SET reconciliation_status = 'needs_review', review_reason = ?, last_reconciled_at = ? WHERE id = ? AND payment_status != 'paid'",
+          args: ["Provider transaction ID was already associated with another order.", new Date().toISOString(), String(order.payment_link_id)]
+        });
+        return NextResponse.json({ ok: true, reviewRequired: true, duplicateTransaction: true, credited: false }, { status: 202 });
+      }
     }
 
     const tx = await db.transaction("write");
@@ -83,11 +106,11 @@ export async function POST(request: Request) {
         });
         await tx.execute({
           sql: `UPDATE payment_links
-                SET payment_status = ?, provider_transaction_id = CASE WHEN ? = 'paid' THEN ? ELSE provider_transaction_id END,
+                SET payment_status = ?, reconciliation_status = CASE WHEN ? = 'paid' THEN 'confirmed' ELSE reconciliation_status END, review_reason = CASE WHEN ? = 'paid' THEN NULL ELSE review_reason END, provider_transaction_id = CASE WHEN ? = 'paid' THEN ? ELSE provider_transaction_id END,
                     paid_at = CASE WHEN ? = 'paid' THEN ? ELSE paid_at END,
                     last_reconciled_at = ?, updated_at = ?
                 WHERE id = ? AND payment_status != 'paid'`,
-          args: [nextStatus, nextStatus, transactionId || null, nextStatus, now, now, now, String(order.payment_link_id)]
+          args: [nextStatus, nextStatus, nextStatus, nextStatus, transactionId || null, nextStatus, now, now, now, String(order.payment_link_id)]
         });
         if (eventType !== "payment.pending") {
           await tx.execute({
