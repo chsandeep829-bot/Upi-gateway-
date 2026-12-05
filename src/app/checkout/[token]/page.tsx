@@ -65,8 +65,11 @@ export default async function CheckoutPage({
     timeStyle: "short",
     timeZone: "Asia/Kolkata"
   });
-  // Use the saved receiving VPA and include the unique gateway order reference.
-  const transactionNote = [String(link.description || "").trim(), `Order ${orderRef}`]
+  // Put the unique order reference first: UPI apps may truncate transaction notes.
+  // Do not put internal PREMIUM_SUBSCRIPTION metadata or the merchant UID in the note.
+  const shortDescription = String(link.description || "").trim()
+    .replace(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=[A-Za-z0-9_-]+$/, "Premium subscription");
+  const transactionNote = [`Order ${orderRef}`, shortDescription]
     .filter(Boolean).join(" · ").slice(0, 80);
   const upiUri = "upi://pay?" + new URLSearchParams({
     pa: upiId,
