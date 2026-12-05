@@ -37,7 +37,8 @@ try {
     "0011_macrodroid_integration.sql",
     "0015_mivopay_provider.sql",
     "0016_remove_mivopay_checkout.sql",
-    "0017_remove_notification_features.sql"
+    "0017_remove_notification_features.sql",
+    "0018_subscription_plans.sql"
   ];
 
   for (const filename of migrations) {
