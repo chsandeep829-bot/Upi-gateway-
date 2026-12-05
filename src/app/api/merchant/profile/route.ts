@@ -3,6 +3,7 @@ import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 type ProfileInput = {
   businessName?: unknown;
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
       args: [identity.uid]
     });
     const row = result.rows[0];
-    if (!row) return NextResponse.json({ profile: null });
+    if (!row) return NextResponse.json({ profile: null }, { headers: { "Cache-Control": "no-store, max-age=0" } });
     return NextResponse.json({ profile: {
       uid: String(row.uid),
       businessName: String(row.business_name),
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
       country: String(row.country),
       currency: String(row.currency),
       onboardingStatus: String(row.onboarding_status) as "profile_incomplete" | "profile_complete"
-    }});
+    }}, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -87,6 +88,6 @@ export async function PUT(request: Request) {
               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
       args: [identity.uid, profile.businessName, profile.contactName, profile.contactEmail || identity.email || "", profile.website, profile.upiId, profile.merchantId, profile.paymentMerchantName, onboardingStatus]
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) { return errorResponse(error); }
 }
