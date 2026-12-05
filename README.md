@@ -4,7 +4,7 @@ A merchant workspace for UPI checkout links and merchant business details. Built
 
 ## Detailed integration documentation
 
-See [docs/INTEGRATION.md](docs/INTEGRATION.md) for API authentication, test-order examples, signed webhook format, environment secrets, admin subscription grants and production readiness requirements.
+See [docs/INTEGRATION.md](docs/INTEGRATION.md) for live UPI checkout behaviour, test-only API endpoints, Android notification reconciliation, generic webhook intake, GitHub Actions/Cloudflare secrets and production go-live requirements. The public `/api/v1/orders` endpoint is still test-only; do not use it to collect real payments.
 
 ## Architecture
 
