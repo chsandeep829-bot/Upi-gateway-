@@ -4,6 +4,7 @@ import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
 import { getTurso } from "@/lib/turso";
+import { getPlanLimit, SUBSCRIPTION_PLANS, type PlanCode } from "@/lib/plans";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,13 @@ export async function GET(request: Request) {
       args: [identity.uid]
     });
     const monthlyUsed = Number(usageResult.rows[0]?.payment_links_created ?? 0);
+    const subscriptionResult = await getTurso().execute({
+      sql: "SELECT plan_code FROM merchant_subscriptions WHERE merchant_uid = ? LIMIT 1",
+      args: [identity.uid]
+    });
+    const planCode = String(subscriptionResult.rows[0]?.plan_code || "free") as PlanCode;
+    const plan = SUBSCRIPTION_PLANS[planCode] || SUBSCRIPTION_PLANS.free;
+    const monthlyLimit = getPlanLimit(planCode);
     const links = result.rows.map((row) => {
       const expired = String(row.status) === "active" && Date.parse(String(row.expires_at)) <= Date.now();
       const status = expired ? "expired" : String(row.status);
@@ -65,7 +73,7 @@ export async function GET(request: Request) {
         createdAt: String(row.created_at)
       };
     });
-    return NextResponse.json({ links, plan: { name: "Free", monthlyLimit: 5, monthlyUsed, monthlyRemaining: Math.max(0, 5 - monthlyUsed), platformCommission: "0%" } });
+    return NextResponse.json({ links, plan: { code: planCode, name: plan.name, monthlyLimit, monthlyUsed, monthlyRemaining: Math.max(0, monthlyLimit - monthlyUsed), platformCommission: "0%" } });
   } catch (error) { return fail(error); }
 }
 
@@ -105,6 +113,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Add a valid merchant UPI ID in UPI Details before creating a payment link." }, { status: 409 });
     }
 
+    const subscriptionResult = await getTurso().execute({
+      sql: "SELECT plan_code FROM merchant_subscriptions WHERE merchant_uid = ? LIMIT 1",
+      args: [identity.uid]
+    });
+    const planCode = String(subscriptionResult.rows[0]?.plan_code || "free") as PlanCode;
+    const monthlyLimit = getPlanLimit(planCode);
+
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
@@ -117,14 +132,14 @@ export async function POST(request: Request) {
               VALUES (?, strftime('%Y-%m','now'), 1)
               ON CONFLICT(merchant_uid, month_key) DO UPDATE
               SET payment_links_created = payment_links_created + 1
-              WHERE payment_links_created < 5
+              WHERE payment_links_created < ?
               RETURNING payment_links_created`,
-        args: [identity.uid]
+        args: [identity.uid, monthlyLimit]
       });
       if (quota.rows.length === 0) {
         await tx.rollback();
         return NextResponse.json({
-          error: "Free plan limit reached: 5 payment links per calendar month. Your allowance resets next month."
+          error: `${SUBSCRIPTION_PLANS[planCode]?.name || "Current"} plan limit reached: ${monthlyLimit} payment links per calendar month. Your allowance resets next month.`
         }, { status: 429 });
       }
       await tx.execute({
