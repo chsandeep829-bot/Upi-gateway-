@@ -478,3 +478,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .free-plan-meter{grid-column:1/-1;height:6px;overflow:hidden;border-radius:99px;background:#263a56}
 .free-plan-meter span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3b82f6,#8b5cf6)}
 @media(max-width:650px){.free-plan-overview{grid-template-columns:1fr}.free-plan-feature-list{grid-template-columns:1fr 1fr}.free-plan-feature-list span{white-space:normal}.free-plan-overview>small{grid-column:auto}}
+
+
+/* Merchant provider connection catalog */
+.provider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:22px 0}
+.provider-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:76px;padding:14px;border:1px solid #293b57;border-radius:13px;background:#111c2e;color:#edf4ff;text-align:left;cursor:pointer;transition:border-color .18s,background .18s}
+.provider-card span{font-size:13px;font-weight:750}
+.provider-card small{font-size:10px;color:#9fb2ce}
+.provider-card.selected{border-color:#5795ff;background:#172b49;box-shadow:0 0 0 1px #5795ff inset}
+.provider-form-card{margin:18px 0;padding:18px;border:1px solid #293b57;border-radius:16px;background:#101b2d}
+.provider-form-card .field-label{display:flex;flex-direction:column;gap:7px;margin:14px 0;color:#dbe7f8;font-size:12px;font-weight:650}
+.provider-form-card .field-label input{width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid #344966;border-radius:9px;background:#0a1423;color:#f5f8ff;font:inherit}
+.provider-form-card .field-label input:focus{outline:2px solid #5795ff;outline-offset:1px}
+.provider-pending{display:inline-flex;align-items:center;gap:5px;color:#f5c36b;font-size:10px;font-weight:700;white-space:nowrap}
+.upi-app-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.upi-app-grid span{padding:8px 11px;border:1px solid #344966;border-radius:999px;background:#0b1728;color:#dbe7f8;font-size:11px;font-weight:650}
+@media(max-width:600px){.provider-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.provider-form-card{padding:14px}.provider-form-card .tool-row{align-items:flex-start;flex-wrap:wrap}}
