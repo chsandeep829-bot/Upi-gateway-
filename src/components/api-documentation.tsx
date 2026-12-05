@@ -35,7 +35,7 @@ const fullDocumentation = [
   "",
   "TEST API",
   "POST /api/v1/orders; GET /api/v1/orders?id=ORDER_ID. Test keys only; creates database test orders, not live payments."
-].join("\\n");
+].join("\n");
 
 export default function ApiDocumentation() {
   const [copied, setCopied] = useState(false);
@@ -85,7 +85,7 @@ export default function ApiDocumentation() {
     </section>
     <section className="api-doc-card">
       <h3>3. Outgoing merchant webhooks</h3>
-      <p><badge>Not available in this release</badge></p>
+      <p><b>Not available in this release.</b></p>
       <p>The gateway does not currently send outbound payment events to merchant callback URLs. Merchant endpoint setup, per-merchant signing secrets, retries and delivery logs are not implemented yet.</p>
     </section>
     <section className="api-doc-card">
