@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { CheckCircle2, RefreshCw } from "lucide-react";
+import { Check, CheckCircle2, Crown, RefreshCw, Sparkles, Zap } from "lucide-react";
 
 type PlanCode = "free" | "starter" | "growth" | "business";
 type BillingCycle = "monthly" | "yearly";
@@ -18,10 +18,10 @@ type Subscription = {
 };
 
 const plans = [
-  { code: "free" as const, name: "Free", monthly: 0, yearly: 0, limit: 10, description: "Free forever", features: ["10 payment links each month", "UPI payment instructions", "Basic dashboard", "1 merchant profile"] },
-  { code: "starter" as const, name: "Starter", monthly: 49, yearly: 490, limit: 25, description: "For individuals and small shops", features: ["All Free features", "Higher monthly payment-link allowance", "Payment-link management"] },
-  { code: "growth" as const, name: "Growth", monthly: 199, yearly: 1990, limit: 100, description: "For growing businesses", features: ["All Starter features", "Higher monthly payment-link allowance", "API tools and audit history"] },
-  { code: "business" as const, name: "Business", monthly: 499, yearly: 4990, limit: 500, description: "For higher-volume teams", features: ["All Growth features", "Highest monthly payment-link allowance", "Expanded audit history"] }
+  { code: "free" as const, name: "Free", monthly: 0, yearly: 0, limit: 10, description: "Get started with essential payment-link tools.", features: ["10 payment links per month", "UPI payment instructions", "Basic merchant dashboard", "1 merchant profile"], accent: "slate" },
+  { code: "starter" as const, name: "Starter", monthly: 49, yearly: 490, limit: 25, description: "For individuals and small businesses getting started.", features: ["25 payment links per month", "Everything in Free", "Payment-link management", "Email support"], accent: "blue" },
+  { code: "growth" as const, name: "Growth", monthly: 199, yearly: 1990, limit: 100, description: "For growing businesses with regular payment activity.", features: ["100 payment links per month", "Everything in Starter", "API tools and audit history", "Priority support"], accent: "violet", popular: true },
+  { code: "business" as const, name: "Business", monthly: 499, yearly: 4990, limit: 500, description: "Higher capacity for established businesses and teams.", features: ["500 payment links per month", "Everything in Growth", "Expanded audit history", "Business-priority support"], accent: "gold" }
 ];
 
 async function requestApi<T>(method = "GET", body?: unknown): Promise<T> {
@@ -71,32 +71,36 @@ export default function SubscriptionPlans() {
     } finally { setBusy(""); }
   }
 
-  return <section className="free-plan-overview" aria-label="Subscription plans">
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-      <div><div className="eyebrow">PLANS & BILLING</div><h2>Choose your plan</h2><p>Free forever. Paid tiers currently differ by monthly payment-link allowance.</p></div>
-      <button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14}/> Refresh</button>
+  const current = subscription?.planCode || "free";
+  return <section className="premium-page" aria-label="Premium subscription plans">
+    <div className="premium-heading">
+      <div><span className="premium-kicker"><Sparkles size={14}/> PLANS THAT SCALE WITH YOU</span><h2>Choose your <span>Premium plan.</span></h2><p>Transparent INR pricing and clear monthly payment-link limits. Switch billing period to compare.</p></div>
+      <button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14}/>{loading ? "Refreshing" : "Refresh"}</button>
     </div>
-    {subscription && <p style={{fontSize:13,color:"#64748b"}}>Current plan: <strong>{subscription.planName}</strong> · {subscription.monthlyLinksUsed}/{subscription.monthlyLinkLimit} payment links used this month{subscription.pendingPlanCode ? ` · Upgrade request pending: ${subscription.pendingPlanCode} (${subscription.pendingBillingCycle})` : ""}</p>}
-    <div style={{display:"flex",alignItems:"center",gap:8,margin:"16px 0"}}>
-      <button type="button" onClick={() => setCycle("monthly")} aria-pressed={cycle==="monthly"} className={cycle==="monthly"?"submit-button":"refresh-button"} style={{width:"auto",padding:"9px 14px"}}>Monthly</button>
-      <button type="button" onClick={() => setCycle("yearly")} aria-pressed={cycle==="yearly"} className={cycle==="yearly"?"submit-button":"refresh-button"} style={{width:"auto",padding:"9px 14px"}}>Yearly · Save</button>
+    <div className="premium-current">
+      <div><small>CURRENT SUBSCRIPTION</small><strong>{loading ? "Loading…" : subscription?.planName || "Free"}</strong><span>{subscription ? `${subscription.monthlyLinksUsed.toLocaleString("en-IN")} of ${subscription.monthlyLinkLimit.toLocaleString("en-IN")} payment links used this month` : "Your current plan and usage"}</span></div>
+      <div className="premium-current-status"><i/> {subscription?.status || "—"}</div>
+      {subscription?.pendingPlanCode && <p className="premium-pending">Upgrade request pending: {subscription.pendingPlanCode} ({subscription.pendingBillingCycle})</p>}
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12}}>
+    <div className="premium-controls"><div><span>Billing period</span><div className="premium-cycle"><button type="button" className={cycle==="monthly"?"selected":""} onClick={()=>setCycle("monthly")}>Monthly</button><button type="button" className={cycle==="yearly"?"selected":""} onClick={()=>setCycle("yearly")}>Yearly <b>2 months free</b></button></div></div><small>Prices in Indian Rupees (₹)</small></div>
+    <div className="premium-grid">
       {plans.map(plan => {
         const price = cycle === "yearly" ? plan.yearly : plan.monthly;
-        const current = subscription?.planCode === plan.code;
-        return <article key={plan.code} style={{border:"1px solid #dbe3ef",borderRadius:14,padding:16,background:"#fff",color:"#0f172a"}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><strong>{plan.name}</strong>{current&&<span style={{fontSize:10,fontWeight:800,color:"#2563eb"}}>CURRENT</span>}</div>
-          <div style={{fontSize:28,fontWeight:850,marginTop:10}}>₹{price.toLocaleString("en-IN")}<small style={{fontSize:11,fontWeight:500,color:"#64748b"}}>/{cycle==="yearly"?"year":"month"}</small></div>
-          <p style={{fontSize:11,color:"#64748b",minHeight:30}}>{plan.description}</p>
-          <div style={{fontSize:12,fontWeight:700,marginBottom:10}}>{plan.limit} payment links/month</div>
-          <ul style={{listStyle:"none",padding:0,margin:"0 0 16px",display:"grid",gap:8}}>{plan.features.map(feature=><li key={feature} style={{display:"flex",gap:7,fontSize:11,color:"#475569"}}><CheckCircle2 size={14} color="#2563eb"/>{feature}</li>)}</ul>
-          {plan.code==="free" ? <button type="button" className="refresh-button" disabled style={{width:"100%",justifyContent:"center"}}>Free forever</button> : <button type="button" className="submit-button" disabled={loading||busy!==""||current} onClick={() => void requestUpgrade(plan.code)} style={{width:"100%"}}>{busy===plan.code?"Saving…":current?"Current plan": "Request upgrade"}</button>}
+        const isCurrent = current === plan.code;
+        return <article key={plan.code} className={`premium-card premium-${plan.accent} ${plan.popular ? "is-popular" : ""}`}>
+          {plan.popular && <div className="premium-popular"><Zap size={12}/> MOST POPULAR</div>}
+          <div className="premium-card-top"><div><span className="premium-plan-icon">{plan.code==="business"?<Crown size={18}/>:plan.code==="growth"?<Zap size={18}/>:<Sparkles size={18}/>}</span><h3>{plan.name}</h3></div>{isCurrent&&<span className="premium-current-label">CURRENT PLAN</span>}</div>
+          <p className="premium-description">{plan.description}</p>
+          <div className="premium-price"><strong>₹{price.toLocaleString("en-IN")}</strong><span>/{cycle==="yearly"?"year":"month"}</span></div>
+          {cycle==="yearly"&&plan.monthly>0&&<div className="premium-billing-note">₹{Math.round(price/12).toLocaleString("en-IN")} per month, billed yearly</div>}
+          <div className="premium-limit"><strong>{plan.limit.toLocaleString("en-IN")}</strong><span>payment links / month</span></div>
+          <ul>{plan.features.map(feature=><li key={feature}><Check size={15}/>{feature}</li>)}</ul>
+          {plan.code==="free" ? <button className="premium-plan-button muted" disabled>Free plan</button> : <button className="premium-plan-button" disabled={loading||busy!==""||isCurrent} onClick={()=>void requestUpgrade(plan.code)}>{busy===plan.code?"Submitting…":isCurrent?"Current plan":"Request upgrade"}</button>}
         </article>;
       })}
     </div>
-    {notice&&<p role="status" className="tool-notice">{notice}</p>}
-    {error&&<p role="alert" className="tool-error">{error}</p>}
-    <small style={{display:"block",marginTop:14,color:"#64748b",fontSize:10,lineHeight:1.5}}>Paid plan requests are recorded but do not activate paid features until an authorized subscription payment is confirmed. UPI payment collection and settlement verification are separate from these software plans.</small>
+    {notice&&<p role="status" className="tool-notice premium-message">{notice}</p>}
+    {error&&<p role="alert" className="tool-error premium-message">{error}</p>}
+    <div className="premium-footnote"><CheckCircle2 size={16}/><p><strong>Clear plan status.</strong> Upgrade requests are recorded for review. This release does not yet collect subscription fees online or automatically activate paid plans from a payment. Admin can grant or revoke access from the Admin Dashboard. Premium tiers currently change the payment-link allowance; features listed above that depend on support workflows may not be separately gated yet.</p></div>
   </section>;
 }
