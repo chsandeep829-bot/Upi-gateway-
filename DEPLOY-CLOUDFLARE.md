@@ -30,13 +30,14 @@ Expected Worker name: `upi-gateway`.
 
 The deployment workflow applies the ordered Turso migrations, builds and deploys the Worker, then applies server-side Worker secrets. Migrations `0016_remove_mivopay_checkout.sql` and `0017_remove_notification_features.sql` remove the retired MivoPay checkout fields/provider row and notification/MacroDroid/Telegram data tables. Historical migration files remain in the repository so existing installations can replay the migration history safely; the cleanup migrations run after them.
 
-## Merchant provider connections
+## Connect Merchant
 
-The dashboard includes provider-specific credential forms for Paytm Payment Gateway, PhonePe Payment Gateway, BharatPe (only where an official merchant API is enabled), Razorpay, Cashfree, PayU, CCAvenue, Easebuzz, Instamojo and custom provider metadata.
+The Connect Merchant page stores business account details for:
+- PhonePe Business — business name, merchant UPI ID and optional merchant ID/reference.
+- Google Pay for Business — business name, business UPI ID (VPA) and optional merchant/business reference.
+- BharatPe for Business — business name, merchant UPI ID and optional merchant ID/reference.
 
-Credentials are encrypted at rest using `APP_ENCRYPTION_KEY`. Saving credentials only creates a **pending** provider connection. A provider-specific server adapter, official merchant approval, sandbox testing and authenticated payment verification are still required before live payment processing can be enabled.
-
-Google Pay, PhonePe UPI, Paytm UPI and BHIM are customer-facing UPI apps. Customers can use them with the merchant's UPI QR/intent; they are not interchangeable merchant gateway APIs and the app does not ask customers for UPI PINs, OTPs or consumer-app passwords.
+This is a merchant profile form, not a payment-gateway API connection. It does not ask for API keys, API secrets, cookies, tokens, UPI PINs, OTPs or banking passwords. Merchant details are encrypted at rest using `APP_ENCRYPTION_KEY`. Saving a UPI ID does not independently verify payment settlement or enable provider payment processing.
 
 ## Important payment limitations
 
