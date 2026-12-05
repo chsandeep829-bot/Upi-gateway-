@@ -127,7 +127,7 @@ export async function POST(request: Request) {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
-    const orderRef = `UPI-${randomBytes(5).toString("hex").toUpperCase()}`;
+    const orderRef = `MBG-${randomBytes(5).toString("hex").toUpperCase()}`;
     const db = getTurso();
     const tx = await db.transaction("write");
     try {
