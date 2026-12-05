@@ -19,9 +19,9 @@ type Subscription = {
 
 const plans = [
   { code: "free" as const, name: "Free", monthly: 0, yearly: 0, limit: 10, description: "Get started with essential payment-link tools.", features: ["10 payment links per month", "UPI payment instructions", "Basic merchant dashboard", "1 merchant profile"], accent: "slate" },
-  { code: "starter" as const, name: "Starter", monthly: 49, yearly: 490, limit: 25, description: "For individuals and small businesses getting started.", features: ["25 payment links per month", "Everything in Free", "Payment-link management", "Email support"], accent: "blue" },
-  { code: "growth" as const, name: "Growth", monthly: 199, yearly: 1990, limit: 100, description: "For growing businesses with regular payment activity.", features: ["100 payment links per month", "Everything in Starter", "API tools and audit history", "Priority support"], accent: "violet", popular: true },
-  { code: "business" as const, name: "Business", monthly: 499, yearly: 4990, limit: 500, description: "Higher capacity for established businesses and teams.", features: ["500 payment links per month", "Everything in Growth", "Expanded audit history", "Business-priority support"], accent: "gold" }
+  { code: "starter" as const, name: "Starter", monthly: 49, yearly: 490, limit: 25, description: "For individuals and small businesses getting started.", features: ["25 payment links per month", "Everything in Free", "Payment-link management"], accent: "blue" },
+  { code: "growth" as const, name: "Growth", monthly: 199, yearly: 1990, limit: 100, description: "For growing businesses with regular payment activity.", features: ["100 payment links per month", "Everything in Starter", "API tools and audit history"], accent: "violet", popular: true },
+  { code: "business" as const, name: "Business", monthly: 499, yearly: 4990, limit: 500, description: "Higher capacity for established businesses and teams.", features: ["500 payment links per month", "Everything in Growth", "Expanded audit history"], accent: "gold" }
 ];
 
 async function requestApi<T>(method = "GET", body?: unknown): Promise<T> {
