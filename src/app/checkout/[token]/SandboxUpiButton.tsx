@@ -118,17 +118,14 @@ export default function SandboxUpiButton({
   );
 
   function launchPreferredPayment() {
-    // Prefer Google Pay's standard UPI pay screen (as in the supplied reference).
-    // If Google Pay is unavailable, fall back to the generic UPI app chooser.
-    const googlePayIntent = `intent://pay?${query}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`;
-    window.location.href = googlePayIntent;
-    window.setTimeout(() => {
-      if (document.visibilityState === "visible") window.location.href = upiUri;
-    }, 1300);
+    // Use the standard UPI URI without a package restriction. Android then
+    // offers every installed app that can handle this exact payment request.
+    // The URI already carries the server-generated payee, amount and note.
+    window.location.href = upiUri;
   }
 
   const payButton = (label = "Pay securely with UPI") => (
-    <button className="pc-pay-button" type="button" onClick={launchPreferredPayment} aria-label="Pay using Google Pay or another UPI app">
+    <button className="pc-pay-button" type="button" onClick={launchPreferredPayment} aria-label="Choose any installed UPI app to pay">
       <span>↗</span>{label === "Pay securely with UPI" ? "Make payment" : label}<span aria-hidden="true">→</span>
     </button>
   );
