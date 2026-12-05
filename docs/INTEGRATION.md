@@ -189,3 +189,13 @@ Before presenting a public API as live payment processing, implement and test:
 7. A signed Android release process and documented install/update procedure.
 
 Do not claim RBI authorisation, bank verification or guaranteed settlement unless the actual legal arrangement and authoritative integration support those claims.
+
+## 10. Premium subscription checkout
+
+The Premium page now creates a subscription checkout using the same merchant UPI checkout flow. Select Starter, Growth or Business and monthly/yearly billing; the server calculates the configured plan price, creates a unique MBG order reference and hosted checkout link, and redirects the user to checkout.
+
+The selected plan remains pending until the Android Notification Forwarder sends an eligible incoming notification whose MBG order reference and exact INR amount match the pending subscription order. The notification handler then activates the matching plan and billing cycle and records an audit event. The period is set to 30 days for monthly or 365 days for yearly.
+
+This is the configured notification-based server matching workflow. It is not independent bank verification; notifications can be delayed, duplicated or spoofed. Do not represent the result as bank-confirmed settlement. Keep the device connected and reconcile receipts/transactions through the bank app as part of normal operations.
+
+Before enabling customer purchases, confirm the merchant UPI ID and display name are configured, the notification forwarder is connected and tested, and the Premium checkout completes end-to-end in a low-value controlled test.
