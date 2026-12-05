@@ -9,6 +9,11 @@ on:
     paths:
       - "notification-listener-android/**"
       - ".github/workflows/android-notification-listener.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "notification-listener-android/**"
+      - ".github/workflows/android-notification-listener.yml"
   workflow_dispatch:
 
 permissions:
