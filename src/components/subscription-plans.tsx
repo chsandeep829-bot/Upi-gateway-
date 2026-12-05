@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
-import { CheckCircle2, Crown, RefreshCw } from "lucide-react";
+import { CheckCircle2, RefreshCw } from "lucide-react";
 
 type PlanCode = "free" | "starter" | "growth" | "business";
 type BillingCycle = "monthly" | "yearly";
