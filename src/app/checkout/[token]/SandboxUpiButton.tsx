@@ -142,9 +142,9 @@ export default function SandboxUpiButton({
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "The order is marked paid in the gateway. Check your bank statement or UPI app to confirm the credit." :
+      <p>{status === "paid" ? "The gateway accepted a matching Android notification containing this order reference and exact amount. This is notification-based acceptance, not independent bank settlement verification." :
         status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
-        "Payment is pending. Your order reference helps identify this request, but it cannot prove that money was received. The merchant must confirm the credit in their bank account."}</p>
+        "Payment is pending. The gateway will automatically accept this order when your merchant's connected Android notification contains the exact MBG order reference and amount."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
       {statusError && <small>{statusError}</small>}
       <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
