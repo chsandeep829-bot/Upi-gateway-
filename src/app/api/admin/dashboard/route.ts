@@ -11,6 +11,14 @@ export async function GET(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     if (!isAdminIdentity(identity)) return NextResponse.json({ error: "Admin access only." }, { status: 403 });
     const db = getTurso();
+    await db.execute({
+      sql: "INSERT OR IGNORE INTO merchant_subscriptions (merchant_uid, plan_code, billing_cycle, status) VALUES (?, 'business', 'monthly', 'active')",
+      args: [identity.uid]
+    });
+    await db.execute({
+      sql: "UPDATE merchant_subscriptions SET plan_code = 'business', status = 'active', pending_plan_code = NULL, pending_billing_cycle = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE merchant_uid = ?",
+      args: [identity.uid]
+    });
     const [users, links, paid, recent] = await Promise.all([
       db.execute({ sql: "SELECT COUNT(*) AS total FROM merchants" }),
       db.execute({ sql: "SELECT COUNT(*) AS total FROM payment_links" }),
