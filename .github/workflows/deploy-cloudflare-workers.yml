@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          required=(CLOUDFLARE_API_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL FIREBASE_ADMIN_PRIVATE_KEY DEVICE_PAIRING_SECRET B2_ENDPOINT B2_REGION B2_BUCKET B2_KEY_ID B2_APPLICATION_KEY APP_ENCRYPTION_KEY MIVOPAY_API_KEY MIVOPAY_WEBHOOK_SECRET APP_BASE_URL)
+          required=(CLOUDFLARE_API_TOKEN TURSO_DATABASE_URL TURSO_AUTH_TOKEN FIREBASE_ADMIN_PROJECT_ID FIREBASE_ADMIN_CLIENT_EMAIL FIREBASE_ADMIN_PRIVATE_KEY B2_ENDPOINT B2_REGION B2_BUCKET B2_KEY_ID B2_APPLICATION_KEY APP_ENCRYPTION_KEY APP_BASE_URL)
           missing=()
           for key in "${required[@]}"; do
             if [[ -z "${!key:-}" ]]; then missing+=("$key"); fi
@@ -71,7 +71,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Apply additive database migrations
+      - name: Apply database migrations
         run: npm run db:migrate
 
       - name: Build and deploy Worker
