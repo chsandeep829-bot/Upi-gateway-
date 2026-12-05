@@ -6,23 +6,23 @@ import androidx.work.WorkerParameters
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Sends redacted, user-selected app notification alerts to the existing UPI Gateway device webhook. */
 class NotificationMetadataWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val raw = inputData.getString("event_json") ?: return Result.failure()
-        val prefs = applicationContext.getSharedPreferences(NotificationCaptureService.PREFS, Context.MODE_PRIVATE)
-        val token = prefs.getString("device_token", null) ?: return Result.failure()
+        val token = SecureSettings.get(applicationContext, "gateway_device_token") ?: return Result.failure()
         val base = BuildConfig.API_BASE_URL.trimEnd('/')
         if (!base.startsWith("https://")) return Result.failure()
         return try {
-            val connection = (URL("$base/api/notification/events").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("$base/api/macrodroid/notification").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 12000
                 readTimeout = 12000
                 doOutput = true
-                setRequestProperty("Authorization", "Device $token")
+                setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("Content-Type", "application/json")
             }
             try {
@@ -31,10 +31,14 @@ class NotificationMetadataWorker(
                     in 200..299 -> Result.success()
                     408, 425, 429 -> Result.retry()
                     in 500..599 -> Result.retry()
-                    else -> Result.failure()
+                    else -> {
+                        android.util.Log.w("GatewayForwarder", "Gateway rejected a notification event: HTTP ${connection.responseCode}")
+                        Result.failure()
+                    }
                 }
             } finally { connection.disconnect() }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            android.util.Log.w("GatewayForwarder", "Notification delivery failed; WorkManager will retry.", error)
             Result.retry()
         }
     }
