@@ -3,6 +3,7 @@ import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 import { getTurso } from "@/lib/turso";
 import { SUBSCRIPTION_PLANS, type BillingCycle, type PlanCode } from "@/lib/plans";
+import { isAdminIdentity } from "@/lib/admin";
 
 export const runtime = "nodejs";
 
@@ -31,16 +32,17 @@ export async function GET(request: Request) {
     const row = subscription.rows[0];
     const planCode = String(row?.plan_code || "free") as PlanCode;
     const plan = SUBSCRIPTION_PLANS[planCode] || SUBSCRIPTION_PLANS.free;
+    const admin = isAdminIdentity(identity);
     return NextResponse.json({
       subscription: {
         planCode,
-        planName: plan.name,
+        planName: admin ? "Premium (Admin)" : plan.name,
         billingCycle: String(row?.billing_cycle || "monthly"),
         status: String(row?.status || "active"),
         pendingPlanCode: row?.pending_plan_code ? String(row.pending_plan_code) : null,
         pendingBillingCycle: row?.pending_billing_cycle ? String(row.pending_billing_cycle) : null,
         currentPeriodEnd: row?.current_period_end ? String(row.current_period_end) : null,
-        monthlyLinkLimit: plan.monthlyLinkLimit,
+        monthlyLinkLimit: admin ? 1000000 : plan.monthlyLinkLimit,
         monthlyLinksUsed: Number(usage.rows[0]?.payment_links_created || 0)
       }
     });
