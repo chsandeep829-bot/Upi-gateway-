@@ -123,7 +123,7 @@ export async function POST(request: Request) {
       args: [identity.uid]
     });
     const planCode = String(subscriptionResult.rows[0]?.plan_code || "free") as PlanCode;
-    const monthlyLimit = getPlanLimit(planCode);
+    const monthlyLimit = isAdminIdentity(identity) ? 1000000 : getPlanLimit(planCode);
 
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");
