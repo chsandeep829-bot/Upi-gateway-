@@ -8,7 +8,7 @@ type PlanUsage = { name: string; monthlyLimit: number; monthlyUsed: number; mont
 
 type PaymentLink = {
   id: string; orderRef: string; url: string; amountMinor: number; currency: string; customerName: string;
-  description: string; status: "active" | "cancelled" | "expired"; verificationStatus: string; expiresAt: string; createdAt: string;
+  description: string; status: "active" | "cancelled" | "expired"; expiresAt: string; createdAt: string;
 };
 
 async function api<T>(method = "GET", body?: unknown): Promise<T> {
@@ -88,7 +88,7 @@ export default function PaymentLinks() {
   }
 
   return <section className="payment-links-panel">
-    <div className="free-plan-usage"><div><span className="eyebrow">CURRENT PLAN</span><strong>Free · ₹0/month</strong><small>0% platform transaction commission · unlimited webhook endpoints</small></div><div className="free-plan-counter"><strong>{plan.monthlyUsed}/{plan.monthlyLimit}</strong><small>payment links this month</small></div><div className="free-plan-meter"><span style={{ width: `${Math.min(100, (plan.monthlyUsed / plan.monthlyLimit) * 100)}%` }} /></div></div>
+    <div className="free-plan-usage"><div><span className="eyebrow">CURRENT PLAN</span><strong>Free · ₹0/month</strong><small>0% platform transaction commission</small></div><div className="free-plan-counter"><strong>{plan.monthlyUsed}/{plan.monthlyLimit}</strong><small>payment links this month</small></div><div className="free-plan-meter"><span style={{ width: `${Math.min(100, (plan.monthlyUsed / plan.monthlyLimit) * 100)}%` }} /></div></div>
     <div className="payment-links-heading"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h3>Create payment link</h3><p>Create a unique amount-specific URL for a customer. Links display your saved UPI details and expiry.</p></div><button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading || busy}><RefreshCw size={15}/><span>Refresh</span></button></div>
     <form className="payment-link-form" onSubmit={create}>
       <label className="field-label">Amount (INR)<input inputMode="decimal" type="number" min="1" max="1000000" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} placeholder="e.g. 499.00" required /></label>
@@ -105,6 +105,6 @@ export default function PaymentLinks() {
       <div className="payment-link-row-main"><strong>{money(link.amountMinor)}</strong><span>{link.description || link.customerName || "Payment link"}</span><small>{link.customerName ? `Customer: ${link.customerName} · ` : ""}Expires {new Date(link.expiresAt).toLocaleString()}</small><small>Order reference: <code>{link.orderRef}</code></small><code>{link.url}</code></div>
       <div className="payment-link-row-actions"><span className={`payment-link-status ${link.status}`}>{link.status}</span><button type="button" title="Copy link" onClick={() => navigator.clipboard.writeText(link.url)}><Copy size={14}/></button><a href={link.url} target="_blank" rel="noreferrer" title="Open checkout link"><ExternalLink size={14}/></a>{link.status === "active" && <button type="button" title="Cancel link" disabled={busy} onClick={() => void cancel(link.id)}><Trash2 size={14}/></button>}</div>
     </article>)}
-    <p className="payment-link-safety">Monthly allowance counts generated payment links, not completed or bank-verified transactions. Direct UPI checkout sends funds to the merchant UPI ID; this platform does not verify settlement. Android notification/SMS matches are informational only and cannot mark an order paid.</p>
+    <p className="payment-link-safety">Monthly allowance counts generated payment links, not completed or bank-verified transactions. Direct UPI checkout sends funds to the merchant UPI ID; this platform does not verify settlement. An order remains pending until an authorized payment provider confirms it.</p>
   </section>;
 }
