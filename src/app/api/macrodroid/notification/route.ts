@@ -171,6 +171,7 @@ export async function POST(request: Request) {
               }
               if (paymentStatus === "paid") await tx.commit();
             }
+            }
           } catch (error) {
             await tx.rollback().catch(() => undefined);
             throw error;
