@@ -111,7 +111,7 @@ export default function SandboxUpiButton({
   const qrPanel = (shape: "square" | "orb" | "ticket" = "square") => (
     <section className={`pc-qr pc-qr-${shape}`}>
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
-      <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={190} level="M" includeMargin /></div>
+      <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
       <small>Confirm the merchant name and amount in your UPI app before approving.</small>
     </section>
@@ -135,9 +135,9 @@ export default function SandboxUpiButton({
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "Verified payment confirmation received from the configured provider." :
-        status === "failed" ? "The provider reported a failed payment. Contact the merchant if money was debited." :
-        "Waiting for verified confirmation. This page checks for updates automatically."}</p>
+      <p>{status === "paid" ? "Payment confirmation has been recorded. Check your bank account before treating this order as paid." :
+        status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
+        "UPI payment is not verified automatically on this checkout. After paying, the merchant must confirm receipt against their bank account. This page refreshes the order status automatically."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
       {statusError && <small>{statusError}</small>}
       <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
