@@ -4,23 +4,57 @@ import { useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 type PaymentStatus = "pending" | "paid" | "failed";
+type Theme = "cricket" | "purple-bloom" | "royal-gold" | "neon-shield" | "forest" | "heritage" | "cosmic" | "black-gold" | "aurora" | "festive";
+
 const UPI_APPS = [
-  { label: "Google Pay", packageName: "com.google.android.apps.nbu.paisa.user" },
-  { label: "PhonePe", packageName: "com.phonepe.app" },
-  { label: "Paytm", packageName: "net.one97.paytm" },
-  { label: "BHIM", packageName: "in.org.npci.upiapp" }
+  { label: "Google Pay", short: "G", packageName: "com.google.android.apps.nbu.paisa.user" },
+  { label: "PhonePe", short: "P", packageName: "com.phonepe.app" },
+  { label: "Paytm", short: "pay", packageName: "net.one97.paytm" },
+  { label: "BHIM", short: "B", packageName: "in.org.npci.upiapp" }
 ];
 
-export default function SandboxUpiButton({ upiUri, upiId, amount, orderRef, token }: {
-  upiUri: string; upiId: string; amount: string; orderRef: string; token: string;
+const THEME_COPY: Record<Theme, { name: string; eyebrow: string; mark: string }> = {
+  cricket: { name: "Stadium Cricket", eyebrow: "MATCH DAY CHECKOUT", mark: "🏏" },
+  "purple-bloom": { name: "Purple Bloom", eyebrow: "A BEAUTIFUL WAY TO PAY", mark: "✿" },
+  "royal-gold": { name: "Royal Gold", eyebrow: "PRIVATE PAYMENT INVITATION", mark: "♛" },
+  "neon-shield": { name: "Neon Shield", eyebrow: "SECURE PAYMENT TERMINAL", mark: "⬡" },
+  forest: { name: "Forest Green", eyebrow: "NATURAL • SIMPLE • SECURE", mark: "❧" },
+  heritage: { name: "Indian Heritage", eyebrow: "A ROYAL INDIAN CHECKOUT", mark: "✺" },
+  cosmic: { name: "Cosmic Orbit", eyebrow: "PAYMENT IN YOUR ORBIT", mark: "✦" },
+  "black-gold": { name: "Black & Gold", eyebrow: "THE LUXURY PAYMENT SUITE", mark: "♛" },
+  aurora: { name: "Neon Aurora", eyebrow: "A NEW PAYMENT EXPERIENCE", mark: "〰" },
+  festive: { name: "Festive Royal", eyebrow: "AN EXCLUSIVE PAYMENT MOMENT", mark: "❋" }
+};
+
+export default function SandboxUpiButton({
+  theme, merchantName, merchantId, description, customerName, expires,
+  upiUri, upiId, amount, orderRef, token
+}: {
+  theme: Theme;
+  merchantName: string;
+  merchantId: string;
+  description: string;
+  customerName: string;
+  expires: string;
+  upiUri: string;
+  upiId: string;
+  amount: string;
+  orderRef: string;
+  token: string;
 }) {
   const [copied, setCopied] = useState("");
-  const [showQr, setShowQr] = useState(false);
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
   const query = useMemo(() => upiUri.split("?")[1] || "", [upiUri]);
   const statusUrl = `/api/checkout/${encodeURIComponent(token)}/status`;
+  const copy = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      window.setTimeout(() => setCopied(""), 1800);
+    } catch { setCopied("Copy unavailable"); }
+  };
 
   async function refreshStatus() {
     try {
@@ -41,69 +75,184 @@ export default function SandboxUpiButton({ upiUri, upiId, amount, orderRef, toke
     return () => window.clearInterval(timer);
   }, [statusUrl]);
 
-  async function copy(label: string, value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(label);
-      window.setTimeout(() => setCopied(""), 1800);
-    } catch { setCopied("Copy unavailable"); }
-  }
-
   function launchApp(packageName: string) {
-    // Android Chrome supports package-targeted intent URLs. If the browser remains
-    // visible (for example, no matching app), fall back to the system UPI chooser.
     window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=${packageName};end`;
     window.setTimeout(() => {
       if (document.visibilityState === "visible") window.location.href = upiUri;
     }, 1100);
   }
 
-  return (
-    <section className="sandbox-upi-action" aria-label="UPI payment options">
-      <div style={{display:"grid",gap:10,padding:14,border:"1px solid #e5e7eb",borderRadius:12,background:"#f9fafb",marginBottom:14}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
-          <div><small style={{display:"block",color:"#6b7280",fontSize:10}}>PAY TO UPI ID</small><strong style={{fontSize:14,overflowWrap:"anywhere"}}>{upiId}</strong></div>
-          <button type="button" onClick={() => void copy("UPI ID", upiId)} style={copyStyle}>Copy</button>
-        </div>
-        <div style={lineStyle} />
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
-          <div><small style={{display:"block",color:"#6b7280",fontSize:10}}>AMOUNT (INR)</small><strong style={{fontSize:14}}>₹{amount}</strong></div>
-          <button type="button" onClick={() => void copy("Amount", Number(amount.replace(/,/g, "")).toFixed(2))} style={copyStyle}>Copy</button>
-        </div>
-        <div style={lineStyle} />
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
-          <div><small style={{display:"block",color:"#6b7280",fontSize:10}}>ORDER / TRANSACTION REFERENCE (tr)</small><strong style={{fontSize:14,overflowWrap:"anywhere"}}>{orderRef}</strong></div>
-          <button type="button" onClick={() => void copy("Reference ID", orderRef)} style={copyStyle}>Copy</button>
-        </div>
-      </div>
-      <a className="primary-button" href={upiUri} aria-label="Open system UPI app chooser">Pay by UPI · Choose app</a>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8,marginTop:10}}>
-        {UPI_APPS.map(app => <button key={app.packageName} type="button" onClick={() => launchApp(app.packageName)} style={appStyle}>Open {app.label}</button>)}
-      </div>
-      <button type="button" onClick={() => setShowQr(value => !value)} style={{...appStyle,width:"100%",marginTop:10}}>
-        {showQr ? "Hide UPI QR code" : "Show UPI QR code"}
-      </button>
-      {showQr && <div style={{display:"grid",justifyItems:"center",gap:9,padding:16,marginTop:12,border:"1px solid #e5e7eb",borderRadius:12,background:"#fff"}}>
-        <QRCodeSVG value={upiUri} size={210} level="M" includeMargin />
-        <strong style={{fontSize:12,color:"#374151"}}>Scan with any supported UPI app</strong>
-        <span style={{fontSize:10,color:"#6b7280",textAlign:"center"}}>Verify the merchant name and exact amount in your UPI app before approving.</span>
-      </div>}
-      <p className="sandbox-upi-caption">If a specific app is unavailable, use “Choose app” or scan the QR code. Browser app discovery is limited; app-specific intents are best-effort.</p>
-      <div style={{marginTop:12,padding:12,borderRadius:10,background:status === "paid" ? "#ecfdf5" : status === "failed" ? "#fef2f2" : "#eff6ff",color:status === "paid" ? "#047857" : status === "failed" ? "#b91c1c" : "#1d4ed8"}}>
-        <div style={{fontSize:12,fontWeight:800}}>Payment status: {status.toUpperCase()}</div>
-        <div style={{fontSize:10,lineHeight:1.5,marginTop:4}}>
-          {status === "paid" ? "Verified payment confirmation received from the configured provider." :
-           status === "failed" ? "The provider reported a failed payment. Contact the merchant if money was debited." :
-           "Waiting for verified confirmation. This page checks for updates automatically."}
-        </div>
-        {providerTransactionId && <div style={{fontSize:10,marginTop:5,overflowWrap:"anywhere"}}>Provider transaction: {providerTransactionId}</div>}
-        {statusError && <div style={{fontSize:10,marginTop:5}}>{statusError}</div>}
-        <button type="button" onClick={() => void refreshStatus()} style={{...copyStyle,marginTop:8}}>Check status now</button>
-      </div>
-      <p aria-live="polite" style={{minHeight:16,fontSize:11,color:"#2563eb",textAlign:"center",marginTop:8}}>{copied ? (copied === "Copy unavailable" ? copied : copied + " copied") : ""}</p>
+  const orderCard = (className = "") => (
+    <section className={`pc-order ${className}`}>
+      <div className="pc-order-kicker">ORDER SUMMARY</div>
+      <div className="pc-merchant">{merchantName}</div>
+      <div className="pc-amount"><span>₹</span>{amount}</div>
+      {description && <div className="pc-detail"><span>For</span><strong>{description}</strong></div>}
+      {customerName && <div className="pc-detail"><span>Customer</span><strong>{customerName}</strong></div>}
+      <div className="pc-detail"><span>Order reference</span><strong>{orderRef}</strong></div>
+      <div className="pc-detail"><span>Merchant ID</span><strong>{merchantId}</strong></div>
+      <div className="pc-detail"><span>Expires (IST)</span><strong>{expires}</strong></div>
     </section>
   );
+
+  const appGrid = (mode: "tiles" | "pills" | "compact" = "tiles") => (
+    <section className={`pc-apps pc-apps-${mode}`} aria-label="Choose a UPI app">
+      <div className="pc-section-label">CHOOSE YOUR UPI APP</div>
+      <div className="pc-app-list">
+        {UPI_APPS.map(app => (
+          <button key={app.packageName} type="button" onClick={() => launchApp(app.packageName)} className="pc-app">
+            <span className="pc-app-mark">{app.short}</span><span>{app.label}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+
+  const qrPanel = (shape: "square" | "orb" | "ticket" = "square") => (
+    <section className={`pc-qr pc-qr-${shape}`}>
+      <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
+      <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={190} level="M" includeMargin /></div>
+      <strong>Scan to pay ₹{amount}</strong>
+      <small>Confirm the merchant name and amount in your UPI app before approving.</small>
+    </section>
+  );
+
+  const payButton = (label = "Pay securely with UPI") => (
+    <a className="pc-pay-button" href={upiUri} aria-label="Open system UPI app chooser">
+      <span>↗</span>{label}<span aria-hidden="true">→</span>
+    </a>
+  );
+
+  const details = () => (
+    <section className="pc-copy-details">
+      <div className="pc-section-label">PAYMENT DETAILS</div>
+      <div className="pc-detail"><span>UPI ID</span><strong>{upiId}</strong><button type="button" onClick={() => void copy("UPI ID", upiId)}>Copy</button></div>
+      <div className="pc-detail"><span>Amount</span><strong>₹{amount}</strong><button type="button" onClick={() => void copy("Amount", Number(amount.replace(/,/g, "")).toFixed(2))}>Copy</button></div>
+      <div className="pc-detail"><span>Reference</span><strong>{orderRef}</strong><button type="button" onClick={() => void copy("Reference", orderRef)}>Copy</button></div>
+    </section>
+  );
+
+  const statusPanel = () => (
+    <section className={`pc-status status-${status}`} aria-live="polite">
+      <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
+      <p>{status === "paid" ? "Verified payment confirmation received from the configured provider." :
+        status === "failed" ? "The provider reported a failed payment. Contact the merchant if money was debited." :
+        "Waiting for verified confirmation. This page checks for updates automatically."}</p>
+      {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
+      {statusError && <small>{statusError}</small>}
+      <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
+    </section>
+  );
+
+  const safeNote = <p className="pc-safe-note">🔒 Never share your UPI PIN or OTP. Enter your PIN only inside your trusted UPI app. Opening an app or scanning a QR does not confirm payment; only verified provider status can do that.</p>;
+
+  function renderLayout() {
+    switch (theme) {
+      case "cricket":
+        return <><header className="pc-hero pc-cricket-hero"><div className="pc-brand"><span>🏏</span> UPI GATEWAY <b>SECURE</b></div><div className="pc-hero-copy"><small>LIVE MATCH CHECKOUT</small><h1>Make your payment count.</h1><p>{merchantName}</p></div><div className="pc-score-strip"><span>ORDER VALUE</span><strong>₹{amount}</strong><span>INR · SECURE UPI</span></div></header><div className="pc-layout-grid">{orderCard("pc-order-score")}<div className="pc-pay-column">{qrPanel("square")}{appGrid("compact")}{payButton("Pay by UPI")}</div></div></>;
+      case "purple-bloom":
+        return <><header className="pc-hero pc-purple-hero"><div className="pc-brand">✿ PURPLE BLOOM <b>SECURE CHECKOUT</b></div><div className="pc-flower">✿</div><h1>A graceful way to pay</h1><p>Complete your payment to <strong>{merchantName}</strong></p></header><div className="pc-purple-body">{qrPanel("orb")}{payButton("Continue with UPI")}{orderCard()}{appGrid("tiles")}</div></>;
+      case "royal-gold":
+        return <><header className="pc-hero pc-gold-hero"><div className="pc-brand">♛ THE ROYAL PAYMENT HOUSE <b>PRIVATE & SECURE</b></div><div className="pc-crown">♛</div><h1>Royal Checkout</h1><p>Presented by {merchantName}</p></header><div className="pc-gold-body">{orderCard("pc-gold-receipt")}{appGrid("pills")}{qrPanel("ticket")}{payButton("Pay securely · UPI")}</div></>;
+      case "neon-shield":
+        return <><header className="pc-hero pc-neon-hero"><div className="pc-brand">⬡ NEON SHIELD <b>ENCRYPTED SESSION</b></div><div className="pc-shield">◇<span>✓</span></div><h1>Secure payment terminal</h1><p>Protected UPI handoff for {merchantName}</p></header><div className="pc-neon-body">{qrPanel("orb")}{payButton("Launch secure UPI")}{appGrid("tiles")}{orderCard()}{details()}</div></>;
+      case "forest":
+        return <><header className="pc-hero pc-forest-hero"><div className="pc-brand">❧ FOREST PAY <b>SAFE & SIMPLE</b></div><h1>Rooted in trust.</h1><p>A simple payment to {merchantName}</p></header><div className="pc-forest-body">{orderCard("pc-wood-card")}{qrPanel("square")}{appGrid("pills")}{payButton("Pay naturally with UPI")}{details()}</div></>;
+      case "heritage":
+        return <><header className="pc-hero pc-heritage-hero"><div className="pc-brand">✺ BHARAT · UPI GATEWAY <b>TRUSTED CHECKOUT</b></div><div className="pc-mandala">✺</div><h1>Indian Heritage</h1><p>Honouring trust with every payment</p></header><div className="pc-heritage-body">{orderCard("pc-heritage-receipt")}<div className="pc-heritage-pay">{appGrid("compact")}{qrPanel("ticket")}{payButton("Proceed to UPI payment")}</div></div></>;
+      case "cosmic":
+        return <><header className="pc-hero pc-cosmic-hero"><div className="pc-brand">✦ COSMIC ORBIT <b>PAYMENT PORTAL</b></div><h1>Your payment, in orbit.</h1><p>{merchantName} · UPI checkout</p><div className="pc-orbit-amount">₹{amount}</div></header><div className="pc-cosmic-body">{qrPanel("orb")}{payButton("Enter payment orbit")}{orderCard()}{appGrid("pills")}{details()}</div></>;
+      case "black-gold":
+        return <><header className="pc-hero pc-black-hero"><div className="pc-brand">♛ BLACK LABEL <b>EXCLUSIVE CHECKOUT</b></div><div className="pc-luxe-mark">✦</div><h1>Exceptional by design.</h1><p>Private payment request from {merchantName}</p></header><div className="pc-black-body">{orderCard("pc-black-ticket")}{qrPanel("ticket")}{appGrid("compact")}{payButton("Complete secure payment")}{details()}</div></>;
+      case "aurora":
+        return <><header className="pc-hero pc-aurora-hero"><div className="pc-brand">〰 AURORA CHECKOUT <b>FAST · SIMPLE · SECURE</b></div><h1>Move money beautifully.</h1><p>Pay {merchantName} with your preferred UPI app</p></header><div className="pc-aurora-body"><div className="pc-aurora-top"><div className="pc-aurora-amount"><small>AMOUNT DUE</small><strong>₹{amount}</strong><span>INR · Order {orderRef}</span></div>{qrPanel("orb")}</div>{payButton("Pay now with UPI")}{appGrid("tiles")}{orderCard()}{details()}</div></>;
+      case "festive":
+        return <><header className="pc-hero pc-festive-hero"><div className="pc-brand">❋ FESTIVE ROYAL <b>AN EXCLUSIVE CHECKOUT</b></div><div className="pc-lotus">❋</div><h1>A special moment to pay</h1><p>Payment requested by {merchantName}</p></header><div className="pc-festive-body">{orderCard("pc-festive-receipt")}{appGrid("tiles")}{qrPanel("square")}{payButton("Pay with UPI")}{details()}</div></>;
+    }
+  }
+
+  const copyText = copied ? (copied === "Copy unavailable" ? copied : copied + " copied") : "";
+  return (
+    <div className={`pc-root theme-${theme}`}>
+      <style>{styles}</style>
+      <article className={`pc-card layout-${theme}`}>
+        {renderLayout()}
+        <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
+        {statusPanel()}
+        {safeNote}
+        <div className="pc-copy-feedback" aria-live="polite">{copyText}</div>
+      </article>
+      <div className="pc-powered">Powered by UPI Gateway · INR payments</div>
+    </div>
+  );
 }
-const lineStyle = { height: 1, background: "#e5e7eb" };
-const copyStyle = { border: "1px solid #d1d5db", borderRadius: 8, padding: "7px 10px", background: "#fff", fontSize: 11, fontWeight: 700, cursor: "pointer" as const };
-const appStyle = { border: "1px solid #d1d5db", borderRadius: 9, padding: "10px 8px", background: "#fff", color: "#1f2937", fontSize: 11, fontWeight: 700, cursor: "pointer" as const };
+
+const styles = `
+.pc-root{--bg:#07152c;--surface:#0e2444;--surface2:#102d52;--text:#f7faff;--muted:#a9bfdc;--accent:#1e9bff;--accent2:#f5d56a;--line:#ffffff30;min-height:100vh;padding:28px 14px 36px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,#263b5d,#080e1b 70%);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+.pc-card{width:min(100%,520px);overflow:hidden;border:1px solid var(--line);border-radius:26px;background:var(--surface);box-shadow:0 28px 90px #0008}
+.pc-hero{position:relative;overflow:hidden;padding:25px 25px 28px;background:linear-gradient(135deg,#061b48,#0878ff);color:#fff}
+.pc-hero:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #ffffff30;border-radius:50%;right:-110px;top:-130px;box-shadow:0 0 0 25px #ffffff09,0 0 0 50px #ffffff07;pointer-events:none}
+.pc-brand{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;font-weight:900;letter-spacing:1.5px}
+.pc-brand b{font-size:8px;letter-spacing:1px;padding:6px 8px;border:1px solid #ffffff55;border-radius:99px}
+.pc-hero h1{position:relative;z-index:1;margin:15px 0 7px;font-size:27px;line-height:1.1;letter-spacing:-.7px}
+.pc-hero p{position:relative;z-index:1;margin:0;color:#e2edff;font-size:12px}
+.pc-hero-copy{position:relative;z-index:1;margin-top:35px}
+.pc-hero-copy small{font-size:9px;letter-spacing:2px;color:#d7e9ff}
+.pc-score-strip{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:23px;padding:13px;border:1px solid #ffffff55;border-radius:13px;background:#031b45a8}
+.pc-score-strip span{font-size:8px;letter-spacing:1px;color:#d4e5ff}.pc-score-strip strong{font-size:24px;color:#ffe17b}
+.pc-layout-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:17px;background:linear-gradient(145deg,#0a1d39,#0b294b)}
+.pc-pay-column{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pc-order{padding:17px;border:1px solid var(--line);border-radius:16px;background:var(--surface2);color:var(--text)}
+.pc-order-kicker,.pc-section-label{font-size:9px;font-weight:900;letter-spacing:1.3px;color:var(--accent2)}
+.pc-merchant{margin-top:9px;font-size:13px;font-weight:800;overflow-wrap:anywhere}
+.pc-amount{margin:9px 0 13px;font-size:29px;font-weight:900;letter-spacing:-1px;color:var(--accent2)}
+.pc-amount span{font-size:17px;margin-right:3px}
+.pc-detail{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:10px}
+.pc-detail span{color:var(--muted);flex:0 0 auto}.pc-detail strong{max-width:68%;text-align:right;overflow-wrap:anywhere;font-size:10px}
+.pc-qr{display:flex;flex-direction:column;align-items:center;gap:9px;padding:17px;border:1px solid var(--line);border-radius:17px;background:var(--surface2);text-align:center;color:var(--text)}
+.pc-qr .pc-section-label{align-self:stretch;text-align:center}
+.pc-qr-frame{display:grid;place-items:center;padding:9px;border-radius:12px;background:#fff;box-shadow:0 6px 20px #0004}
+.pc-qr-frame svg{display:block;max-width:100%;height:auto}
+.pc-qr strong{font-size:12px}.pc-qr small{max-width:270px;color:var(--muted);font-size:9px;line-height:1.5}
+.pc-qr-orb .pc-qr-frame{border-radius:50%;padding:12px;box-shadow:0 0 0 5px #ffffff18,0 0 28px var(--accent)}
+.pc-qr-ticket .pc-qr-frame{border-radius:4px;box-shadow:7px 7px 0 var(--accent2)}
+.pc-apps{padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--surface2)}
+.pc-app-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.pc-apps-pills .pc-app-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pc-apps-compact .pc-app-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pc-app{display:flex;min-width:0;flex-direction:column;align-items:center;gap:6px;padding:10px 5px;border:1px solid var(--line);border-radius:11px;background:#ffffff0d;color:var(--text);font-size:9px;font-weight:800;cursor:pointer}
+.pc-app-mark{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#07101c;font-size:11px;font-weight:900}
+.pc-apps-pills .pc-app,.pc-apps-compact .pc-app{padding:7px 2px;font-size:8px}
+.pc-apps-pills .pc-app-mark,.pc-apps-compact .pc-app-mark{width:27px;height:27px}
+.pc-pay-button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 18px;border:1px solid #ffffff55;border-radius:14px;background:linear-gradient(105deg,var(--accent),var(--accent2));color:#07101c;text-decoration:none;font-size:13px;font-weight:900;box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 32%,transparent)}
+.pc-pay-button span:first-child{font-size:17px}.pc-pay-button span:last-child{font-size:19px}
+.pc-copy-details{padding:14px;border:1px solid var(--line);border-radius:14px;background:#00000018}
+.pc-copy-details .pc-detail{align-items:center}.pc-copy-details button,.pc-status button{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#ffffff12;color:var(--text);font-size:9px;font-weight:800;cursor:pointer}
+.pc-status{margin:14px 17px 0;padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff0c;color:var(--text)}
+.pc-status-title{font-size:11px;font-weight:900}.pc-status p{margin:6px 0;color:var(--muted);font-size:10px;line-height:1.5}.pc-status small{display:block;margin-top:5px;font-size:9px;overflow-wrap:anywhere}.pc-status button{margin-top:9px}
+.pc-status.status-paid{border-color:#20b98188;background:#064e3b55}.pc-status.status-failed{border-color:#ef444488;background:#7f1d1d55}
+.pc-safe-note{margin:13px 18px;color:var(--muted);font-size:9px;line-height:1.6}
+.pc-footer{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 16px;border-top:1px solid var(--line);background:#00000022;color:var(--text)}
+.pc-footer span{font-size:13px}.pc-footer strong{font-size:10px}.pc-footer small{font-size:9px;color:var(--muted)}
+.pc-powered{margin-top:13px;color:#9aabc4;font-size:9px;letter-spacing:1px}
+.pc-copy-feedback{min-height:14px;text-align:center;color:var(--accent2);font-size:10px}
+.pc-purple-hero{background:radial-gradient(circle at 50% 65%,#762e8b,#250b35 72%,#100719);text-align:center}
+.pc-purple-hero .pc-brand{justify-content:center}.pc-purple-hero .pc-flower{margin:22px auto 5px;font-size:55px;color:#ffc1fa;text-shadow:0 0 28px #ff6ee7}
+.pc-purple-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#1a0925,#310d42)}
+.pc-purple-body .pc-qr{order:0;background:#230d32;border-color:#a34fb6}.pc-purple-body .pc-pay-button{order:1}.pc-purple-body .pc-order{order:2}.pc-purple-body .pc-apps{order:3}
+.pc-gold-hero{background:linear-gradient(135deg,#fff8e9,#d7ad5b);color:#2a1b08;text-align:center}.pc-gold-hero .pc-brand{color:#4d3818}.pc-gold-hero .pc-brand b{border-color:#94702f}.pc-gold-hero p{color:#6e5426}.pc-crown{margin:16px auto 0;font-size:42px;color:#9c7428}
+.pc-gold-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#fffdf7,#f4e5c5);color:#21170a}.pc-gold-body .pc-order{background:#fffaf0;border-color:#d6b66f;color:#24190a}.pc-gold-body .pc-qr,.pc-gold-body .pc-apps{background:#fff9e9;border-color:#d6b66f;color:#24190a}.pc-gold-body .pc-detail{border-color:#eadbb8}.pc-gold-body .pc-detail span,.pc-gold-body .pc-qr small{color:#806735}.pc-gold-body .pc-amount{color:#9b762d}
+.pc-neon-hero{background:radial-gradient(circle at 50% 48%,#075b91,#031326 70%);text-align:center}.pc-neon-hero .pc-brand{justify-content:center}.pc-shield{position:relative;display:grid;place-items:center;width:82px;height:90px;margin:17px auto 7px;border:2px solid #00d9ff;clip-path:polygon(50% 0,94% 18%,88% 72%,50% 100%,12% 72%,6% 18%);background:#00d9ff16;color:#00d9ff;font-size:49px;filter:drop-shadow(0 0 13px #00d9ff)}.pc-shield span{position:absolute;font-size:21px}.pc-neon-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(160deg,#031b34,#061024)}.pc-neon-body .pc-qr{border-color:#00d9ff;box-shadow:0 0 22px #00d9ff22}.pc-neon-body .pc-pay-button{background:linear-gradient(100deg,#00d9ff,#1d66ff);color:#001326}
+.pc-forest-hero{background:radial-gradient(ellipse at top,#5a9b45,#123b24 70%,#082414)}.pc-forest-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#f4f8e8,#dcebc9);color:#14351c}.pc-forest-body .pc-order,.pc-forest-body .pc-qr,.pc-forest-body .pc-apps{background:#f9f8e9;border-color:#a9bd8a;color:#14351c}.pc-forest-body .pc-detail{border-color:#d8e1c8}.pc-forest-body .pc-detail span,.pc-forest-body .pc-qr small{color:#587451}.pc-forest-body .pc-amount{color:#236b31}.pc-forest-body .pc-pay-button{background:linear-gradient(100deg,#0e7b35,#75b843);color:#fff}
+.pc-heritage-hero{background:linear-gradient(135deg,#f8b45c,#7e2c12);color:#281207;text-align:center}.pc-heritage-hero .pc-brand{justify-content:center;color:#4c220e}.pc-heritage-hero .pc-brand b{border-color:#7d3b16}.pc-heritage-hero p{color:#61300e}.pc-mandala{margin:17px auto 0;font-size:48px;color:#ffebbd;text-shadow:0 0 22px #fff2c8}
+.pc-heritage-body{display:grid;gap:12px;padding:17px;background:linear-gradient(145deg,#fff0cf,#f4d6a4);color:#46230e}.pc-heritage-body .pc-order,.pc-heritage-body .pc-qr,.pc-heritage-body .pc-apps{background:#fff4dc;border-color:#d7a45c;color:#46230e}.pc-heritage-body .pc-detail{border-color:#ecd0a0}.pc-heritage-body .pc-detail span,.pc-heritage-body .pc-qr small{color:#855a2e}.pc-heritage-pay{display:grid;gap:12px}.pc-heritage-body .pc-pay-button{background:linear-gradient(100deg,#7e2c12,#d98928);color:#fff}
+.pc-cosmic-hero{background:radial-gradient(ellipse at 70% 10%,#334ac4,#0b103f 60%,#080a24);text-align:center}.pc-cosmic-hero .pc-brand{justify-content:center}.pc-orbit-amount{display:inline-block;margin-top:18px;padding:11px 23px;border:1px solid #ed77ff;border-radius:99px;background:#ffffff10;color:#ffb9fa;font-size:27px;font-weight:900;box-shadow:0 0 25px #7d48ff77}
+.pc-cosmic-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#090f3a,#17104a)}.pc-cosmic-body .pc-qr{border-color:#596dff;box-shadow:0 0 28px #315cff24}.pc-cosmic-body .pc-pay-button{background:linear-gradient(100deg,#315cff,#ed77ff);color:#fff}
+.pc-black-hero{background:linear-gradient(135deg,#35302a,#080808 70%);border-bottom:2px solid #d4a43d;text-align:center}.pc-black-hero .pc-brand{justify-content:center;color:#f3d98e}.pc-luxe-mark{margin:18px auto 0;font-size:43px;color:#e5ae36;text-shadow:0 0 20px #e5ae36}
+.pc-black-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#191714,#080808)}.pc-black-body .pc-order,.pc-black-body .pc-qr,.pc-black-body .pc-apps{background:linear-gradient(145deg,#211d17,#100f0d);border-color:#c99b3a;color:#fff0bd}.pc-black-body .pc-detail{border-color:#ffffff20}.pc-black-body .pc-detail span,.pc-black-body .pc-qr small{color:#c8b98f}.pc-black-body .pc-amount{color:#e8c66e}.pc-black-body .pc-pay-button{background:linear-gradient(100deg,#d19a27,#ffe6a0);color:#21170a}
+.pc-aurora-hero{background:linear-gradient(120deg,#071c58,#183d9e 55%,#651b9c)}.pc-aurora-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#07133b,#251052)}.pc-aurora-top{display:grid;grid-template-columns:.85fr 1.15fr;gap:10px;align-items:stretch}.pc-aurora-amount{display:flex;flex-direction:column;justify-content:center;padding:14px;border:1px solid #ffffff38;border-radius:15px;background:#ffffff10}.pc-aurora-amount small{font-size:8px;letter-spacing:1px;color:#b9caff}.pc-aurora-amount strong{margin:9px 0;font-size:23px;color:#fff}.pc-aurora-amount span{font-size:8px;color:#b9caff;overflow-wrap:anywhere}.pc-aurora-top .pc-qr{padding:10px}.pc-aurora-top .pc-qr .pc-section-label{font-size:7px}.pc-aurora-top .pc-qr-frame{padding:5px}.pc-aurora-top .pc-qr-frame svg{width:130px;height:130px}.pc-aurora-body .pc-pay-button{background:linear-gradient(100deg,#d52dff,#286bff);color:#fff}
+.pc-festive-hero{background:radial-gradient(circle at 50% 0,#7c286c,#2b0b39 72%);text-align:center}.pc-festive-hero .pc-brand{justify-content:center;color:#ffe4a5}.pc-lotus{margin:17px auto 0;font-size:48px;color:#ffd05b;text-shadow:0 0 20px #ffd05b88}
+.pc-festive-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#2d0c39,#4a164d)}.pc-festive-body .pc-order,.pc-festive-body .pc-qr,.pc-festive-body .pc-apps{background:#3a1042;border-color:#c78c38;color:#fff1cf}.pc-festive-body .pc-detail{border-color:#ffffff25}.pc-festive-body .pc-detail span,.pc-festive-body .pc-qr small{color:#e5c3d9}.pc-festive-body .pc-amount{color:#ffd05b}.pc-festive-body .pc-pay-button{background:linear-gradient(100deg,#a72f9f,#ffd05b);color:#2d0c39}
+@media(max-width:520px){.pc-root{padding:10px 8px 22px}.pc-card{border-radius:19px}.pc-hero{padding:21px 17px 23px}.pc-hero h1{font-size:24px}.pc-layout-grid{grid-template-columns:1fr;padding:12px}.pc-layout-grid .pc-order-score{order:0}.pc-layout-grid .pc-pay-column{order:1}.pc-apps-pills .pc-app-list,.pc-apps-compact .pc-app-list{grid-template-columns:repeat(4,minmax(0,1fr))}.pc-aurora-top{grid-template-columns:1fr}.pc-aurora-top .pc-qr-frame svg{width:160px;height:160px}.pc-safe-note{margin:12px}.pc-status{margin:12px}}
+@media(prefers-reduced-motion:reduce){.pc-pay-button{transition:none}}
+`;
