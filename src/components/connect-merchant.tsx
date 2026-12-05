@@ -127,8 +127,8 @@ export default function ConnectMerchant() {
 
     <div className="provider-form-card">
       <div className="asset-heading"><strong><Bell size={17}/> Payment routing</strong><span>UPI intent / QR</span></div>
-      <p className="tool-help">Each new payment link uses the saved Google Pay UPI ID, amount and merchant name. The unique order reference is included in the UPI payment request as the transaction reference (tr) and note (tn).</p>
-      <p className="tool-help">Important: this creates a direct UPI payment request; it does not connect to Google Pay's private transaction API or confirm settlement. An order stays pending until a trusted bank/payment-provider confirmation is integrated.</p>
+      <p className="tool-help">Each new payment link uses the saved Google Pay UPI ID, amount and merchant name. The unique order reference is included in the UPI payment request as both the transaction reference (tr) and payment note (tn).</p>
+      <p className="tool-help">This is direct UPI checkout. Customers pay the UPI ID saved above; no payment-provider account is required to generate the QR or open a UPI app. Payment alerts are not proof of settlement.</p>
     </div>
 
     <div className="provider-form-card">
