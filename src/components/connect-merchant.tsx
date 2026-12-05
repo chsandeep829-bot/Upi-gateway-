@@ -43,6 +43,7 @@ export default function ConnectMerchant() {
   }
 
   useEffect(() => {
+    const poll = window.setInterval(() => { void refresh().catch(() => undefined); }, 5000);
     void Promise.all([
       refresh(),
       auth?.currentUser ? getMerchantProfile(auth.currentUser.uid) : Promise.resolve(null)
@@ -51,6 +52,7 @@ export default function ConnectMerchant() {
       setUpiId(saved?.upiId || "");
       setMerchantName(saved?.paymentMerchantName || saved?.businessName || "");
     }).catch(e => setError(e instanceof Error ? e.message : "Could not load merchant settings."));
+    return () => window.clearInterval(poll);
   }, []);
 
   async function saveUpi(event: React.FormEvent<HTMLFormElement>) {
