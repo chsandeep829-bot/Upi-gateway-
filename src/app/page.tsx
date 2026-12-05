@@ -205,7 +205,18 @@ export default function Home() {
 
         </section>
       )}
-      <footer>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</footer>
+      <footer className="site-footer">
+        <span>© {new Date().getFullYear()} UPI Gateway · Secure merchant tooling</span>
+        <nav aria-label="Legal and support links">
+          <a href="/policies/terms-and-conditions">Terms &amp; Conditions</a>
+          <a href="/policies/privacy-policy">Privacy Policy</a>
+          <a href="/policies/refund-cancellation-policy">Refund &amp; Cancellation</a>
+          <a href="/policies/payment-policy">Payment Policy</a>
+          <a href="/policies/shipping-delivery-policy">Shipping / Delivery</a>
+          <a href="/policies/contact-us">Contact Us</a>
+        </nav>
+        <a href="mailto:ChSandeep829@gmail.com">Support: ChSandeep829@gmail.com</a>
+      </footer>
     </main>
   );
 }
