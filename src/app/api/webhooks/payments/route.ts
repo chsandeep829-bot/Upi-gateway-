@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const response = await handlePaymentWebhook(request, {
       secret,
       providerCode,
-      db: getTurso() as unknown as Parameters<typeof handlePaymentWebhook>[1]["db"]
+      db: () => getTurso() as unknown as Exclude<Parameters<typeof handlePaymentWebhook>[1]["db"], Function>
     });
     const body = await response.json();
     return NextResponse.json(body, { status: response.status, headers: { "Cache-Control": "no-store" } });
