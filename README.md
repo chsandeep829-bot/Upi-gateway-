@@ -4,12 +4,12 @@ A merchant-facing UPI payment integration console built with Next.js, Firebase A
 
 ## Architecture
 - **Firebase Authentication:** email/password and Google sign-in.
-- **Turso:** merchant records, provider connection metadata, API-key hashes, webhook configuration, payment orders, transaction records and audit events.
+- **Turso:** merchant records, provider connection metadata, API-key hashes, payment orders, transaction records and audit events.
 - **Backblaze B2:** private object storage for non-sensitive merchant assets. Use short-lived presigned URLs; never store payment credentials or UPI PINs in B2.
 - **Next.js server routes:** verify Firebase ID tokens, enforce merchant ownership, access Turso, encrypt provider secrets, and communicate with approved payment providers.
 
 ## Current status
-The authentication UI and merchant dashboard include merchant profiles, API-key lifecycle management, encrypted provider-credential storage, a Connect Merchant screen, and signed payment webhook configuration. Firebase Authentication remains the login system, Turso stores merchant/payment records and encrypted provider metadata, and Backblaze B2 stores private merchant assets. The Connect Merchant screen collects provider-specific merchant API credentials for Paytm Payment Gateway, PhonePe Payment Gateway, BharatPe and other providers. Google Pay, PhonePe UPI, Paytm UPI and BHIM are customer-facing UPI apps, not interchangeable merchant gateway APIs. Saving credentials currently records a pending connection; a provider-specific adapter, official approval and sandbox/production verification are required before live payment processing can be enabled. Hosted checkout now creates a direct merchant UPI QR/intent from the saved UPI ID. This QR does not provide payment confirmation; orders must remain pending until an authorized provider integration verifies the payment. Notification-listener, MacroDroid and Telegram alert features have been removed from the active application.
+The authentication UI and merchant dashboard include merchant profiles, API-key lifecycle management, encrypted provider-credential storage, and a Connect Merchant screen. Firebase Authentication remains the login system, Turso stores merchant/payment records and encrypted provider metadata, and Backblaze B2 stores private merchant assets. The Connect Merchant screen collects provider-specific merchant API credentials for Paytm Payment Gateway, PhonePe Payment Gateway, BharatPe and other providers. Google Pay, PhonePe UPI, Paytm UPI and BHIM are customer-facing UPI apps, not interchangeable merchant gateway APIs. Saving credentials currently records a pending connection; a provider-specific adapter, official approval and sandbox/production verification are required before live payment processing can be enabled. Hosted checkout now creates a direct merchant UPI QR/intent from the saved UPI ID. This QR does not provide payment confirmation; orders must remain pending until an authorized provider integration verifies the payment. Notification-listener, MacroDroid and Telegram alert features have been removed from the active application.
 
 ## Requirements
 - Node.js 20+
@@ -47,7 +47,7 @@ Fill in the environment variables locally and in the deployment platform. Never 
 
 ## Database migrations
 
-The Cloudflare deployment workflow automatically applies the additive `0002_api_rate_limits.sql` migration before deploying. The migration revokes legacy `upg_test_` API keys; create replacement keys after deployment. For manual setup, run `npm run db:migrate` with `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` set. Fresh databases created from `database/schema.sql` include this table already.
+The Cloudflare deployment workflow runs `npm run db:migrate` before deploying. The runner applies the historical schema migrations and then cleanup migrations that remove the retired MivoPay and notification tables/columns. For manual setup, run `npm run db:migrate` with `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` set. Keep the historical migration files in order; they are needed to upgrade existing databases safely.
 
 ## Test-only order API
 
