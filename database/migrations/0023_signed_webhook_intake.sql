@@ -27,3 +27,6 @@ ALTER TABLE payment_orders ADD COLUMN webhook_transaction_id TEXT;
 ALTER TABLE payment_orders ADD COLUMN operator_review_status TEXT NOT NULL DEFAULT 'unreviewed';
 ALTER TABLE payment_orders ADD COLUMN operator_reviewed_at TEXT;
 ALTER TABLE payment_orders ADD COLUMN operator_reviewed_by TEXT;
+
+ALTER TABLE payment_orders ADD COLUMN webhook_provider_code TEXT;
+UPDATE payment_orders SET provider_account_id = (SELECT COALESCE(NULLIF(m.public_merchant_id,''), m.uid) FROM merchants m WHERE m.uid=payment_orders.merchant_uid) WHERE provider_account_id IS NULL OR provider_account_id='';
