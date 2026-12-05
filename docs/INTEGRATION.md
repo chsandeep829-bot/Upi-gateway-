@@ -32,6 +32,26 @@ The Android app is a separate Android project/release artifact; this web reposit
 
 The dashboard's live UPI checkout is implemented through the authenticated merchant Payment Links route, not through the test API. Do not issue or document a "live API key" for `/api/v1/orders` until a production API-key scope, live order adapter, checkout response contract, payment-status reconciliation and tests are implemented.
 
+### Live UPI intent API
+
+**POST** `/api/v1/live/orders`
+
+Headers: `Authorization: Bearer $UPI_GATEWAY_LIVE_KEY`, `Content-Type: application/json`, and `Idempotency-Key` (8–100 safe characters).
+
+```bash
+curl -X POST "$GATEWAY_URL/api/v1/live/orders" \
+  -H "Authorization: Bearer $UPI_GATEWAY_LIVE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: merchant-order-0001" \
+  -d '{"amountMinor":12500,"currency":"INR","description":"Order 1001","customerName":"Customer","expiresInMinutes":1440}'
+```
+
+The response includes a hosted `checkoutUrl`, unique `orderRef`, and `status: pending`. It creates a real UPI intent checkout handoff to the merchant's configured VPA. `paymentInitiated: false` means the server has created the checkout but has not initiated or verified a transfer. Customer completes payment in their UPI app.
+
+**GET** `/api/v1/live/orders?id=ORDER_ID` returns only the authenticated merchant's order status. Notification-matched statuses are labelled `notification_matched_not_bank_verified`.
+
+Use integer paise: `12500` means ₹125.00. The same idempotency key and same amount/currency return the existing checkout; different amount/currency returns HTTP 409. Live API rate limit: 60 requests per API key per UTC minute.
+
 ### Test order API (development only)
 
 **POST** `/api/v1/orders`
@@ -145,7 +165,7 @@ Never commit `.env.local`, service-account JSON, database tokens, B2 keys, API k
 
 ## 7. Current API key behaviour
 
-The dashboard API key route currently creates keys intended for the test API. The key prefix and warning are test-mode. It is not a live merchant credential. Keep keys server-side, revoke exposed keys, and do not call them live until a separate live-key scope and live order route are implemented.
+The dashboard API key screen now offers separate Test and Live UPI keys. Live keys use the UPI_GATEWAY_LIVE_ prefix and are authenticated separately from test keys. The live API creates real UPI intent checkout links using the merchant's saved UPI ID; it does not collect funds through a payment aggregator or independently verify bank settlement. The secret is shown once at creation and stored only as a hash. Revoke exposed keys immediately.
 
 ## 8. Current subscription entitlements
 
