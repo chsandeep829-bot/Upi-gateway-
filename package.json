@@ -11,7 +11,9 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "db:migrate": "node scripts/apply-migrations.mjs",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:webhook": "node --experimental-strip-types --test tests/webhook-intake.test.mjs",
+    "test:webhook:remote": "node scripts/test-webhook.mjs"
   },
   "dependencies": {
     "firebase": "^12.0.0",
