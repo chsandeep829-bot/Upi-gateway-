@@ -23,8 +23,8 @@ export function decryptSecret(payload: string) {
   return Buffer.concat([decipher.update(Buffer.from(encryptedText, "base64")), decipher.final()]).toString("utf8");
 }
 
-export function createApiKey() {
-  const raw = `UPI_GATEWAY_TEST_${randomBytes(32).toString("base64url")}`;
+export function createApiKey(mode: "test" | "live" = "test") {
+  const raw = `UPI_GATEWAY_${mode.toUpperCase()}_${randomBytes(32).toString("base64url")}`;
   const hash = createHash("sha256").update(raw).digest("hex");
   return { raw, hash, prefix: raw.slice(0, 24) };
 }
