@@ -2,6 +2,10 @@
 
 A merchant workspace for UPI checkout links and merchant business details. Built with Next.js, Firebase Authentication, Turso/libSQL and private Backblaze B2 storage.
 
+## Detailed integration documentation
+
+See [docs/INTEGRATION.md](docs/INTEGRATION.md) for API authentication, test-order examples, signed webhook format, environment secrets, admin subscription grants and production readiness requirements.
+
 ## Architecture
 
 - **Firebase Authentication** — email/password and Google sign-in.
