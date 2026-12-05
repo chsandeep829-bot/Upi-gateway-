@@ -8,7 +8,7 @@ import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 
 export const runtime = "nodejs";
 
-const ALLOWED_MERCHANT_APPS = new Set(["phonepe_business", "google_pay_business", "bharatpe_business"]);
+const ALLOWED_MERCHANT_APPS = new Set(["phonepe_business", "google_pay_business", "bharatpe_business", "paytm_business"]);
 
 function fail(error: unknown) {
   const message = error instanceof Error ? error.message : "Request failed.";
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     await ensureMerchantRecord({ uid: identity.uid, email: identity.email, name: identity.name });
     const result = await getTurso().execute({
-      sql: "SELECT provider_code, display_name, status, updated_at, CASE WHEN credentials_ciphertext IS NULL THEN 0 ELSE 1 END AS configured FROM provider_connections WHERE merchant_uid = ? AND provider_code IN ('phonepe_business','google_pay_business','bharatpe_business') ORDER BY display_name",
+      sql: "SELECT provider_code, display_name, status, updated_at, CASE WHEN credentials_ciphertext IS NULL THEN 0 ELSE 1 END AS configured FROM provider_connections WHERE merchant_uid = ? AND provider_code IN ('phonepe_business','google_pay_business','bharatpe_business','paytm_business') ORDER BY display_name",
       args: [identity.uid]
     });
     return NextResponse.json({ providers: result.rows });
@@ -35,7 +35,7 @@ export async function PUT(request: Request) {
     const body = await request.json() as { providerCode?: unknown; displayName?: unknown; credentials?: unknown };
     const providerCode = typeof body.providerCode === "string" ? body.providerCode.trim().toLowerCase() : "";
     const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
-    if (!ALLOWED_MERCHANT_APPS.has(providerCode)) throw new Error("Choose PhonePe Business, Google Pay for Business or BharatPe for Business.");
+    if (!ALLOWED_MERCHANT_APPS.has(providerCode)) throw new Error("Choose PhonePe Business, Google Pay for Business, BharatPe or Paytm for Business.");
     if (displayName.length < 2) throw new Error("Business provider name must contain at least 2 characters.");
     if (!body.credentials || typeof body.credentials !== "object" || Array.isArray(body.credentials)) throw new Error("Merchant details must be a JSON object.");
     const credentials = body.credentials as Record<string, unknown>;
