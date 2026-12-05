@@ -21,7 +21,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "webhooks" | "links" | "docs"; onTabChange: (tab: "keys" | "webhooks" | "links" | "docs") => void }) {
+export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "links" | "docs"; onTabChange: (tab: "keys" | "links" | "docs") => void }) {
   const [keys,setKeys]=useState<ApiKey[]>([]);
   const [assets,setAssets]=useState<Asset[]>([]);
   const [transactions,setTransactions]=useState<Transaction[]>([]);
@@ -44,12 +44,17 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const refresh=useCallback(async()=>{
     setRefreshing(true);
     try{
-      const requests:Promise<unknown>[]=[api<{keys:ApiKey[]}>("/api/merchant/api-keys")];
-      if(section==="operations") requests.push(api<{assets:Asset[]}>("/api/storage/assets"),api<{transactions:Transaction[];pagination?:{total:number}}>("/api/merchant/transactions?limit=10"),api<{events:AuditEvent[]}>("/api/merchant/audit?limit=10"));
-      const [keyData,assetData,transactionData,auditData]=await Promise.all(requests) as [{keys:ApiKey[]},{assets:Asset[]},{transactions:Transaction[];pagination?:{total:number}},{events:AuditEvent[]}];
+      const keyData=await api<{keys:ApiKey[]}>("/api/merchant/api-keys");
       setKeys(keyData.keys||[]);
       if(section==="operations"){
-        setAssets(assetData.assets||[]);setTransactions(transactionData.transactions||[]);setTransactionTotal(transactionData.pagination?.total??transactionData.transactions.length);
+        const [assetData,transactionData,auditData]=await Promise.all([
+          api<{assets:Asset[]}>("/api/storage/assets"),
+          api<{transactions:Transaction[];pagination?:{total:number}}>("/api/merchant/transactions?limit=10"),
+          api<{events:AuditEvent[]}>("/api/merchant/audit?limit=10")
+        ]);
+        setAssets(assetData.assets||[]);
+        setTransactions(transactionData.transactions||[]);
+        setTransactionTotal(transactionData.pagination?.total??transactionData.transactions.length);
         setAuditEvents(auditData.events||[]);
       }
       setLastRefreshed(new Date());setError("");
