@@ -152,9 +152,9 @@ export async function POST(request: Request) {
       // The order and its checkout link are created atomically. Amounts are persisted in paise.
       await tx.execute({
         sql: `INSERT INTO payment_orders
-          (id, merchant_uid, provider_code, provider_order_id, amount_minor, currency, status)
-          VALUES (?, ?, 'upi_intent', ?, ?, 'INR', 'pending')`,
-        args: [id, identity.uid, orderRef, body.amountMinor]
+          (id, merchant_uid, provider_code, provider_order_id, amount_minor, currency, status, expires_at)
+          VALUES (?, ?, 'upi_intent', ?, ?, 'INR', 'pending', ?)`,
+        args: [id, identity.uid, orderRef, body.amountMinor, expiresAt.toISOString()]
       });
       await tx.commit();
     } catch (error) {

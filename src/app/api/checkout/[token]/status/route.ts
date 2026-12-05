@@ -20,11 +20,19 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
     });
     const row = result.rows[0];
     if (!row) return NextResponse.json({ error: "Checkout not found." }, { status: 404 });
+    const expired = Date.parse(String(row.expires_at)) <= Date.now();
+    let status = String(row.payment_status || "pending");
+    if (expired && ["pending", "pending_verification"].includes(status)) {
+      const now = new Date().toISOString();
+      await getTurso().execute({ sql: "UPDATE payment_links SET status='expired',payment_status='expired',updated_at=? WHERE id=? AND status='active' AND payment_status IN ('pending','pending_verification')", args: [now, String(row.id)] });
+      await getTurso().execute({ sql: "UPDATE payment_orders SET status='expired',updated_at=? WHERE id=? AND status IN ('created','pending','pending_verification')", args: [now, String(row.id)] });
+      status = "expired";
+    }
     return NextResponse.json({
       orderRef: String(row.order_ref || ""),
       amountMinor: Number(row.amount_minor),
       currency: String(row.currency),
-      status: String(row.payment_status || "pending"),
+      status,
       providerTransactionId: row.provider_transaction_id ? String(row.provider_transaction_id) : null,
       paidAt: row.paid_at ? String(row.paid_at) : null,
       linkStatus: String(row.status),
