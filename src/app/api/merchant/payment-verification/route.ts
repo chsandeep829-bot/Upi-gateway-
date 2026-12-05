@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     })).filter(order => order.normalizedRef);
     const events = result.rows.map(row => {
       const text = [String(row.title || ""), String(row.message || "")].join(" ");
-      const orderTokens = text.match(/\bUPI[-_\s]*[A-Z0-9]{6,}\b/gi) || [];
+      const orderTokens = text.match(/\bMBG[-_\\s]*[A-Z0-9]{6,}\b/gi) || [];
       const matchedRef = orderTokens.map(normalize).find(token => orders.some(order => order.normalizedRef === token));
       const matchedOrder = matchedRef ? orders.find(order => order.normalizedRef === matchedRef) : undefined;
       const amountMatch = text.match(/[₹]\s*([\d,]+(?:\.\d{1,2})?)/);
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       const amountMatches = !!matchedOrder && amountMinor !== null && amountMinor === matchedOrder.amountMinor;
       return {
         ...row,
-        matchStatus: matchedOrder ? (amountMatches ? "order_and_amount_match" : "order_match_amount_mismatch") : "no_order_match",
+        matchStatus: matchedOrder ? (amountMatches ? (matchedOrder.paymentStatus === "paid" ? "notification_auto_accepted" : "order_and_amount_match") : "order_match_amount_mismatch") : "no_order_match",
         matchedOrderRef: matchedOrder?.orderRef || null,
         matchedOrderStatus: matchedOrder?.paymentStatus || null,
         notificationAmountMinor: amountMinor
