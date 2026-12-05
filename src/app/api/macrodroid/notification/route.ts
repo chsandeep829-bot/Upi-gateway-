@@ -44,13 +44,37 @@ export async function POST(request: Request) {
       sql: "UPDATE macrodroid_connections SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_notification_at = CASE WHEN ? = 1 THEN last_notification_at ELSE strftime('%Y-%m-%dT%H:%M:%fZ','now') END WHERE id = ? AND revoked_at IS NULL",
       args: [isTest ? 1 : 0, String(connection.id)]
     });
+    let autoAcceptedOrderRef: string | null = null;
     if (!isTest && !shouldDiscard) {
       await db.execute({
         sql: "INSERT INTO macrodroid_forwarded_events (id, merchant_uid, connection_id, source, app_name, sender, title, message, received_at, device_label) VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         args: [String(connection.merchant_uid), String(connection.id), source, appName || null, sender || null, title || null, message, receivedAt || null, String(connection.device_label || "Android Notification Forwarder")]
       });
+      const combinedText = [title, message].filter(Boolean).join(" ");
+      const refMatch = combinedText.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i);
+      const amountMatch = combinedText.match(/[₹]\s*([\d,]+(?:\.\d{1,2})?)/);
+      if (refMatch && amountMatch) {
+        const normalizedRef = refMatch[0].toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const amountMinor = Math.round(Number(amountMatch[1].replace(/,/g, "")) * 100);
+        if (Number.isSafeInteger(amountMinor) && amountMinor > 0) {
+          const candidates = await db.execute({
+            sql: "SELECT id, order_ref, amount_minor FROM payment_links WHERE merchant_uid = ? AND payment_status = 'pending' AND status = 'active' AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
+            args: [String(connection.merchant_uid)]
+          });
+          const order = candidates.rows.find(row => String(row.order_ref || "").toUpperCase().replace(/[^A-Z0-9]/g, "") === normalizedRef && Number(row.amount_minor) === amountMinor);
+          if (order) {
+            const acceptedAt = new Date().toISOString();
+            const notificationId = "notification:" + createHash("sha256").update(combinedText).digest("hex").slice(0, 32);
+            const accepted = await db.execute({
+              sql: "UPDATE payment_links SET payment_status = 'paid', paid_at = ?, provider_transaction_id = ?, last_reconciled_at = ?, updated_at = ? WHERE id = ? AND merchant_uid = ? AND payment_status = 'pending' AND status = 'active'",
+              args: [acceptedAt, notificationId, acceptedAt, acceptedAt, String(order.id), String(connection.merchant_uid)]
+            });
+            if (Number(accepted.rowsAffected) > 0) autoAcceptedOrderRef = String(order.order_ref);
+          }
+        }
+      }
     }
-    return NextResponse.json({ ok: true, accepted: true, stored: !isTest && !shouldDiscard, discarded: shouldDiscard, kind: isTest ? "test" : source, paymentVerified: false });
+    return NextResponse.json({ ok: true, accepted: true, stored: !isTest && !shouldDiscard, discarded: shouldDiscard, kind: isTest ? "test" : source, paymentVerified: false, autoAccepted: Boolean(autoAcceptedOrderRef), autoAcceptedOrderRef, acceptanceMethod: autoAcceptedOrderRef ? "matched_android_notification" : null });
   } catch (error) {
     console.error("Android notification webhook failed:", error);
     return NextResponse.json({ error: "Could not accept the device event." }, { status: 500 });
