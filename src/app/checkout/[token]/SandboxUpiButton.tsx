@@ -50,8 +50,12 @@ export default function SandboxUpiButton({ upiUri, upiId, amount, orderRef, toke
   }
 
   function launchApp(packageName: string) {
-    // Android Chrome supports intent URLs; use the system chooser if app launch is unavailable.
+    // Android Chrome supports package-targeted intent URLs. If the browser remains
+    // visible (for example, no matching app), fall back to the system UPI chooser.
     window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=${packageName};end`;
+    window.setTimeout(() => {
+      if (document.visibilityState === "visible") window.location.href = upiUri;
+    }, 1100);
   }
 
   return (
