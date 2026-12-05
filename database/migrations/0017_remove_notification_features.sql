@@ -13,9 +13,3 @@ DROP TABLE IF EXISTS notification_sources;
 DROP TABLE IF EXISTS notification_events;
 DROP TABLE IF EXISTS webhook_deliveries;
 DROP TABLE IF EXISTS webhook_endpoints;
-
--- Remove indexes and columns used only by notification-based matching.
-DROP INDEX IF EXISTS idx_payment_links_reconciliation;
-ALTER TABLE payment_links DROP COLUMN matched_event_id;
-ALTER TABLE payment_links DROP COLUMN matched_at;
-ALTER TABLE payment_links DROP COLUMN verification_status;
