@@ -92,7 +92,7 @@ test("wrong amount or currency returns 409", async () => {
   const response = await invoke({ request: signedRequest({ ...payload, amountMinor: 12501 }) });
   assert.equal(response.status, 409);
   const currencyResponse = await invoke({ request: signedRequest({ ...payload, currency: "USD" }) });
-  assert.equal(currencyResponse.status, 400, "non-INR currency is rejected by payload validation");
+  assert.equal(currencyResponse.status, 409, "currency mismatch is a conflict");
 });
 
 test("duplicate event replay returns 200 and does not open a write transaction", async () => {
