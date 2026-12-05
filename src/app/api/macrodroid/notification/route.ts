@@ -4,19 +4,26 @@ import { getTurso } from "@/lib/turso";
 
 export const runtime = "nodejs";
 
+function safeText(value: unknown, max = 1200): string {
+  return typeof value === "string" ? value.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, "").trim().slice(0, max) : "";
+}
+
+function looksLikeOtp(text: string): boolean {
+  return /\\b(otp|one[- ]time password|verification code|security code|login code|passcode)\\b/i.test(text)
+    || /\\b\\d{4,8}\\b.*\\b(valid for|expires|do not share|never share)\\b/i.test(text);
+}
+
 export async function POST(request: Request) {
   try {
     const authorization = request.headers.get("authorization") || "";
-    const match = authorization.match(/^Bearer\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\\s+(.+)$/i);
     const token = match?.[1]?.trim() || "";
-    if (!token || token.length < 40 || token.length > 200) {
-      return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
-    }
+    if (!token || token.length < 40 || token.length > 200) return NextResponse.json({ error: "Unauthorized device." }, { status: 401 });
 
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const db = getTurso();
     const found = await db.execute({
-      sql: "SELECT id FROM macrodroid_connections WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1",
+      sql: "SELECT id, merchant_uid, device_label FROM macrodroid_connections WHERE token_hash = ? AND revoked_at IS NULL LIMIT 1",
       args: [tokenHash]
     });
     const connection = found.rows[0];
@@ -24,12 +31,27 @@ export async function POST(request: Request) {
 
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON event body is required." }, { status: 400 });
-    const isTest = body.test === true || body.source === "test";
+    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "test" ? "test" : "";
+    if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
+    const isTest = body.test === true || source === "test";
+    const message = safeText(body.message ?? body.notification ?? body.text);
+    const title = safeText(body.title, 180);
+    const sender = safeText(body.sender ?? body.address, 120);
+    const appName = safeText(body.app ?? body.app_name, 100);
+    const receivedAt = safeText(body.received_at, 80);
+    const combined = [title, message].filter(Boolean).join(" ");
+    const shouldDiscard = !isTest && (!message || looksLikeOtp(combined));
     await db.execute({
       sql: "UPDATE macrodroid_connections SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_notification_at = CASE WHEN ? = 1 THEN last_notification_at ELSE strftime('%Y-%m-%dT%H:%M:%fZ','now') END WHERE id = ? AND revoked_at IS NULL",
       args: [isTest ? 1 : 0, String(connection.id)]
     });
-    return NextResponse.json({ ok: true, accepted: true, kind: isTest ? "test" : "notification", paymentVerified: false });
+    if (!isTest && !shouldDiscard) {
+      await db.execute({
+        sql: "INSERT INTO macrodroid_forwarded_events (id, merchant_uid, connection_id, source, app_name, sender, title, message, received_at, device_label) VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        args: [String(connection.merchant_uid), String(connection.id), source, appName || null, sender || null, title || null, message, receivedAt || null, String(connection.device_label || "MacroDroid device")]
+      });
+    }
+    return NextResponse.json({ ok: true, accepted: true, stored: !isTest && !shouldDiscard, discarded: shouldDiscard, kind: isTest ? "test" : source, paymentVerified: false });
   } catch (error) {
     console.error("MacroDroid webhook failed:", error);
     return NextResponse.json({ error: "Could not accept the device event." }, { status: 500 });
