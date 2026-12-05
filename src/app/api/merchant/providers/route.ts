@@ -4,6 +4,7 @@ import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { encryptSecret } from "@/lib/crypto";
 import { recordAuditEvent } from "@/lib/audit";
+import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 
 export const runtime = "nodejs";
 
@@ -16,6 +17,7 @@ function fail(error: unknown) {
 export async function GET(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
+    await ensureMerchantRecord({ uid: identity.uid, email: identity.email, name: identity.name });
     const result = await getTurso().execute({
       sql: "SELECT provider_code, display_name, status, updated_at, CASE WHEN credentials_ciphertext IS NULL THEN 0 ELSE 1 END AS configured FROM provider_connections WHERE merchant_uid = ? ORDER BY display_name",
       args: [identity.uid]
@@ -27,6 +29,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
+    await ensureMerchantRecord({ uid: identity.uid, email: identity.email, name: identity.name });
     const body = await request.json() as { providerCode?: unknown; displayName?: unknown; credentials?: unknown };
     const providerCode = typeof body.providerCode === "string" ? body.providerCode.trim().toLowerCase() : "";
     const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
