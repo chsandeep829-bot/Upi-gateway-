@@ -25,14 +25,20 @@ export async function GET(request: Request) {
       sql: "INSERT OR IGNORE INTO merchant_subscriptions (merchant_uid, plan_code, billing_cycle, status) VALUES (?, 'free', 'monthly', 'active')",
       args: [identity.uid]
     });
+    if (isAdminIdentity(identity)) {
+      await db.execute({
+        sql: "UPDATE merchant_subscriptions SET plan_code = 'business', status = 'active', pending_plan_code = NULL, pending_billing_cycle = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE merchant_uid = ?",
+        args: [identity.uid]
+      });
+    }
     const [subscription, usage] = await Promise.all([
       db.execute({ sql: "SELECT plan_code, billing_cycle, status, pending_plan_code, pending_billing_cycle, current_period_end FROM merchant_subscriptions WHERE merchant_uid = ? LIMIT 1", args: [identity.uid] }),
       db.execute({ sql: "SELECT payment_links_created FROM merchant_monthly_usage WHERE merchant_uid = ? AND month_key = strftime('%Y-%m','now') LIMIT 1", args: [identity.uid] })
     ]);
     const row = subscription.rows[0];
+    const admin = isAdminIdentity(identity);
     const planCode = String(row?.plan_code || "free") as PlanCode;
     const plan = SUBSCRIPTION_PLANS[planCode] || SUBSCRIPTION_PLANS.free;
-    const admin = isAdminIdentity(identity);
     return NextResponse.json({
       subscription: {
         planCode,
