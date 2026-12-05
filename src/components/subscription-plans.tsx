@@ -73,7 +73,7 @@ export default function SubscriptionPlans() {
 
   return <section className="free-plan-overview" aria-label="Subscription plans">
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-      <div><div className="eyebrow">PLANS & BILLING</div><h2>Choose your plan</h2><p>Free forever, with lower-cost monthly and yearly options.</p></div>
+      <div><div className="eyebrow">PLANS & BILLING</div><h2>Choose your plan</h2><p>Free forever. Paid tiers currently differ by monthly payment-link allowance.</p></div>
       <button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14}/> Refresh</button>
     </div>
     {subscription && <p style={{fontSize:13,color:"#64748b"}}>Current plan: <strong>{subscription.planName}</strong> · {subscription.monthlyLinksUsed}/{subscription.monthlyLinkLimit} payment links used this month{subscription.pendingPlanCode ? ` · Upgrade request pending: ${subscription.pendingPlanCode} (${subscription.pendingBillingCycle})` : ""}</p>}
