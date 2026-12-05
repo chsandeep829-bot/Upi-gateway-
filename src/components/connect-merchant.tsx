@@ -37,10 +37,21 @@ const catalog: MerchantApp[] = [
     description: "Save the merchant details associated with your BharatPe for Business QR/account.",
     fields: [
       { key: "businessName", label: "Business name" },
-      { key: "merchantId", label: "Merchant ID (if shown in your account)", optional: true },
+      { key: "merchantId", label: "Merchant ID" },
       { key: "upiId", label: "Merchant UPI ID", placeholder: "business@upi" }
     ],
     note: "Enter the Merchant ID and UPI ID displayed in your BharatPe for Business account. Never enter your UPI PIN, OTP or app password."
+  },
+  {
+    code: "paytm_business",
+    name: "Paytm for Business",
+    description: "Save the business identity and UPI details shown in your Paytm for Business merchant account.",
+    fields: [
+      { key: "businessName", label: "Business name" },
+      { key: "merchantId", label: "Paytm Merchant ID" },
+      { key: "upiId", label: "Merchant UPI ID", placeholder: "business@paytm" }
+    ],
+    note: "Use the Merchant ID and UPI ID displayed in your Paytm for Business account. Do not enter your Paytm password, UPI PIN, OTP, cookies or tokens."
   }
 ];
 
@@ -108,7 +119,7 @@ export default function ConnectMerchant() {
   return <section className="profile-page connect-merchant-page">
     <div className="eyebrow">BUSINESS PAYMENT DETAILS</div>
     <h1>Connect Merchant</h1>
-    <p>Save your PhonePe Business, Google Pay for Business or BharatPe merchant ID and UPI ID. This is a merchant-details setup, not a payment-gateway API connection.</p>
+    <p>Save your PhonePe Business, Google Pay for Business, BharatPe or Paytm for Business Merchant ID and UPI ID. This is a merchant-details setup, not a payment-gateway API connection.</p>
     <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Your business details stay protected</strong><p>Merchant details are encrypted before storage. Never enter a UPI PIN, OTP, bank password, card PIN or consumer-app login.</p></div></div>
     <div className="provider-grid">
       {catalog.map(item => <button type="button" key={item.code} className={selected === item.code ? "provider-card selected" : "provider-card"} onClick={() => { setSelected(item.code); setValues({}); setError(""); setNotice(""); }}><span>{item.name}</span><small>Merchant account</small></button>)}
