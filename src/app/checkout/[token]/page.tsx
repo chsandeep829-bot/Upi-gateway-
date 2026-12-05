@@ -85,7 +85,7 @@ export default async function CheckoutPage({
       <SandboxUpiButton
         theme={theme}
         merchantName={merchantName}
-        description={String(link.description || "")}
+        description={shortDescription}
         customerName={String(link.customer_name || "")}
         expires={expires}
         upiUri={upiUri}
