@@ -32,7 +32,6 @@ export default function ConnectMerchant() {
   const [profileBusy, setProfileBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);
   const upiConnected = UPI_ID_PATTERN.test(upiId.trim());
   const deviceOnline = Boolean(connection?.last_seen_at && Date.now() - new Date(connection.last_seen_at).getTime() < 60_000);
 
@@ -86,7 +85,7 @@ export default function ConnectMerchant() {
   }
 
   async function createSecret() {
-    setBusy(true); setError(""); setNotice(""); setSecret(""); setCopied(false);
+    setBusy(true); setError(""); setNotice(""); setSecret("");
     try {
       const result = await api<{ connection: Connection; secret: string; warning: string }>("POST", { deviceLabel: "Android Notification Forwarder" });
       setConnection(result.connection);
