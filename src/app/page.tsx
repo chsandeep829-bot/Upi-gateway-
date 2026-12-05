@@ -14,9 +14,10 @@ import PaymentVerification from "@/components/payment-verification";
 import SubscriptionPlans from "@/components/subscription-plans";
 import OrderReconciliation from "@/components/order-reconciliation";
 import CheckoutDesignStudio from "@/components/checkout-design-studio";
+import AdminDashboard from "@/components/admin-dashboard";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification";
+type View = "overview" | "admin" | "profile" | "upi" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -111,6 +112,7 @@ export default function Home() {
         <nav className={`app-drawer ${menuOpen ? "open" : ""}`} aria-label="Main navigation">
           <div className="drawer-title">UPI Gateway<span>PAYMENT OPERATIONS</span></div>
           <button type="button" onClick={() => navigate("overview")}><LayoutDashboard size={17}/> Overview</button>
+          {user.email?.trim().toLowerCase() === "chsandeep829@gmail.com" && <button type="button" onClick={() => navigate("admin")}><ShieldCheck size={17}/> Admin Dashboard</button>}
           <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
           <button type="button" onClick={() => navigate("checkout-designs")}><Palette size={17}/> Checkout Designs</button>
           <button type="button" onClick={() => navigate("button-builder")}><MousePointerClick size={17}/> Payment button builder</button>
@@ -156,6 +158,7 @@ export default function Home() {
         </section>
       ) : (
         <section className="dashboard">
+          {view === "admin" && user.email?.trim().toLowerCase() === "chsandeep829@gmail.com" && <AdminDashboard />}
           {view === "overview" && <>
             <div className="welcome-row home-welcome">
               <div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Good to see you, {user.displayName?.split(" ")[0] || "there"}.</h1><p>Here’s your UPI Gateway workspace at a glance.</p></div>
