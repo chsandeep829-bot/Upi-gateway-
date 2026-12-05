@@ -114,13 +114,14 @@ export default function SandboxUpiButton({
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
       <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
-      <small>Confirm the merchant name and amount in your UPI app before approving.</small>
+      <small>Paying to: {upiId}</small>
+      <small>Confirm this UPI ID, merchant name and amount in your UPI app before approving.</small>
     </section>
   );
 
   const payButton = (label = "Pay securely with UPI") => (
-    <a className="pc-pay-button" href={upiUri} aria-label="Open system UPI app chooser">
-      <span>↗</span>{label}<span aria-hidden="true">→</span>
+    <a className="pc-pay-button" href={androidChooserUri} aria-label="Make payment using a UPI app">
+      <span>↗</span>{label === "Pay securely with UPI" ? "Make payment" : label}<span aria-hidden="true">→</span>
     </a>
   );
 
