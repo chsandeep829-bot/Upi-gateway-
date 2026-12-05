@@ -161,14 +161,14 @@ export default function Home() {
             </div>
             <DashboardSnapshot />
             <section className="free-plan-overview">
-              <div><div className="eyebrow">CURRENT SUBSCRIPTION</div><h2>Free plan · ₹0/month</h2><p>0% platform transaction commission · 5 generated payment links per calendar month · unlimited webhook endpoints.</p></div>
-              <div className="free-plan-feature-list"><span><CheckCircle2 size={15}/> Payment links</span><span><CheckCircle2 size={15}/> Hosted checkout buttons</span><span><CheckCircle2 size={15}/> Merchant provider connections</span><span><CheckCircle2 size={15}/> Webhook endpoints</span></div>
+              <div><div className="eyebrow">CURRENT SUBSCRIPTION</div><h2>Free plan · ₹0/month</h2><p>0% platform transaction commission · 5 generated payment links per calendar month.</p></div>
+              <div className="free-plan-feature-list"><span><CheckCircle2 size={15}/> Payment links</span><span><CheckCircle2 size={15}/> Hosted checkout buttons</span><span><CheckCircle2 size={15}/> Merchant provider connections</span><span><CheckCircle2 size={15}/> API keys</span></div>
               <small>Monthly allowance counts generated payment requests, not confirmed or settled transactions.</small>
             </section>
             <div className="home-section-heading"><div><div className="eyebrow">YOUR WORKSPACE</div><h2>Quick access</h2></div><span>India · INR</span></div>
             <div className="home-shortcuts">
               <button className="home-shortcut" onClick={() => navigate("tools")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Transactions</strong><small>Review recorded activity</small><ArrowUpRight size={16}/></button>
-              <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API & Docs</strong><small>API keys, webhooks and integration guide</small><ArrowUpRight size={16}/></button>
+              <button className="home-shortcut" onClick={() => navigate("api-docs")}><span className="shortcut-icon"><KeyRound size={19}/></span><strong>API & Docs</strong><small>API keys and integration guide</small><ArrowUpRight size={16}/></button>
             </div>
           </>}
           {view === "profile" && <section className="profile-page">
