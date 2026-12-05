@@ -85,7 +85,7 @@ export default function ConnectMerchant() {
     </div>
     <div className="provider-form-card">
       <div className="asset-heading"><strong>UPI apps customers can use</strong><span>QR / UPI intent</span></div>
-      <p className="tool-help">Google Pay, PhonePe, Paytm UPI, BHIM and other UPI apps can scan a merchant UPI QR or open a UPI intent. These are payer apps, not interchangeable merchant gateway API connections. Add your merchant UPI ID under UPI details to enable direct UPI checkout.</p>
+      <p className="tool-help">These customer apps can scan a merchant UPI QR or open a UPI intent. They are not interchangeable merchant gateway APIs. Add your merchant UPI ID under UPI details to enable direct UPI checkout.<div className="upi-app-grid"><span>Google Pay</span><span>PhonePe UPI</span><span>Paytm UPI</span><span>BHIM</span><span>Other UPI apps</span></div></p>
     </div>
   </section>;
 }
