@@ -58,7 +58,7 @@ export async function POST(request: Request) {
         const amountMinor = Math.round(Number(amountMatch[1].replace(/,/g, "")) * 100);
         if (Number.isSafeInteger(amountMinor) && amountMinor > 0) {
           const candidates = await db.execute({
-            sql: "SELECT id, order_ref, amount_minor FROM payment_links WHERE merchant_uid = ? AND payment_status = 'pending' AND status = 'active' AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
+            sql: "SELECT id, order_ref, amount_minor, description FROM payment_links WHERE merchant_uid = ? AND payment_status = 'pending' AND status = 'active' AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
             args: [String(connection.merchant_uid)]
           });
           const order = candidates.rows.find(row => String(row.order_ref || "").toUpperCase().replace(/[^A-Z0-9]/g, "") === normalizedRef && Number(row.amount_minor) === amountMinor);
@@ -69,7 +69,16 @@ export async function POST(request: Request) {
               sql: "UPDATE payment_links SET payment_status = 'paid', paid_at = ?, provider_transaction_id = ?, last_reconciled_at = ?, updated_at = ? WHERE id = ? AND merchant_uid = ? AND payment_status = 'pending' AND status = 'active'",
               args: [acceptedAt, notificationId, acceptedAt, acceptedAt, String(order.id), String(connection.merchant_uid)]
             });
-            if (Number(accepted.rowsAffected) > 0) autoAcceptedOrderRef = String(order.order_ref);
+            if (Number(accepted.rowsAffected) > 0) {
+              autoAcceptedOrderRef = String(order.order_ref);
+              const subscriptionMeta = String(order.description || "").match(/^PREMIUM_SUBSCRIPTION\\|plan=(starter|growth|business)\\|cycle=(monthly|yearly)\\|uid=([A-Za-z0-9_-]+)$/);
+              if (subscriptionMeta && subscriptionMeta[3] === String(connection.merchant_uid)) {
+                const [, planCode, billingCycle] = subscriptionMeta;
+                const periodEnd = new Date(Date.now() + (billingCycle === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000).toISOString();
+                await db.execute({ sql: "UPDATE merchant_subscriptions SET plan_code=?, billing_cycle=?, status='active', pending_plan_code=NULL, pending_billing_cycle=NULL, current_period_end=?, updated_at=? WHERE merchant_uid=? AND pending_plan_code=? AND pending_billing_cycle=?", args: [planCode, billingCycle, periodEnd, acceptedAt, String(connection.merchant_uid), planCode, billingCycle] });
+                await db.execute({ sql: "INSERT INTO audit_events (id,merchant_uid,event_type,actor_uid,metadata_json) VALUES (lower(hex(randomblob(16))),?,'subscription.notification_payment_matched',?,?)", args: [String(connection.merchant_uid), String(connection.merchant_uid), JSON.stringify({ orderRef: String(order.order_ref), amountMinor, planCode, billingCycle, method: "matched_android_notification" })] });
+              }
+            }
           }
         }
       }
