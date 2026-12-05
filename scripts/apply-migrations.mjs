@@ -41,7 +41,8 @@ try {
     "0018_subscription_plans.sql",
     "0019_upi_order_reconciliation.sql",
     "0020_payment_integrity.sql",
-    "0021_macrodroid_device_secrets.sql"
+    "0021_macrodroid_device_secrets.sql",
+    "0022_macrodroid_forwarded_events.sql"
   ];
 
   for (const filename of migrations) {
