@@ -4,10 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
 import PaymentLinks from "@/components/payment-links";
 import ApiDocumentation from "@/components/api-documentation";
-import { KeyRound, Plus, Trash2, Webhook, Copy, FileUp, RefreshCw, Link2, BookOpen } from "lucide-react";
+import { KeyRound, Plus, Trash2, Copy, FileUp, RefreshCw, Link2, BookOpen } from "lucide-react";
 
 type ApiKey = { id: string; label: string; key_prefix: string; created_at: string; last_used_at: string | null; expires_at: string | null };
-type Webhook = { id: string; url: string; enabled: number; created_at: string };
 type Asset = { id: string; filename: string; content_type: string; size_bytes: number; created_at: string };
 type Transaction = { id: string; order_id: string; amount_minor: number; currency: string; status: string; provider_code: string; created_at: string };
 type AuditEvent = { id: string; event_type: string; metadata_json: string; created_at: string };
@@ -22,9 +21,8 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "webhooks" | "links" | "docs"; onTabChange: (tab: "keys" | "webhooks" | "links" | "docs") => void }) {
+export default function MerchantTools({ section, activeTab, onTabChange }: { section: "api" | "operations"; activeTab: "keys" | "links" | "docs"; onTabChange: (tab: "keys" | "links" | "docs") => void }) {
   const [keys,setKeys]=useState<ApiKey[]>([]);
-  const [webhooks,setWebhooks]=useState<Webhook[]>([]);
   const [assets,setAssets]=useState<Asset[]>([]);
   const [transactions,setTransactions]=useState<Transaction[]>([]);
   const [transactionQuery,setTransactionQuery]=useState("");
@@ -33,28 +31,26 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [selectedFile,setSelectedFile]=useState<File|null>(null);
   const [label,setLabel]=useState("Server integration");
-  const [webhookUrl,setWebhookUrl]=useState("");
   const [oneTimeSecret,setOneTimeSecret]=useState("");
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [refreshing,setRefreshing]=useState(false);
   const [lastRefreshed,setLastRefreshed]=useState<Date|null>(null);
-  const [tab,setTab]=useState<"keys"|"webhooks"|"links"|"docs">(activeTab);
+  const [tab,setTab]=useState<"keys"|"links"|"docs">(activeTab);
   useEffect(()=>{setTab(activeTab);},[activeTab]);
-  function selectTab(next:"keys"|"webhooks"|"links"|"docs"){setTab(next);onTabChange(next);}
+  function selectTab(next:"keys"|"links"|"docs"){setTab(next);onTabChange(next);}
 
   const refresh=useCallback(async()=>{
     setRefreshing(true);
     try{
-      const [keyData,webhookData,assetData,transactionData,auditData]=await Promise.all([
+      const [keyData,assetData,transactionData,auditData]=await Promise.all([
         api<{keys:ApiKey[]}>("/api/merchant/api-keys"),
-        api<{webhooks:Webhook[]}>("/api/merchant/webhooks"),
         api<{assets:Asset[]}>("/api/storage/assets"),
         api<{transactions:Transaction[];pagination?:{total:number}}>("/api/merchant/transactions?limit=10"),
         api<{events:AuditEvent[]}>("/api/merchant/audit?limit=10")
       ]);
-      setKeys(keyData.keys||[]);setWebhooks(webhookData.webhooks||[]);setAssets(assetData.assets||[]);
+      setKeys(keyData.keys||[]);setAssets(assetData.assets||[]);
       setTransactions(transactionData.transactions||[]);setTransactionTotal(transactionData.pagination?.total??transactionData.transactions.length);
       setAuditEvents(auditData.events||[]);setLastRefreshed(new Date());setError("");
     }finally{setRefreshing(false);}
@@ -69,9 +65,6 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
   }
   async function createKey(){
     await perform(async()=>{const result=await api<{secret:string;warning:string}>("/api/merchant/api-keys","POST",{label});setOneTimeSecret(result.secret);setNotice(result.warning);});
-  }
-  async function createWebhook(){
-    await perform(async()=>{const result=await api<{secret:string;warning:string}>("/api/merchant/webhooks","POST",{url:webhookUrl});setOneTimeSecret(result.secret);setNotice(result.warning);setWebhookUrl("");});
   }
   async function uploadAsset(){
     if(!selectedFile)return;
@@ -101,7 +94,6 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     <div className="tools-heading"><div><div className="eyebrow">{section==="api"?"DEVELOPER CENTRE":"PAYMENT OPERATIONS"}</div><h2>{section==="api"?"API & Docs":"Operations tools"}</h2><p>{section==="api"?"Manage API keys and signed payment webhooks.":"Manage payment links, transaction records and private merchant files."}</p>{lastRefreshed&&<span className="refresh-meta">Updated {lastRefreshed.toLocaleTimeString()}</span>}</div><button className="refresh-button" type="button" onClick={()=>refresh().catch(e=>setError(e instanceof Error?e.message:"Could not refresh."))} disabled={refreshing||busy}><RefreshCw size={16} className={refreshing?"spin":""}/><span>{refreshing?"Refreshing":"Refresh"}</span></button></div>
     {section==="api"?<div className="tools-tabs">
       <button className={tab==="keys"?"active":""} onClick={()=>selectTab("keys")}><KeyRound size={15}/> API keys</button>
-      <button className={tab==="webhooks"?"active":""} onClick={()=>selectTab("webhooks")}><Webhook size={15}/> Payment webhooks</button>
       <button className={tab==="docs"?"active":""} onClick={()=>selectTab("docs")}><BookOpen size={15}/> Integration docs</button>
     </div>:<div className="tools-tabs"><button className="active" onClick={()=>selectTab("links")}><Link2 size={15}/> Payment links</button></div>}
     {error&&<p className="tool-error" role="alert">{error}</p>}
@@ -110,11 +102,6 @@ export default function MerchantTools({ section, activeTab, onTabChange }: { sec
     {section==="api"&&tab==="keys"&&<div className="tool-content">
       <div className="inline-create"><input value={label} onChange={e=>setLabel(e.target.value)} maxLength={60} placeholder="Key label"/><button disabled={busy||label.trim().length<2} onClick={createKey}><Plus size={15}/> Create key</button></div>
       {keys.length===0?<p className="empty-state">No API keys yet. Create one for your server integration.</p>:keys.map(key=><div className="tool-row" key={key.id}><div><strong>{key.label}</strong><p><code>{key.key_prefix}••••••••</code> · Created {new Date(key.created_at).toLocaleDateString()}</p></div><button className="danger-button" disabled={busy} onClick={()=>perform(async()=>{await api("/api/merchant/api-keys","DELETE",{id:key.id});})}><Trash2 size={15}/> Revoke</button></div>)}
-    </div>}
-    {section==="api"&&tab==="webhooks"&&<div className="tool-content">
-      <p className="tool-help">Receive signed payment lifecycle events on your own server. Webhooks are server-to-server integrations; they do not read phone notifications or confirm a payment unless the payment provider has verified it.</p>
-      <div className="inline-create"><input type="url" value={webhookUrl} onChange={e=>setWebhookUrl(e.target.value)} placeholder="https://your-domain.com/webhooks/payments"/><button disabled={busy||!webhookUrl.trim()} onClick={createWebhook}><Plus size={15}/> Add endpoint</button></div>
-      {webhooks.map(hook=><div className="tool-row" key={hook.id}><div><strong>{hook.url}</strong><p>{hook.enabled?"Enabled · payment events":"Disabled"} · Added {new Date(hook.created_at).toLocaleDateString()}</p></div><div className="row-actions"><button disabled={busy} onClick={()=>perform(async()=>{await api("/api/merchant/webhooks","PATCH",{id:hook.id,enabled:!hook.enabled});})}>{hook.enabled?"Disable":"Enable"}</button><button disabled={busy} onClick={()=>perform(async()=>{const result=await api<{secret:string;warning:string}>("/api/merchant/webhooks","PATCH",{id:hook.id,rotateSecret:true});setOneTimeSecret(result.secret);setNotice(result.warning);})}>Rotate secret</button><button className="danger-button" disabled={busy} onClick={()=>perform(async()=>{await api("/api/merchant/webhooks","DELETE",{id:hook.id});})}><Trash2 size={15}/></button></div></div>)}
     </div>}
     {section==="api"&&tab==="docs"&&<ApiDocumentation/>}
     {section==="operations"&&<PaymentLinks/>}
