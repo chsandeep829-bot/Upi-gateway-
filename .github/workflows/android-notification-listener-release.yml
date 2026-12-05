@@ -7,7 +7,7 @@ on:
       - "notification-listener-android/**"
       - ".github/workflows/android-notification-listener-release.yml"
   pull_request:
-    branches: [notification-listener-android]
+    branches: [main]
     paths:
       - "notification-listener-android/**"
       - ".github/workflows/android-notification-listener-release.yml"
