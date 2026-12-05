@@ -66,7 +66,7 @@ export default function PaymentVerification() {
       {error && <p className="tool-error" role="alert">{error}</p>}
       {loading ? <p className="tool-help">Loading forwarded messages…</p> : events.length === 0 ? <div className="empty-state"><Clock3 size={22}/><strong>No forwarded messages yet</strong><p>Connect your Android Notification Forwarder app and send a test notification to see it here.</p></div> :
         <div className="forwarded-event-list">{events.map(event => <article className="forwarded-event" key={event.id}>
-          <div className="tool-row"><strong>{event.source === "bank_sms" ? "Bank SMS" : event.app_name || "Google Pay notification"}</strong><span className="provider-pending">{event.matchStatus === "order_and_amount_match" ? "Order + amount matched · unverified" : event.matchStatus === "order_match_amount_mismatch" ? "Order matched · amount mismatch" : "No matching order · unverified"}</span></div>
+          <div className="tool-row"><strong>{event.source === "bank_sms" ? "Bank SMS" : event.app_name || "Google Pay notification"}</strong><span className="provider-pending">{event.matchStatus === "notification_auto_accepted" ? "Auto-accepted · order + amount matched" : event.matchStatus === "order_and_amount_match" ? "Order + amount matched · awaiting match processing" : event.matchStatus === "order_match_amount_mismatch" ? "Order matched · amount mismatch" : "No matching order"}</span></div>
           {event.title && <strong>{event.title}</strong>}
           {event.sender && <p className="tool-help">Sender: {event.sender}</p>}
           {event.matchedOrderRef && <p className="tool-help">Matched order: <strong>{event.matchedOrderRef}</strong>{event.notificationAmountMinor !== null && event.notificationAmountMinor !== undefined ? ` · Notification amount ₹${(event.notificationAmountMinor / 100).toFixed(2)}` : ""}</p>}
@@ -74,6 +74,6 @@ export default function PaymentVerification() {
           <div className="tool-help">{event.received_at ? new Date(event.received_at).toLocaleString() : new Date(event.created_at).toLocaleString()} {event.device_label ? `· ${event.device_label}` : ""}</div>
         </article>)}</div>}
     </div>
-    <div className="notice credential-safety"><ShieldAlert size={18}/><div><strong>Order matching is not settlement verification</strong><p>The server matches an order reference and amount found in a notification against your recent orders. A match is shown here, but notifications can be delayed, duplicated, edited, or spoofed. This does not mark an order paid; confirm receipt in your bank account before fulfilling it. OTP-like messages are discarded.</p></div></div>
+    <div className="notice credential-safety"><ShieldAlert size={18}/><div><strong>Notification-based auto-acceptance</strong><p>When an incoming Android notification contains an exact MBG order reference and exact amount for one of your pending orders, the server automatically accepts that order. This is based on notification content and is not independent bank settlement verification. OTP-like messages are discarded.</p></div></div>
   </section>;
 }
