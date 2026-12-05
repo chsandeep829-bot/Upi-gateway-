@@ -122,10 +122,10 @@ export default function PaymentVerification() {
     </div>
 
     <div className="provider-form-card">
-      <div className="tool-row"><div><strong><Activity size={17}/> Android notification events</strong><p className="tool-help">Notification-based matching is shown separately from signed webhook review.</p></div></div>
+      <div className="tool-row"><div><strong><Activity size={17}/> Android notification events</strong><p className="tool-help">The server automatically accepts an active order only when its generated Order ID and exact INR amount both match.</p></div></div>
       {events.length === 0 ? <div className="empty-state"><Clock3 size={22}/><strong>No forwarded notifications yet</strong><p>Connect your Android Notification Forwarder app to see notification events here.</p></div> :
         <div className="forwarded-event-list">{events.map(event => <article className="forwarded-event" key={event.id}>
-          <div className="tool-row"><strong>{event.source === "bank_sms" ? "Bank SMS" : event.app_name || "UPI notification"}</strong><span className="provider-pending">{event.matchStatus === "notification_auto_accepted" ? "Notification Matched · accepted by configured rules" : event.matchStatus === "order_and_amount_match" ? "Notification Matched" : event.matchStatus === "order_match_amount_mismatch" ? "Amount Mismatch" : "Pending / No order match"}</span></div>
+          <div className="tool-row"><strong>{event.source === "bank_sms" ? "Bank SMS" : event.app_name || "UPI notification"}</strong><span className={event.matchStatus === "notification_auto_accepted" ? "provider-success" : "provider-pending"}>{event.matchStatus === "notification_auto_accepted" ? "Auto accepted · Order ID + amount matched" : event.matchStatus === "order_and_amount_match" ? "Order ID + amount matched · processing" : event.matchStatus === "order_match_amount_mismatch" ? "Amount Mismatch · remains pending" : "Pending / No order match"}</span></div>
           {event.title && <strong>{event.title}</strong>}
           {event.sender && <p className="tool-help">Sender: {event.sender}</p>}
           {event.matchedOrderRef && <p className="tool-help">Order: {event.matchedOrderRef}{event.notificationAmountMinor !== null && event.notificationAmountMinor !== undefined ? ` · Notification amount ₹${(event.notificationAmountMinor / 100).toFixed(2)}` : ""}</p>}
@@ -133,6 +133,6 @@ export default function PaymentVerification() {
           <div className="tool-help">{event.received_at ? new Date(event.received_at).toLocaleString() : new Date(event.created_at).toLocaleString()} {event.device_label ? `· ${event.device_label}` : ""}</div>
         </article>)}</div>}
     </div>
-    <div className="notice credential-safety"><ShieldAlert size={18}/><div><strong>Review and verification distinction</strong><p>A signed webhook is an authenticated provider event signal, not independent bank settlement verification. Successful webhook events are stored as Needs Review and never mark an order paid. Approve / Reject records an operator decision only; it does not change payment status to paid. Android notification matching is a separate signal and is not independent bank settlement verification.</p></div></div>
+    <div className="notice credential-safety"><ShieldAlert size={18}/><div><strong>Automatic notification matching</strong><p>Android notifications are matched server-side against the exact generated Order ID and amount. A successful match automatically marks the order paid and activates a linked Premium subscription. This is notification-based matching; it is not an independent bank settlement confirmation. Signed webhook events remain a separate review-only intake.</p></div></div>
   </section>;
 }
