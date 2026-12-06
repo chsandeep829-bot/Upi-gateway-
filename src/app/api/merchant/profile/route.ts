@@ -25,9 +25,9 @@ function validate(input: ProfileInput) {
   const upiId = typeof input.upiId === "string" ? input.upiId.trim() : "";
   const merchantId = typeof input.merchantId === "string" ? input.merchantId.trim() : "";
   const paymentMerchantName = typeof input.paymentMerchantName === "string" ? input.paymentMerchantName.trim() : "";
-  if (upiId && !/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) throw new Error("Enter a valid UPI ID, such as name@bank.");
+  if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) throw new Error("A valid merchant UPI ID is required, such as name@bank.");
   if (merchantId && !/^[A-Za-z0-9_-]{3,40}$/.test(merchantId)) throw new Error("Merchant ID must be 3–40 letters, numbers, underscores or hyphens.");
-  if (paymentMerchantName && (paymentMerchantName.length < 2 || paymentMerchantName.length > 100)) throw new Error("Merchant name must contain 2–100 characters.");
+  if (paymentMerchantName.length < 2 || paymentMerchantName.length > 100) throw new Error("Merchant display name is required and must contain 2–100 characters.");
   if (website) {
     let parsed: URL;
     try { parsed = new URL(website); } catch { throw new Error("Website must be a valid URL."); }
@@ -72,7 +72,7 @@ export async function PUT(request: Request) {
     const identity = await verifyFirebaseBearer(request);
     const body = await request.json() as ProfileInput;
     const profile = validate(body);
-    const onboardingStatus = profile.businessName.length >= 2 ? "profile_complete" : "profile_incomplete";
+    const onboardingStatus = profile.businessName.length >= 2 && profile.upiId.length > 0 && profile.paymentMerchantName.length >= 2 ? "profile_complete" : "profile_incomplete";
     await getTurso().execute({
       sql: `INSERT INTO merchants (uid, business_name, contact_name, contact_email, website, upi_id, public_merchant_id, payment_merchant_name, country, currency, onboarding_status)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'IN', 'INR', ?)
