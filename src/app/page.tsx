@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, Palette, ShieldCheck, UserRound, X, ClipboardCheck } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
