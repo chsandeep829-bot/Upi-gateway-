@@ -2,13 +2,11 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { getMerchantProfile, saveMerchantProfile, type MerchantProfile } from "@/lib/merchant";
 import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, MousePointerClick, Palette, ShieldCheck, UserRound, X, ClipboardCheck } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
 import DashboardSnapshot from "@/components/dashboard-snapshot";
-import PaymentButtonBuilder from "@/components/payment-button-builder";
 import ConnectMerchant from "@/components/connect-merchant";
 import PaymentVerification from "@/components/payment-verification";
 import SubscriptionPlans from "@/components/subscription-plans";
@@ -18,7 +16,7 @@ import AdminDashboard from "@/components/admin-dashboard";
 import WebhookSettings from "@/components/webhook-settings";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "admin" | "profile" | "premium" | "tools" | "api-docs" | "payment-links" | "button-builder" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks";
+type View = "overview" | "admin" | "premium" | "api-docs" | "payment-links" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -47,13 +45,6 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [businessName, setBusinessName] = useState("");
-  const [website, setWebsite] = useState("");
-  const [upiId, setUpiId] = useState("");
-  const [merchantId, setMerchantId] = useState("");
-  const [paymentMerchantName, setPaymentMerchantName] = useState("");
-  const [profileBusy, setProfileBusy] = useState(false);
-  const [profileMessage, setProfileMessage] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<View>("overview");
 
@@ -66,11 +57,7 @@ export default function Home() {
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
-      if (currentUser) {
-        getMerchantProfile(currentUser.uid).then((profile) => {
-          if (profile) { setBusinessName(profile.businessName); setWebsite(profile.website); setUpiId(profile.upiId || ""); setMerchantId(profile.merchantId || ""); setPaymentMerchantName(profile.paymentMerchantName || ""); }
-        }).catch((err) => setProfileMessage("Could not load saved business details: " + (err instanceof Error ? err.message : "Unknown server error.")));
-      } else { setBusinessName(""); setWebsite(""); setUpiId(""); setMerchantId(""); setPaymentMerchantName(""); setView("overview"); }
+      if (!currentUser) setView("overview");
     });
   }, []);
 
@@ -83,16 +70,6 @@ export default function Home() {
       else await loginWithEmail(email, password);
     } catch (err) { setError(friendlyAuthError(err)); }
     finally { setBusy(false); }
-  }
-
-  async function handleProfileSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!user) return;
-    setProfileBusy(true); setProfileMessage("");
-    try {
-      const profile: MerchantProfile = { uid: user.uid, businessName: businessName.trim(), contactName: user.displayName || "", contactEmail: user.email || "", website: website.trim(), upiId, merchantId, paymentMerchantName, country: "IN", currency: "INR", onboardingStatus: businessName.trim().length >= 2 ? "profile_complete" : "profile_incomplete" };
-      await saveMerchantProfile(profile); setProfileMessage("Business details saved.");
-    } catch (err) { setProfileMessage(err instanceof Error ? err.message : "Could not save business details. Check Turso and server environment settings."); }
-    finally { setProfileBusy(false); }
   }
 
   async function handleGoogleSignIn() {
@@ -120,13 +97,10 @@ export default function Home() {
           {user.email?.trim().toLowerCase() === "chsandeep829@gmail.com" && <button type="button" onClick={() => navigate("admin")}><ShieldCheck size={17}/> Admin Dashboard</button>}
           <button type="button" onClick={() => navigate("payment-links")}><Link2 size={17}/> Create payment link</button>
           <button type="button" onClick={() => navigate("checkout-designs")}><Palette size={17}/> Checkout Designs</button>
-          <button type="button" onClick={() => navigate("button-builder")}><MousePointerClick size={17}/> Payment button builder</button>
-          <button type="button" onClick={() => navigate("tools")}><CreditCard size={17}/> Transactions & tools</button>
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
           <button type="button" onClick={() => navigate("webhooks")}><Link2 size={17}/> Webhooks</button>
           <button type="button" onClick={() => navigate("connect-merchant")}><CreditCard size={17}/> Connect Merchant</button>
           <button type="button" onClick={() => navigate("payment-verification")}><ClipboardCheck size={17}/> Payment Verification</button>
-          <button type="button" onClick={() => navigate("profile")}><UserRound size={17}/> Business profile</button>
           <button type="button" onClick={() => navigate("premium")}><ShieldCheck size={17}/> Premium</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
           <button type="button" onClick={() => setMenuOpen(false)}><X size={17}/> Close menu</button>
@@ -174,7 +148,7 @@ export default function Home() {
               <div className="overview-hero-copy"><span className="overview-chip"><Activity size={14}/> LIVE WORKSPACE</span><h2>Payments made<br/><span>easier to manage.</span></h2><p>Create payment links, review activity and manage your integrations from one secure workspace.</p><div className="overview-actions"><button className="hero-action" onClick={() => navigate("payment-links")}>Create payment link <ArrowUpRight size={16}/></button><button className="overview-secondary" onClick={() => navigate("premium")}>Explore Premium <ShieldCheck size={16}/></button></div></div>
               <div className="overview-hero-art"><div className="overview-glow"/><div className="overview-art-card"><div className="overview-art-top"><span>UPI GATEWAY</span><span><i/> ACTIVE</span></div><div className="overview-art-icon"><CreditCard size={30}/></div><strong>Merchant console</strong><small>One workspace. Clear visibility.</small><div className="overview-art-bars"><i/><i/><i/></div></div><div className="overview-art-float"><CheckCircle2 size={16}/> Workspace ready</div></div>
             </div>
-            <div className="overview-section-title"><div><div className="eyebrow">AT A GLANCE</div><h2>Workspace activity</h2></div><button className="overview-text-button" onClick={() => navigate("tools")}>View transactions <ArrowUpRight size={15}/></button></div>
+            <div className="overview-section-title"><div><div className="eyebrow">AT A GLANCE</div><h2>Workspace activity</h2></div></div>
             <DashboardSnapshot />
             <OrderReconciliation />
             <div className="overview-section-title"><div><div className="eyebrow">GET MORE CAPACITY</div><h2>Upgrade your plan</h2><p>View available tiers, prices and monthly allowances.</p></div><button className="overview-text-button" onClick={() => navigate("premium")}>View all plans <ArrowUpRight size={15}/></button></div>
@@ -186,20 +160,8 @@ export default function Home() {
               <button className="home-shortcut" onClick={() => navigate("connect-merchant")}><span className="shortcut-icon"><CreditCard size={19}/></span><strong>Connect merchant</strong><small>Configure notification forwarding</small><ArrowUpRight size={16}/></button>
             </div>
           </>}
-          {view === "profile" && <section className="profile-page">
-            <div className="eyebrow">WORKSPACE SETTINGS</div><h1>Business profile</h1><p>These details personalise your workspace. They do not connect a payment provider or activate payment processing.</p>
-            <form onSubmit={handleProfileSave} className="profile-form profile-form-page">
-              <label className="field-label">Business / project name<input value={businessName} onChange={(event) => setBusinessName(event.target.value)} minLength={2} maxLength={100} required placeholder="Your business name" /></label>
-              <label className="field-label">Website (optional)<input type="url" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://example.com" /></label>
-              <div className="profile-meta"><span>Country: India</span><span>Currency: INR</span><span>Account: {user.email}</span></div>
-              <button className="submit-button" type="submit" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save business details"}</button>
-              {profileMessage && <p className="profile-message" role="status">{profileMessage}</p>}
-            </form>
-          </section>}
           {view === "premium" && <><div className="welcome-row"><div><div className="eyebrow">UPGRADE YOUR WORKSPACE</div><h1>Premium plans</h1><p>Choose the payment-link capacity and tools that fit your business.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><SubscriptionPlans /></>}
-          {view === "tools" && <><div className="welcome-row"><div><div className="eyebrow">PAYMENT OPERATIONS</div><h1>Transactions & tools</h1><p>Review payment links, transactions, private files and security activity.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="operations" activeTab="links" onTabChange={() => {}} /></>}
           {view === "api-docs" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER CENTRE</div><h1>API & Docs</h1><p>Manage API credentials and read the payment integration guide.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><MerchantTools section="api" activeTab="keys" onTabChange={() => {}} /></>}
-          {view === "button-builder" && <><div className="welcome-row"><div><div className="eyebrow">WEBSITE WIDGET STUDIO</div><h1>Payment Button Builder</h1><p>Design a branded demo button and copy its safe preview snippet.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentButtonBuilder /></>}
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "webhooks" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER INTEGRATIONS</div><h1>Webhooks</h1><p>Configure the URL and signing secret for your payment event receiver.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><WebhookSettings /></>}
           {view === "connect-merchant" && <ConnectMerchant />}
