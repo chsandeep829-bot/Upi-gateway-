@@ -121,6 +121,49 @@ Allowed event types: `payment.succeeded`, `payment.failed`, `payment.pending`. E
 
 **Do not fabricate production payment events or use a self-generated HMAC to mark a real order paid.** Test signatures only against a local/test environment and clearly labelled test records.
 
+### Merchant outbound webhook destination and test event
+
+Merchants can configure an HTTPS receiver and their own signing secret in **Dashboard → Webhook settings**. The secret is encrypted before storage and is not displayed again. The gateway currently provides a **Test webhook** action to check the receiver URL and signature handling.
+
+After saving and enabling the destination, select **Test webhook**. The gateway sends one signed JSON request to the saved URL:
+
+- Method: `POST`
+- Content type: `application/json`
+- `X-Webhook-Event: webhook.test`
+- `X-Webhook-Signature: sha256=<64-character lowercase hex HMAC-SHA256>`
+
+Example test body:
+
+```json
+{
+  "id": "evt_test_<random-id>",
+  "type": "webhook.test",
+  "test": true,
+  "createdAt": "2026-12-06T12:00:00.000Z",
+  "data": {
+    "message": "This is a test webhook from your UPI Gateway. No payment was made and no order status was changed.",
+    "merchantId": "your-merchant-id"
+  }
+}
+```
+
+The signature is HMAC-SHA256 of the **exact raw UTF-8 request body** using the merchant's configured signing secret. Verify it before parsing or trusting the JSON:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export function verifyWebhook(rawBody, signatureHeader, secret) {
+  const supplied = (signatureHeader || "").replace(/^sha256=/, "");
+  if (!/^[a-f0-9]{64}$/.test(supplied)) return false;
+  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest();
+  const actual = Buffer.from(supplied, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+```
+
+A successful test in the dashboard means the receiver returned an HTTP 2xx response. Non-2xx responses, redirects and timeouts are reported as delivery failures. The test event is only a connectivity/signature test: it does not create a payment, represent a real transaction, mark an order paid, or prove bank settlement. This test action does not imply that real payment lifecycle events are automatically delivered; production outbound event delivery must be implemented separately.
+
+
 ## 6. Secrets and deployment configuration
 
 The repository's GitHub Actions deployment workflow reads GitHub Actions **Secrets**, deploys the Worker, then applies runtime secrets using Wrangler. Add values under GitHub → repository → Settings → Secrets and variables → Actions → New repository secret. Do not use ordinary Variables for credentials.
