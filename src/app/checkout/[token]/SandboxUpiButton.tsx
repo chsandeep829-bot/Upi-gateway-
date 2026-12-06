@@ -96,7 +96,8 @@ export default function SandboxUpiButton({
       <div className="pc-amount"><span>₹</span>{amount}</div>
       {description && <div className="pc-detail"><span>For</span><strong>{description}</strong></div>}
       {customerName && <div className="pc-detail"><span>Customer</span><strong>{customerName}</strong></div>}
-      <div className="pc-detail"><span>Order reference</span><strong>{orderRef}</strong></div>
+      <div className="pc-detail"><span>UPI ID</span><strong>{upiId}</strong><button type="button" onClick={() => void copy("UPI ID", upiId)} aria-label="Copy UPI ID">Copy</button></div>
+      <div className="pc-detail"><span>Order ID</span><strong>{orderRef}</strong><button type="button" onClick={() => void copy("Order ID", orderRef)} aria-label="Copy order ID">Copy</button></div>
       <div className="pc-detail"><span>Expires (IST)</span><strong>{expires}</strong></div>
     </section>
   );
