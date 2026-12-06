@@ -5,21 +5,21 @@ import { getTurso } from "@/lib/turso";
 export const runtime = "nodejs";
 
 function safeText(value: unknown, max = 1200): string {
-  return typeof value === "string" ? value.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, "").trim().slice(0, max) : "";
+  return typeof value === "string" ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max) : "";
 }
 function looksLikeOtp(text: string): boolean {
-  return /\\b(otp|one[- ]time password|verification code|security code|login code|passcode)\\b/i.test(text)
-    || /\\b\\d{4,8}\\b.*\\b(valid for|expires|do not share|never share)\\b/i.test(text);
+  return /\b(otp|one[- ]time password|verification code|security code|login code|passcode)\b/i.test(text)
+    || /\b\d{4,8}\b.*\b(valid for|expires|do not share|never share)\b/i.test(text);
 }
 function normalizeOrderRef(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 function parsePayment(text: string) {
-  const ref = text.match(/\\bMBG[-_\\s]*[A-Z0-9]{6,}\\b/i)?.[0] || "";
-  const amountText = text.match(/(?:₹|INR\\s*|Rs\\.?\\s*)([\\d,]+(?:\\.\\d{1,2})?)/i)?.[1] || "";
+  const ref = text.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i)?.[0] || "";
+  const amountText = text.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
   const amount = amountText ? Number(amountText.replace(/,/g, "")) : NaN;
   const amountMinor = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-  const transactionRef = text.match(/\\b(?:UTR|RRN|UPI\\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\\s*(?:ID|REF)|TXN\\s*(?:ID|REF))\\s*[:#-]?\\s*([A-Z0-9]{8,30})\\b/i)?.[1]?.toUpperCase() || "";
+  const transactionRef = text.match(/\b(?:UTR|RRN|UPI\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\s*(?:ID|REF)|TXN\s*(?:ID|REF))\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
   return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef };
 }
 function addPeriod(from: Date, cycle: string): string {
@@ -32,7 +32,7 @@ function addPeriod(from: Date, cycle: string): string {
 export async function POST(request: Request) {
   try {
     const authorization = request.headers.get("authorization") || "";
-    const authMatch = authorization.match(/^Bearer\\s+([^\\s]+)\\s*$/i);
+    const authMatch = authorization.match(/^Bearer\s+([^\s]+)\s*$/i);
     const token = authMatch?.[1]?.trim() || "";
     if (!token || token.length < 40 || token.length > 200) {
       return NextResponse.json({ error: "Unauthorized device token. Generate a fresh token in Connect Merchant." }, { status: 401 });
@@ -144,7 +144,7 @@ export async function POST(request: Request) {
                     JSON.stringify({ source, orderRef: String(order.order_ref), notificationMatched: true, transactionReferencePresent: !!parsed.transactionRef })]
                 });
 
-                const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\\|plan=(starter|growth|business)\\|cycle=(monthly|yearly)\\|uid=(.+)$/);
+                const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=(.+)$/);
                 if (premium && premium[3] === String(connection.merchant_uid)) {
                   const planCode = premium[1];
                   const cycle = premium[2];
