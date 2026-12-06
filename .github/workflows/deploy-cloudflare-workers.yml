@@ -59,10 +59,6 @@ jobs:
             printf 'Missing GitHub Actions secrets: %s\\n' "${missing[*]}"
             exit 1
           fi
-          if [[ -n "${PAYMENT_WEBHOOK_SECRET:-}" && -z "${PAYMENT_PROVIDER_CODE:-}" ]] || [[ -z "${PAYMENT_WEBHOOK_SECRET:-}" && -n "${PAYMENT_PROVIDER_CODE:-}" ]]; then
-            echo "PAYMENT_WEBHOOK_SECRET and PAYMENT_PROVIDER_CODE must either both be set or both be empty."
-            exit 1
-          fi
           if [[ ! "$APP_ENCRYPTION_KEY" =~ ^[A-Fa-f0-9]{64}$ ]]; then
             echo "APP_ENCRYPTION_KEY must contain exactly 64 hexadecimal characters."
             exit 1
@@ -93,10 +89,14 @@ jobs:
             "TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "FIREBASE_ADMIN_PROJECT_ID",
             "FIREBASE_ADMIN_CLIENT_EMAIL", "FIREBASE_ADMIN_PRIVATE_KEY",
             "B2_ENDPOINT", "B2_REGION", "B2_BUCKET", "B2_KEY_ID",
-            "B2_APPLICATION_KEY", "APP_ENCRYPTION_KEY",
-            "APP_BASE_URL", "PAYMENT_WEBHOOK_SECRET", "PAYMENT_PROVIDER_CODE"
+            "B2_APPLICATION_KEY", "APP_ENCRYPTION_KEY", "APP_BASE_URL"
           ];
           const values = Object.fromEntries(names.filter(name => process.env[name]).map(name => [name, process.env[name]]));
+          // Payment webhook intake is optional. Only publish its credentials as a pair.
+          if (process.env.PAYMENT_WEBHOOK_SECRET && process.env.PAYMENT_PROVIDER_CODE) {
+            values.PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET;
+            values.PAYMENT_PROVIDER_CODE = process.env.PAYMENT_PROVIDER_CODE;
+          }
           fs.writeFileSync("/tmp/upi-gateway-worker-secrets.json", JSON.stringify(values), { mode: 0o600 });
           NODE
           npx wrangler secret bulk /tmp/upi-gateway-worker-secrets.json --name upi-gateway
