@@ -6,11 +6,11 @@ import { CheckCircle2, Copy, Eye, EyeOff, RefreshCw, Save, Webhook } from "lucid
 
 type Settings = { webhookUrl: string; secretConfigured: boolean; enabled: boolean; updatedAt: string | null };
 
-async function request<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "PUT" | "POST", body?: unknown, path = "/api/merchant/webhook-destination"): Promise<T> {
   const user = auth?.currentUser;
   if (!user) throw new Error("Please sign in again.");
   const token = await user.getIdToken();
-  const response = await fetch("/api/merchant/webhook-destination", {
+  const response = await fetch(path, {
     method, cache: "no-store",
     headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {})
@@ -26,6 +26,7 @@ export default function WebhookSettings() {
   const [secret, setSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -40,6 +41,18 @@ export default function WebhookSettings() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function sendTest() {
+    setTesting(true); setError(""); setNotice("");
+    try {
+      const result = await request<{ ok: true; message: string; receiverStatus: number }>(
+        "POST", undefined, "/api/merchant/webhook-destination/test"
+      );
+      setNotice(`Test webhook delivered successfully (receiver HTTP ${result.receiverStatus}).`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send test webhook.");
+    } finally { setTesting(false); }
+  }
 
   async function save() {
     setBusy(true); setError(""); setNotice("");
@@ -74,7 +87,8 @@ export default function WebhookSettings() {
       </label>
       <p className="tool-help">The secret is encrypted before storage and is never displayed again. Leave it blank to keep the existing secret. Use the same secret on your receiving server to verify signed events.</p>
       <div className="overview-actions">
-        <button className="hero-action" type="button" disabled={busy || loading || (Boolean(url.trim()) && !settings.secretConfigured && secret.trim().length < 24) || (Boolean(secret.trim()) && secret.trim().length < 24)} onClick={() => void save()}><Save size={16}/>{busy ? "Saving…" : "Save webhook settings"}</button>
+        <button className="hero-action" type="button" disabled={busy || testing || loading || (Boolean(url.trim()) && !settings.secretConfigured && secret.trim().length < 24) || (Boolean(secret.trim()) && secret.trim().length < 24)} onClick={() => void save()}><Save size={16}/>{busy ? "Saving…" : "Save webhook settings"}</button>
+        <button className="overview-text-button" type="button" disabled={busy || testing || loading || !settings.enabled} onClick={() => void sendTest()}><Webhook size={15}/>{testing ? "Sending test…" : "Test webhook"}</button>
         {settings.secretConfigured && <span className="profile-meta"><CheckCircle2 size={14}/> Signing secret saved</span>}
       </div>
       {settings.updatedAt && <p className="tool-help">Last updated {new Date(settings.updatedAt).toLocaleString()}</p>}
@@ -82,7 +96,7 @@ export default function WebhookSettings() {
     <div className="asset-section">
       <div className="asset-heading"><strong>Webhook delivery contract</strong><button type="button" className="overview-text-button" onClick={() => navigator.clipboard.writeText("X-Webhook-Signature: sha256=<hex HMAC-SHA256 of the exact raw request body>")}><Copy size={14}/> Copy signature header</button></div>
       <p className="tool-help">For signed delivery, your receiver should validate an HMAC-SHA256 signature over the exact raw JSON body using your signing secret. The signature header format is <code>X-Webhook-Signature: sha256=&lt;hex&gt;</code>.</p>
-      <p className="tool-help">Important: this commit adds per-merchant URL and secret storage only. Automatic outbound event delivery is not connected yet. Saving this destination does not send notifications or mark an order paid; payment status remains subject to server-side verification and reconciliation.</p>
+      <p className="tool-help">Use “Test webhook” after saving and enabling the destination to send a signed `webhook.test` event. A successful HTTP response confirms that the receiver accepted the test request; it does not confirm a payment. Test events never create orders or change payment status. Automatic delivery of real payment lifecycle events is a separate integration.</p>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
