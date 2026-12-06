@@ -29,6 +29,10 @@ export default function ConnectMerchant() {
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [website, setWebsite] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [upiId, setUpiId] = useState("");
   const [merchantName, setMerchantName] = useState("");
   const [secret, setSecret] = useState("");
@@ -127,7 +131,7 @@ export default function ConnectMerchant() {
     <p>Complete the required business, contact and UPI details first. Website and Android notification forwarding are optional.</p>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><CreditCard size={17}/> 1. Google Pay UPI ID</strong><span>{upiConnected ? "Saved destination" : "Required first step"}</span></div>
+      <div className="asset-heading"><strong><CreditCard size={17}/> 1. Required merchant details</strong><span>{upiConnected && businessName.trim().length >= 2 && contactName.trim().length >= 2 && contactEmail.includes("@") ? "Details ready" : "Complete all required fields"}</span></div>
       <form className="profile-form" onSubmit={saveUpi}>
         <label className="field-label">Business / project name<input value={businessName} onChange={event => setBusinessName(event.target.value)} placeholder="Registered or public business name" minLength={2} maxLength={100} required /></label>
         <label className="field-label">Contact person name<input value={contactName} onChange={event => setContactName(event.target.value)} placeholder="Full name of the contact person" minLength={2} maxLength={120} required /></label>
