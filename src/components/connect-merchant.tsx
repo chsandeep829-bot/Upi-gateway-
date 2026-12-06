@@ -25,6 +25,10 @@ async function api<T>(method = "GET", body?: unknown): Promise<T> {
 export default function ConnectMerchant() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [profile, setProfile] = useState<MerchantProfile | null>(null);
+  const [businessName, setBusinessName] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [upiId, setUpiId] = useState("");
   const [merchantName, setMerchantName] = useState("");
   const [secret, setSecret] = useState("");
@@ -47,8 +51,12 @@ export default function ConnectMerchant() {
       auth?.currentUser ? getMerchantProfile(auth.currentUser.uid) : Promise.resolve(null)
     ]).then(([, saved]) => {
       setProfile(saved);
+      setBusinessName(saved?.businessName || "");
+      setContactName(saved?.contactName || auth?.currentUser?.displayName || "");
+      setContactEmail(saved?.contactEmail || auth?.currentUser?.email || "");
+      setWebsite(saved?.website || "");
       setUpiId(saved?.upiId || "");
-      setMerchantName(saved?.paymentMerchantName || saved?.businessName || "");
+      setMerchantName(saved?.paymentMerchantName || "");
     }).catch(e => setError(e instanceof Error ? e.message : "Could not load merchant settings."));
     return () => window.clearInterval(poll);
   }, []);
@@ -56,8 +64,16 @@ export default function ConnectMerchant() {
   async function saveUpi(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(""); setNotice("");
+    const normalizedBusiness = businessName.trim();
+    const normalizedContact = contactName.trim();
+    const normalizedEmail = contactEmail.trim();
+    const normalizedWebsite = website.trim();
     const normalizedUpi = upiId.trim();
     const normalizedName = merchantName.trim();
+    if (normalizedBusiness.length < 2 || normalizedBusiness.length > 100) { setError("Business name is required (2–100 characters)."); return; }
+    if (normalizedContact.length < 2 || normalizedContact.length > 120) { setError("Contact name is required (2–120 characters)."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("Enter a valid contact email address."); return; }
+    if (normalizedWebsite) { try { const parsed = new URL(normalizedWebsite); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error(); } catch { setError("Website must be a valid HTTP or HTTPS URL."); return; } }
     if (!UPI_ID_PATTERN.test(normalizedUpi)) { setError("Enter a valid Google Pay UPI ID, such as business@okaxis."); return; }
     if (normalizedName.length < 2 || normalizedName.length > 100) { setError("Merchant display name must contain 2–100 characters."); return; }
     setProfileBusy(true);
@@ -66,10 +82,10 @@ export default function ConnectMerchant() {
       if (!user) throw new Error("Please sign in again.");
       const next: MerchantProfile = {
         uid: user.uid,
-        businessName: (profile?.businessName || normalizedName).trim(),
-        contactName: profile?.contactName || user.displayName || "",
-        contactEmail: profile?.contactEmail || user.email || "",
-        website: profile?.website || "",
+        businessName: normalizedBusiness,
+        contactName: normalizedContact,
+        contactEmail: normalizedEmail,
+        website: normalizedWebsite,
         upiId: normalizedUpi,
         merchantId: profile?.merchantId || "",
         paymentMerchantName: normalizedName,
@@ -108,11 +124,15 @@ export default function ConnectMerchant() {
   return <section className="profile-page connect-merchant-page">
     <div className="eyebrow">PAYMENT ALERT CONNECTIONS</div>
     <h1>Connect Merchant</h1>
-    <p>Start with the Google Pay UPI ID that should receive customer payments. Then connect your Android notification forwarder.</p>
+    <p>Complete the required business, contact and UPI details first. Website and Android notification forwarding are optional.</p>
 
     <div className="provider-form-card">
       <div className="asset-heading"><strong><CreditCard size={17}/> 1. Google Pay UPI ID</strong><span>{upiConnected ? "Saved destination" : "Required first step"}</span></div>
       <form className="profile-form" onSubmit={saveUpi}>
+        <label className="field-label">Business / project name<input value={businessName} onChange={event => setBusinessName(event.target.value)} placeholder="Registered or public business name" minLength={2} maxLength={100} required /></label>
+        <label className="field-label">Contact person name<input value={contactName} onChange={event => setContactName(event.target.value)} placeholder="Full name of the contact person" minLength={2} maxLength={120} required /></label>
+        <label className="field-label">Contact email<input type="email" autoComplete="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} placeholder="you@example.com" maxLength={254} required /></label>
+        <label className="field-label">Website (optional)<input type="url" value={website} onChange={event => setWebsite(event.target.value)} placeholder="https://example.com" /></label>
         <label className="field-label">Google Pay UPI ID
           <input value={upiId} onChange={event => setUpiId(event.target.value)} placeholder="yourbusiness@okaxis" autoComplete="off" spellCheck={false} required />
         </label>
@@ -120,7 +140,7 @@ export default function ConnectMerchant() {
           <input value={merchantName} onChange={event => setMerchantName(event.target.value)} placeholder="Name customers see in checkout" minLength={2} maxLength={100} required />
         </label>
         <p className="tool-help">This UPI ID is used as the payment destination in generated UPI QR codes and app links. Keep it accurate and make sure it belongs to your merchant account.</p>
-        <button className="submit-button" type="submit" disabled={profileBusy || !UPI_ID_PATTERN.test(upiId.trim()) || merchantName.trim().length < 2}>{profileBusy ? "Saving…" : "Save Google Pay UPI ID"}</button>
+        <button className="submit-button" type="submit" disabled={profileBusy || businessName.trim().length < 2 || contactName.trim().length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail.trim()) || !UPI_ID_PATTERN.test(upiId.trim()) || merchantName.trim().length < 2}>{profileBusy ? "Saving…" : "Save Google Pay UPI ID"}</button>
       </form>
       {upiConnected && <p className="tool-notice"><CheckCircle2 size={15}/> UPI destination configured: <strong>{upiId.trim()}</strong></p>}
     </div>
