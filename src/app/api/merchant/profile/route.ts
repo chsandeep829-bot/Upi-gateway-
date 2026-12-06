@@ -20,8 +20,9 @@ function validate(input: ProfileInput) {
   const contactName = typeof input.contactName === "string" ? input.contactName.trim().slice(0, 120) : "";
   const contactEmail = typeof input.contactEmail === "string" ? input.contactEmail.trim().slice(0, 254) : "";
   const website = typeof input.website === "string" ? input.website.trim().slice(0, 500) : "";
-  if (businessName.length < 2 || businessName.length > 100) throw new Error("Business name must contain 2–100 characters.");
-  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new Error("Enter a valid contact email.");
+  if (businessName.length < 2 || businessName.length > 100) throw new Error("Business name is required and must contain 2–100 characters.");
+  if (contactName.length < 2) throw new Error("Contact person name is required and must contain 2–120 characters.");
+  if (!contactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new Error("A valid contact email address is required.");
   const upiId = typeof input.upiId === "string" ? input.upiId.trim() : "";
   const merchantId = typeof input.merchantId === "string" ? input.merchantId.trim() : "";
   const paymentMerchantName = typeof input.paymentMerchantName === "string" ? input.paymentMerchantName.trim() : "";
