@@ -30,7 +30,7 @@ Saving these details only stores the merchant profile in this application. It do
 
 A payment link builds a standard `upi://pay` URI from the merchant's saved UPI ID, display name, fixed INR amount and order reference. The checkout displays a QR code and an **Open UPI app** action.
 
-This is a direct UPI handoff to the merchant's UPI ID. It does not tell the server whether the transfer completed or funds were received. Orders remain pending until an authorized provider integration verifies payment. A QR scan, app return, screenshot or customer statement must never mark an order paid.
+This is a direct UPI handoff to the merchant's UPI ID. After the customer pays, the configured Android Notification Forwarder can send an authenticated notification to the server. The server automatically matches the exact unique order reference and exact INR amount against that merchant's active pending order, rejects mismatches and duplicate transaction references, and updates a successful match to paid. This is automatic server-side order reconciliation based on a forwarded notification; it is not independent bank-settlement verification. A QR scan, app return, screenshot or customer statement must never mark an order paid.
 
 The test-order API is separate and always reports `mode: "test"` and `paymentInitiated: false`. It does not contact a bank, initiate a payment or mark an order paid.
 
