@@ -1,154 +1,118 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
+import { getTurso } from "@/lib/turso";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type TelegramMessage = {
-  message_id: number;
-  chat: { id: number };
-  from?: { first_name?: string; username?: string };
-  text?: string;
+type Update = {
+  message?: { chat: { id: number }; from?: { first_name?: string }; text?: string };
+  callback_query?: { id: string; data?: string; message?: { chat: { id: number } } };
 };
-type TelegramUpdate = {
-  message?: TelegramMessage;
-  callback_query?: {
-    id: string;
-    data?: string;
-    message?: TelegramMessage;
-  };
-};
-
-const apiBase = () => (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
 
 async function telegram(method: string, body: Record<string, unknown>) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token) throw new Error("Telegram bot is not configured.");
+  if (!token) throw new Error("Bot not configured");
   const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    cache: "no-store"
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body), cache: "no-store"
   });
-  const data = await response.json().catch(() => ({})) as { ok?: boolean; description?: string };
-  if (!response.ok || !data.ok) throw new Error(data.description || `Telegram API error (${response.status}).`);
-  return data;
+  const result = await response.json().catch(() => ({})) as { ok?: boolean; description?: string };
+  if (!response.ok || !result.ok) throw new Error(result.description || "Telegram API error");
 }
 
-async function sendMessage(chatId: number, text: string, replyMarkup?: Record<string, unknown>) {
-  return telegram("sendMessage", {
-    chat_id: chatId,
-    text,
-    parse_mode: "HTML",
-    disable_web_page_preview: true,
-    ...(replyMarkup ? { reply_markup: replyMarkup } : {})
-  });
+async function say(chatId: number, text: string, replyMarkup?: Record<string, unknown>) {
+  await telegram("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) });
 }
 
-async function createLiveOrder(customerName: string) {
-  const apiKey = process.env.ONE_RUPEE_LIVE_API_KEY;
-  const base = apiBase();
-  if (!apiKey || !base || !/^UPI_GATEWAY_LIVE_[A-Za-z0-9_-]{30,80}$/.test(apiKey)) {
-    throw new Error("Payment service is not configured yet.");
-  }
+const baseUrl = () => (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+
+async function createOrder(chatId: number, customerName: string) {
+  const key = process.env.ONE_RUPEE_LIVE_API_KEY;
+  const base = baseUrl();
+  if (!key || !base) throw new Error("Payment service is not configured.");
   const response = await fetch(`${base}/api/v1/live/orders`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": `tg-one-rupee-${randomUUID()}`
-    },
-    body: JSON.stringify({
-      amountMinor: 100,
-      currency: "INR",
-      description: "₹1 Telegram bot payment",
-      customerName: customerName.slice(0, 100),
-      expiresInMinutes: 30
-    }),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `tg-one-rupee-${randomUUID()}` },
+    body: JSON.stringify({ amountMinor: 100, currency: "INR", description: "₹1 Telegram payment", customerName: customerName.slice(0, 80), expiresInMinutes: 30 }),
     cache: "no-store"
   });
-  const payload = await response.json().catch(() => ({})) as { order?: { id?: string; orderRef?: string; checkoutUrl?: string; expiresAt?: string }; error?: string };
-  if (!response.ok || !payload.order?.id || !payload.order.checkoutUrl || !payload.order.orderRef) {
-    throw new Error(payload.error || "Could not create your payment order. Please try again.");
-  }
+  const payload = await response.json().catch(() => ({})) as { order?: { id?: string; orderRef?: string; checkoutUrl?: string }; error?: string };
+  if (!response.ok || !payload.order?.id || !payload.order.orderRef || !payload.order.checkoutUrl) throw new Error(payload.error || "Could not create order.");
   const checkout = new URL(payload.order.checkoutUrl);
-  if (checkout.origin !== base || !checkout.pathname.startsWith("/checkout/")) throw new Error("The payment service returned an invalid checkout link.");
-  return { id: payload.order.id, orderRef: payload.order.orderRef, checkoutUrl: checkout.toString(), expiresAt: payload.order.expiresAt || "" };
+  if (checkout.origin !== base || !checkout.pathname.startsWith("/checkout/")) throw new Error("Invalid checkout URL.");
+  const db = getTurso();
+  await db.execute({ sql: `CREATE TABLE IF NOT EXISTS telegram_payment_chats (
+    order_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, order_ref TEXT NOT NULL, created_at TEXT NOT NULL
+  )` });
+  await db.execute({
+    sql: "INSERT OR REPLACE INTO telegram_payment_chats (order_id,chat_id,order_ref,created_at) VALUES (?,?,?,?)",
+    args: [payload.order.id, String(chatId), payload.order.orderRef, new Date().toISOString()]
+  });
+  return { id: payload.order.id, orderRef: payload.order.orderRef, checkoutUrl: checkout.toString() };
 }
 
-async function checkLiveOrder(orderId: string) {
-  const apiKey = process.env.ONE_RUPEE_LIVE_API_KEY;
-  const base = apiBase();
-  if (!apiKey || !base) throw new Error("Payment service is not configured.");
+async function getStatus(orderId: string) {
+  const key = process.env.ONE_RUPEE_LIVE_API_KEY;
+  const base = baseUrl();
+  if (!key || !base) throw new Error("Payment service is not configured.");
   const response = await fetch(`${base}/api/v1/live/orders?id=${encodeURIComponent(orderId)}`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-    cache: "no-store"
+    headers: { Authorization: `Bearer ${key}` }, cache: "no-store"
   });
-  const payload = await response.json().catch(() => ({})) as { order?: { status?: string; verification?: string }; error?: string };
-  if (!response.ok || !payload.order) throw new Error(payload.error || "Could not check this order.");
-  return payload.order;
+  const data = await response.json().catch(() => ({})) as { order?: { status?: string }; error?: string };
+  if (!response.ok || !data.order) throw new Error(data.error || "Status unavailable.");
+  return String(data.order.status || "pending").toLowerCase();
 }
 
 export async function POST(request: Request) {
-  const expected = process.env.TELEGRAM_WEBHOOK_SECRET;
-  const received = request.headers.get("x-telegram-bot-api-secret-token") || "";
-  if (!expected || expected.length < 32 || received !== expected) {
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET || "";
+  if (secret.length < 32 || request.headers.get("x-telegram-bot-api-secret-token") !== secret) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
   try {
-    const update = await request.json() as TelegramUpdate;
-
+    const update = await request.json() as Update;
     if (update.message?.text) {
-      const message = update.message;
-      const chatId = message.chat.id;
-      const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
-
+      const chatId = update.message.chat.id;
+      const command = update.message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
       if (command === "/start" || command === "/help") {
-        await sendMessage(chatId,
-          "👋 <b>Welcome to the ₹1 UPI Payment Bot</b>\n\nUse /pay to create a fresh ₹1 checkout link. You can complete payment in your UPI app.\n\nUse /help to see these instructions."
-        );
+        await say(chatId, "<b>₹1 UPI Bot</b>\n/pay — create payment");
       } else if (command === "/pay") {
-        await sendMessage(chatId, "Creating your ₹1 order securely…");
         try {
-          const order = await createLiveOrder(message.from?.first_name || "Telegram customer");
-          await sendMessage(chatId,
-            `<b>Your ₹1 payment order is ready</b>\n\nOrder: <code>${order.orderRef}</code>\nAmount: <b>₹1.00</b>\n\nOpen the secure checkout below to continue. The order expires in 30 minutes.`,
-            { inline_keyboard: [[{ text: "Pay ₹1.00", url: order.checkoutUrl }], [{ text: "Check payment status", callback_data: `status:${order.id}` }]] }
-          );
+          const order = await createOrder(chatId, update.message.from?.first_name || "Telegram user");
+          await say(chatId, `<b>Pay ₹1</b>\nOrder: <code>${order.orderRef}</code>`, {
+            inline_keyboard: [[{ text: "Pay ₹1", url: order.checkoutUrl }], [{ text: "Check status", callback_data: `status:${order.id}` }]]
+          });
         } catch (error) {
-          await sendMessage(chatId, error instanceof Error ? error.message : "Could not create an order. Please try again later.");
+          await say(chatId, error instanceof Error ? error.message : "Order failed.");
         }
       } else {
-        await sendMessage(chatId, "Send /pay to create a ₹1 checkout, or /help for instructions.");
+        await say(chatId, "Use /pay");
       }
     }
-
     if (update.callback_query) {
       const callback = update.callback_query;
       const chatId = callback.message?.chat.id;
       const match = (callback.data || "").match(/^status:([0-9a-f-]{36})$/i);
-      await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Checking order…" });
+      await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "Checking…" });
       if (chatId && match) {
-        try {
-          const order = await checkLiveOrder(match[1]);
-          const status = String(order.status || "pending").toLowerCase();
-          const text = status === "paid"
-            ? "Payment status: <b>PAID (notification matched)</b>\n\nThis status reflects the gateway's notification reconciliation. It is not independent bank verification."
-            : status === "failed" || status === "expired" || status === "cancelled"
-              ? `Payment status: <b>${status.toUpperCase()}</b>\n\nCreate a new order with /pay if needed.`
-              : "Payment status: <b>PENDING</b>\n\nIf you have completed the UPI payment, allow time for the configured notification reconciliation.";
-          await sendMessage(chatId, text);
-        } catch (error) {
-          await sendMessage(chatId, error instanceof Error ? error.message : "Could not check payment status.");
+        const row = await getTurso().execute({ sql: "SELECT chat_id FROM telegram_payment_chats WHERE order_id=? LIMIT 1", args: [match[1]] });
+        if (!row.rows[0] || String(row.rows[0].chat_id) !== String(chatId)) {
+          await say(chatId, "Order not found.");
+        } else {
+          try {
+            const status = await getStatus(match[1]);
+            await say(chatId, status === "paid"
+              ? "Payment update: <b>notification matched</b>. Not bank-verified."
+              : `Payment status: <b>${status.toUpperCase()}</b>`);
+          } catch {
+            await say(chatId, "Status unavailable. Try again.");
+          }
         }
       }
     }
-
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("Telegram webhook handling failed:", error);
-    // Return 200 to prevent Telegram retry storms for malformed or transient updates.
+    console.error("Telegram bot update failed:", error);
     return NextResponse.json({ ok: true });
   }
 }
