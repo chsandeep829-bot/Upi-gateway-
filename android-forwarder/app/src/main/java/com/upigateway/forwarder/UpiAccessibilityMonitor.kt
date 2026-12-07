@@ -129,6 +129,8 @@ class UpiAccessibilityMonitor : AccessibilityService() {
                 .replace(Regex("/api/macrodroid/events/?$"), "/api/macrodroid/events")
             val result = GatewayForwarder.postDetailed(archiveUrl, token, payload)
             if (result.ok) {
+                getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
+                    .remove("pending_order_id").apply()
                 ForwarderLog.add(this, "forwarded", provider,
                     "HTTP " + result.statusCode + ": " + result.response)
             } else {
@@ -216,18 +218,18 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val s = raw.trim()
         if (s.length !in 2..300) return false
         if (Regex("\\b(otp|one[- ]time password|password|passcode|upi pin|enter pin|cvv|security code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)) return false
-        return Regex("\\b(utr|rrn|reference|transaction|txn|amount|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|today|yesterday|mins? ago|minutes? ago|just now|to|from)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+        return Regex("\\b(utr|rrn|reference|order|transaction|txn|amount|bank|vpa|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|today|yesterday|mins? ago|minutes? ago|just now|to|from)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
     }
 
     private fun isFieldLabel(value: String): Boolean =
-        Regex("\\b(utr|rrn|reference|transaction\\s*(id|no|number)|txn\\s*(id|no|number)|amount|date|time|status|paid to|received from|sent to|credited from)\\b", RegexOption.IGNORE_CASE)
+        Regex("\\b(utr|rrn|reference|order\\s*(id|no|number|ref)|merchant\\s*order\\s*id|transaction\\s*(id|no|number)|txn\\s*(id|no|number)|amount|date|time|status|paid to|received from|sent to|credited from)\\b", RegexOption.IGNORE_CASE)
             .containsMatchIn(value)
 
     private fun isLikelyFieldValue(value: String): Boolean {
         val s = value.trim()
         if (s.length !in 2..80) return false
         if (Regex("\\b(otp|password|passcode|upi pin|cvv|security code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)) return false
-        return Regex("^(?:[A-Z0-9-]{8,30}|[0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4}|[0-9]{1,2}:[0-9]{2}(?:\\s*[ap]m)?|₹\\s*[0-9,]+(?:\\.[0-9]{1,2})?)$", RegexOption.IGNORE_CASE)
+        return Regex("^(?:[A-Z0-9-]{8,40}|[A-Z0-9._-]{2,80}@[A-Z0-9.-]{2,80}|[0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4}|[0-9]{1,2}:[0-9]{2}(?:\\s*[ap]m)?|₹\\s*[0-9,]+(?:\\.[0-9]{1,2})?)$", RegexOption.IGNORE_CASE)
             .matches(s)
     }
 
