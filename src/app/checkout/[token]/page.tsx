@@ -95,6 +95,7 @@ export default async function CheckoutPage({
         orderRef={orderRef}
         token={token}
         isPremium={String(link.description || "").startsWith("PREMIUM_SUBSCRIPTION|")}
+        googlePayMcc={process.env.GOOGLE_PAY_MCC || ""}
       />
     </main>
   );
