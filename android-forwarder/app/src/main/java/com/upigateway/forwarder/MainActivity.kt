@@ -346,7 +346,7 @@ class MainActivity : Activity() {
     }
 
     private fun testPayload() = JSONObject()
-        .put("source", "google_pay")
+        .put("source", "test")
         .put("app", "UPI Transaction Forwarder")
         .put("sender", packageName)
         .put("title", "Connection test")
