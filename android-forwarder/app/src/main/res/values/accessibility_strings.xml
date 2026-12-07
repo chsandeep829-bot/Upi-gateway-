@@ -1,0 +1,3 @@
+<resources>
+ <string name="accessibility_service_description">With your permission, UPI Gateway Companion reads visible transaction-history and payment-detail text only in the UPI apps you selected. It does not read password fields, OTPs or UPI PINs, and does not press payment controls.</string>
+</resources>
