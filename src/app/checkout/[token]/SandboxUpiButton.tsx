@@ -158,20 +158,41 @@ export default function SandboxUpiButton({
       return;
     }
     setUtrSubmitting(true);
-    setUtrMessage("");
+    setUtrMessage("Checking payment, please wait…");
+    const deadline = Date.now() + 2 * 60 * 1000;
     try {
-      const response = await fetch(verifyUtrUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ utr: value }),
-        cache: "no-store"
-      });
-      const data = await response.json() as { verified?: boolean; message?: string };
-      if (!response.ok) throw new Error(data.message || "Could not verify this UTR. Try again.");
-      setUtrMessage(data.message || (data.verified ? "Payment verified." : "Payment not found yet."));
-      if (data.verified) await refreshStatus();
-    } catch (error) {
-      setUtrMessage(error instanceof Error ? error.message : "Could not verify this UTR. Try again.");
+      while (Date.now() < deadline) {
+        try {
+          const response = await fetch(verifyUtrUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ utr: value }),
+            cache: "no-store"
+          });
+          const data = await response.json().catch(() => ({})) as { verified?: boolean; status?: string };
+          if (response.ok && data.verified && data.status === "paid") {
+            setStatus("paid");
+            setUtrMessage("Payment successful.");
+            await refreshStatus();
+            return;
+          }
+        } catch {
+          // Temporary network/device delays are retried automatically.
+        }
+        await refreshStatus();
+        if (Date.now() >= deadline) break;
+        await new Promise(resolve => window.setTimeout(resolve, 5000));
+      }
+      const finalResponse = await fetch(statusUrl, { cache: "no-store" }).catch(() => null);
+      if (finalResponse?.ok) {
+        const finalData = await finalResponse.json().catch(() => ({})) as { status?: PaymentStatus };
+        if (finalData.status === "paid") {
+          setStatus("paid");
+          setUtrMessage("Payment successful.");
+          return;
+        }
+      }
+      setUtrMessage("Payment not completed. Please check the UTR you entered.");
     } finally {
       setUtrSubmitting(false);
     }
@@ -196,7 +217,7 @@ export default function SandboxUpiButton({
         disabled={utrSubmitting || status !== "pending"}
       />
       <button type="button" onClick={() => void submitUtr()} disabled={utrSubmitting || status !== "pending" || utr.trim().length < 8}>
-        {utrSubmitting ? "Checking…" : "Verify payment"}
+        {utrSubmitting ? "Checking payment…" : "Verify payment"}
       </button>
       {utrMessage && <small role="status">{utrMessage}</small>}
       <small>We compare your UTR with a successful PhonePe transaction captured by the merchant's connected device and check the exact order amount. Do not enter your UPI PIN or OTP here.</small>
