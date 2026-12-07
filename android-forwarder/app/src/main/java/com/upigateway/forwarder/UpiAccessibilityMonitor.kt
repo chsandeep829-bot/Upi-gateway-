@@ -21,7 +21,10 @@ class UpiAccessibilityMonitor : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+            event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED) return
         val pkg = event.packageName?.toString() ?: return
         val config = SecureConfig.load(this)
         if (!config.optBoolean("connected", false)) return
@@ -49,8 +52,27 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val pendingRecentContext = amountMatchesPending &&
             Regex("""\\b(today|just now|\\d{1,2}\\s*(?:min|mins|minute|minutes)\\s*ago)\\b""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(screenText)
-        if (!looksLikeTransactionScreen(screenText) ||
-            (!isRecentTransaction(screenText) && !(utr.isNotBlank() && amountMatchesPending) && !pendingRecentContext)) return
+        // The review is armed by an incoming-credit notification. Provider detail pages
+        // often omit "today/just now", so do not require a recent-date marker here.
+        val extractedAmount = extractAmount(screenText)
+        val amountMatches = pendingAmount.isNotBlank() && amountsEqual(extractedAmount, pendingAmount)
+        val incomingContext = Regex(
+            """\b(received|credited|money received|payment received|received from|credited from|incoming)\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(screenText)
+        val detailContext = Regex(
+            """\b(transaction details|payment details|successful|completed|success|credited|received)\b""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(screenText)
+        if (!looksLikeTransactionScreen(screenText)) {
+            logScanOnce(pkg, "Visible screen is not recognised as transaction details: " + screenText.take(180))
+            return
+        }
+        if (utr.isNotBlank() && extractedAmount.isNotBlank() &&
+            !(incomingContext || amountMatches || detailContext)) {
+            logScanOnce(pkg, "Reference and amount found, but incoming/success context was not clear.")
+            return
+        }
 
         if (utr.isBlank()) {
             val prefs = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
@@ -76,7 +98,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         if (token.length !in 40..200 || !endpoint.startsWith("https://")) return
 
         val provider = appLabel(pkg)
-        val amount = extractAmount(screenText)
+        val amount = extractedAmount
         val date = extractDate(screenText)
         val time = extractTime(screenText)
         val status = extractStatus(screenText)
@@ -214,6 +236,23 @@ class UpiAccessibilityMonitor : AccessibilityService() {
 
 
 
+    private fun amountsEqual(first: String, second: String): Boolean {
+        fun normalize(value: String): String {
+            val number = value.replace(",", "").trim().toBigDecimalOrNull() ?: return ""
+            return number.stripTrailingZeros().toPlainString()
+        }
+        val a = normalize(first)
+        val b = normalize(second)
+        return a.isNotBlank() && a == b
+    }
+
+    private fun logScanOnce(pkg: String, message: String) {
+        val fingerprint = "$pkg|$message"
+        if (fingerprint == lastFingerprint) return
+        lastFingerprint = fingerprint
+        ForwarderLog.add(this, "received", appLabel(pkg), message.take(260))
+    }
+
     private fun containsPendingAmount(screenText: String, amount: String): Boolean {
         val normalized = amount.replace(",", "")
         if (normalized.isBlank()) return false
@@ -289,9 +328,17 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         return hasHistoryContext && (hasAmount || hasReference)
     }
 
-    private fun extractUtr(s: String): String =
-        Regex("\\b(?:UTR|RRN|UPI\\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\\s*(?:ID|REF)|TXN\\s*(?:ID|REF))\\s*[:#-]?\\s*([A-Z0-9-]{8,30})\\b", RegexOption.IGNORE_CASE)
-            .find(s)?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+    private fun extractUtr(s: String): String {
+        val patterns = listOf(
+            Regex("""\b(?:UTR(?:\s*(?:NO|NUMBER))?|RRN(?:\s*(?:NO|NUMBER))?|UPI\s*REF(?:ERENCE)?(?:\s*(?:NO|NUMBER))?|UPI\s*TXN(?:\s*(?:ID|NO|NUMBER))?|BANK\s*REF(?:ERENCE)?(?:\s*(?:NO|NUMBER))?|REFERENCE\s*(?:NO|NUMBER|ID))\s*[:#.-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE),
+            Regex("""\b(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?|NO|NUMBER)|TXN\s*(?:ID|REF(?:ERENCE)?|NO|NUMBER))\s*[:#.-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE)
+        )
+        for (pattern in patterns) {
+            val value = pattern.find(s)?.groupValues?.get(1)
+            if (!value.isNullOrBlank()) return value.uppercase(Locale.ROOT)
+        }
+        return ""
+    }
 
 
     private fun extractOrderId(s: String): String =
