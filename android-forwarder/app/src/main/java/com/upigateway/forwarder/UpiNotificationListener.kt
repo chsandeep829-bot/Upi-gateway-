@@ -32,13 +32,6 @@ class UpiNotificationListener:NotificationListenerService() {
    "in.org.npci.upiapp"->"BHIM"
    else->sbn.packageName
   }
-  val digest=MessageDigest.getInstance("SHA-256").digest((sbn.packageName+"|"+postedAt+"|"+message).toByteArray())
-   .joinToString(""){"%02x".format(it)}
-  val prefs=getSharedPreferences("upi_forwarder_dedupe",MODE_PRIVATE)
-  val seen=prefs.getStringSet("sent_hashes",emptySet())?.toMutableSet() ?: mutableSetOf()
-  if(digest in seen) return
-  seen.add(digest)
-  prefs.edit().putStringSet("sent_hashes",seen.toList().takeLast(300).toSet()).apply()
   val payload=JSONObject()
    .put("source","google_pay")
    .put("app",provider)
@@ -46,8 +39,21 @@ class UpiNotificationListener:NotificationListenerService() {
    .put("title",title.take(180))
    .put("message",message.take(1200))
    .put("received_at",Instant.ofEpochMilli(postedAt).toString())
+
+  val digest=MessageDigest.getInstance("SHA-256").digest((sbn.packageName+"|"+postedAt+"|"+message).toByteArray())
+   .joinToString(""){"%02x".format(it)}
+  val prefs=getSharedPreferences("upi_forwarder_dedupe",MODE_PRIVATE)
+  val seen=prefs.getStringSet("sent_hashes",emptySet())?.toMutableSet() ?: mutableSetOf()
+  if(digest in seen) return
+  seen.add(digest)
+  prefs.edit().putStringSet("sent_hashes",seen.toList().takeLast(300).toSet()).apply()
+
+  // Only incoming-credit events reach the existing order reconciliation endpoint.
+  // Other UPI notifications are archived separately and cannot change payment status.
+  val incoming=Regex("\\b(received|credited|you got|money received|payment received|upi credit)\\b",RegexOption.IGNORE_CASE).containsMatchIn(message)
+  val target=if(incoming) endpoint else endpoint.replace("/api/macrodroid/notification","/api/macrodroid/events")
   executor.execute {
-   val ok=GatewayForwarder.post(endpoint,deviceToken,payload)
+   val ok=GatewayForwarder.post(target,deviceToken,payload)
    if(!ok) {
     val current=prefs.getStringSet("sent_hashes",emptySet())?.toMutableSet() ?: mutableSetOf()
     current.remove(digest); prefs.edit().putStringSet("sent_hashes",current).apply()
