@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     if (payeeName.length < 2) return NextResponse.json({ error: "Enter the recipient name shown in your UPI app." }, { status: 400 });
     const slug = randomBytes(12).toString("base64url");
     const id = randomUUID();
+    await getTurso().execute({ sql: "UPDATE contribution_campaigns SET active=0 WHERE merchant_uid=?", args: [admin.uid] });
     await getTurso().execute({
       sql: "INSERT INTO contribution_campaigns (id, merchant_uid, public_slug, title, upi_id, payee_name) VALUES (?, ?, ?, ?, ?, ?)",
       args: [id, admin.uid, slug, title, upiId, payeeName]
