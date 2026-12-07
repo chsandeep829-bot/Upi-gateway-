@@ -56,8 +56,10 @@ class UpiNotificationListener:NotificationListenerService() {
   }
  }
  private fun isOtp(s:String)=Regex("\\b(otp|one[- ]time password|verification code|security code|login code|passcode)\\b",RegexOption.IGNORE_CASE).containsMatchIn(s)
- private fun isIncomingCredit(s:String) {
-  // placeholder
+ private fun isIncomingCredit(s:String):Boolean {
+  val incoming=Regex("\\b(received|credited|you got|money received|payment received|upi credit)\\b",RegexOption.IGNORE_CASE)
+  val amount=Regex("(₹|rs\\.?|inr)\\s*[0-9,]+(?:\\.[0-9]{1,2})?",RegexOption.IGNORE_CASE)
+  return incoming.containsMatchIn(s) && amount.containsMatchIn(s)
  }
  override fun onDestroy(){executor.shutdown();super.onDestroy()}
 }
