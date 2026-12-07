@@ -123,17 +123,32 @@ export default function AdminContributions() {
         <div style={{flex:"1 1 220px",minWidth:0}}><strong>{c.title}</strong><p className="admin-footnote">{c.upi_id} · {c.payee_name}</p><p className="admin-footnote">Contribution reference: MBG-SUPPORT</p><a href={c.url} target="_blank" rel="noreferrer" style={{color:"#9fc3ff",overflowWrap:"anywhere"}}>{c.url}</a><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="admin-control-button" type="button" onClick={()=>{void navigator.clipboard.writeText(c.url);setNotice("Contribution link copied.");}}><Copy size={14}/> Copy link</button><a className="admin-control-button" href={c.url} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open page</a></div></div>
       </div>;
     })}
+    <style>{`
+      .contribution-export{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0 16px}
+      .contribution-export .admin-control-button{flex:1 1 190px;white-space:normal;min-height:46px}
+      .contribution-mobile-list{display:none}
+      .contribution-mobile-card{padding:13px;border:1px solid #293b56;border-radius:12px;background:#101b2d;margin:9px 0}
+      .contribution-mobile-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+      .contribution-mobile-name{font-weight:700;overflow-wrap:anywhere}
+      .contribution-mobile-amount{font-weight:800;color:#b9d4ff;white-space:nowrap}
+      .contribution-mobile-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;color:#9aacc6;font-size:11px}
+      .contribution-mobile-meta span{overflow-wrap:anywhere}
+      @media(max-width:600px){.contribution-export{display:grid;grid-template-columns:1fr}.contribution-export .admin-control-button{width:100%;justify-content:center}.contribution-desktop-table{display:none}.contribution-mobile-list{display:block}}
+    `}</style>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",margin:"24px 0 10px"}}>
-      <div><h3 style={{fontSize:15,margin:0}}>Daily contribution register</h3><p className="admin-footnote" style={{margin:"5px 0 0"}}>{dailyContributions.length} payments · Total ₹{(dailyTotal / 100).toFixed(2)}</p></div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-        <select aria-label="Filter contributions by date" value={selectedDay} onChange={e=>setSelectedDay(e.target.value)} className="admin-control-button" style={{maxWidth:220}}>
-          <option value="all">All days</option>
-          {days.map(day=><option key={day} value={day}>{dayLabel(day)}</option>)}
-        </select>
-        <button className="admin-control-button" type="button" disabled={!dailyContributions.length} onClick={()=>downloadCsv(dailyContributions, selectedDay === "all" ? "all-contributions.csv" : "contributions-" + selectedDay + ".csv")}><Download size={14}/>{selectedDay === "all" ? "Download selected list" : "Download selected day"}</button>
-        <button className="admin-control-button" type="button" disabled={!contributions.length} onClick={()=>downloadCsv(contributions, "all-contributions.csv")}><Download size={14}/>Download all Excel-compatible data</button>
-      </div>
+      <div><h3 style={{fontSize:15,margin:0}}>Contribution history</h3><p className="admin-footnote" style={{margin:"5px 0 0"}}>{dailyContributions.length} payments · Total ₹{(dailyTotal / 100).toFixed(2)}</p></div>
+      <select aria-label="Filter contributions by date" value={selectedDay} onChange={e=>setSelectedDay(e.target.value)} className="admin-control-button" style={{maxWidth:220,width:"100%"}}>
+        <option value="all">All days</option>
+        {days.map(day=><option key={day} value={day}>{dayLabel(day)}</option>)}
+      </select>
     </div>
-    {dailyContributions.length === 0 ? <p className="admin-empty">{loading ? "Loading contributions…" : "No contribution notifications recorded for this date yet."}</p> : <div className="admin-table-wrap"><table className="admin-table" style={{minWidth:650}}><thead><tr><th>S.No</th><th>Payer name</th><th>Amount</th><th>Campaign</th><th>Transaction ref</th><th>Received</th></tr></thead><tbody>{[...dailyContributions].sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((c,index,items)=>{const serial=items.slice(0,index+1).filter(item=>localDateKey(item.created_at)===localDateKey(c.created_at)).length;return <tr key={c.id}><td>{serial}</td><td><strong>{c.contributor_name || "Unknown payer"}</strong></td><td>₹{c.amount}</td><td>{c.title}</td><td>{c.transaction_ref || "Not supplied"}</td><td>{new Date(c.created_at).toLocaleString()}</td></tr>})}</tbody></table></div>}
+    <div className="contribution-export">
+      <button className="admin-control-button" type="button" disabled={!dailyContributions.length} onClick={()=>downloadCsv(dailyContributions, selectedDay === "all" ? "all-contributions.csv" : "contributions-" + selectedDay + ".csv")}><Download size={15}/>{selectedDay === "all" ? "Download selected list (CSV)" : "Download this day (CSV)"}</button>
+      <button className="admin-control-button" type="button" disabled={!contributions.length} onClick={()=>downloadCsv(contributions, "all-contributions.csv")}><Download size={15}/>Download all contributions (CSV for Excel)</button>
+    </div>
+    {dailyContributions.length === 0 ? <p className="admin-empty">{loading ? "Loading contributions…" : "No contribution notifications recorded for this date yet."}</p> : <>
+      <div className="admin-table-wrap contribution-desktop-table"><table className="admin-table" style={{minWidth:650}}><thead><tr><th>S.No</th><th>Payer name</th><th>Amount</th><th>Campaign</th><th>Transaction ref</th><th>Received</th></tr></thead><tbody>{[...dailyContributions].sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((c,index,items)=>{const serial=items.slice(0,index+1).filter(item=>localDateKey(item.created_at)===localDateKey(c.created_at)).length;return <tr key={c.id}><td>{serial}</td><td><strong>{c.contributor_name || "Unknown payer"}</strong></td><td>₹{c.amount}</td><td>{c.title}</td><td>{c.transaction_ref || "Not supplied"}</td><td>{new Date(c.created_at).toLocaleString()}</td></tr>})}</tbody></table></div>
+      <div className="contribution-mobile-list">{[...dailyContributions].sort((a,b)=>a.created_at.localeCompare(b.created_at)).map((c,index,items)=>{const serial=items.slice(0,index+1).filter(item=>localDateKey(item.created_at)===localDateKey(c.created_at)).length;return <article className="contribution-mobile-card" key={c.id}><div className="contribution-mobile-top"><div><div className="admin-footnote">Payment #{serial}</div><div className="contribution-mobile-name">{c.contributor_name || "Unknown payer"}</div></div><div className="contribution-mobile-amount">₹{c.amount}</div></div><div className="contribution-mobile-meta"><span>Campaign<br/><strong>{c.title}</strong></span><span>Received<br/><strong>{new Date(c.created_at).toLocaleString()}</strong></span><span>Transaction ref<br/><strong>{c.transaction_ref || "Not supplied"}</strong></span></div></article>})}</div>
+    </>}
   </section>;
 }
