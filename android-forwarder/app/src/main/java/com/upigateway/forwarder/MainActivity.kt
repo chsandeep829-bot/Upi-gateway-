@@ -73,8 +73,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
         }
-        brand.addView(label("UPI GATEWAY", 19f, white, true))
-        brand.addView(label("COMPANION  •  ANDROID", 10f, muted, true).apply {
+        brand.addView(label("UPI TRANSACTION FORWARDER", 15f, white, true))
+        brand.addView(label("ANDROID APP  •  SECURE FORWARDING", 9f, muted, true).apply {
             letterSpacing = 0.12f
             setPadding(0, dp(4), 0, 0)
         })
