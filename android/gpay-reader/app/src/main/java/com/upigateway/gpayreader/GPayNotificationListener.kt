@@ -11,8 +11,6 @@ import java.util.concurrent.Executors
 
 class GPayNotificationListener : NotificationListenerService() {
     private val executor = Executors.newSingleThreadExecutor()
-    private val gpayPackage = "com.google.android.apps.nbu.paisa.user"
-
     private fun saveDiagnostic(key: String, value: String) {
         getSharedPreferences("gpay_reader", MODE_PRIVATE).edit().putString(key, value).apply()
     }
@@ -48,7 +46,7 @@ class GPayNotificationListener : NotificationListenerService() {
         prefs.edit()
             .putString("last_upi_notification_at", now)
             .putString("last_upi_notification_title", title.take(100))
-            .putInt("upi_notification_count", prefs.getInt("gpay_notification_count", 0) + 1)
+            .putInt("upi_notification_count", prefs.getInt("upi_notification_count", 0) + 1)
             .apply()
 
         if (!endpoint.startsWith("https://") || token.length < 40) {
@@ -59,7 +57,7 @@ class GPayNotificationListener : NotificationListenerService() {
             saveDiagnostic("last_forward_result", "Notification had no readable title or text")
             return
         }
-        val combinedText = "$title\\n$message"
+        val combinedText = "$title\n$message"
         val hasGatewayOrder = Regex("MBG[-_\\s]*[A-Z0-9]{6,}", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
         val hasInrAmount = Regex("(₹|INR\\s*|Rs\\.?\\s*)[\\d,]+(?:\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
         if (!hasGatewayOrder || !hasInrAmount) return
