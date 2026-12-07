@@ -14,6 +14,12 @@ function looksLikeOtp(text: string): boolean {
 function normalizeOrderRef(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
+function extractPayerName(text: string): string {
+  const paidYou = text.match(/(?:^|\n)\s*([A-Za-z][A-Za-z .'-]{1,78}?)\s+paid\s+you\b/i)?.[1];
+  if (paidYou) return safeText(paidYou.replace(/[.,:;]+$/, ""), 100);
+  const fromName = text.match(/\bfrom\s+([A-Za-z][A-Za-z .'-]{1,78})/i)?.[1];
+  return fromName ? safeText(fromName.replace(/[.,:;]+$/, ""), 100) : "";
+}
 function parsePayment(text: string, structured: Record<string, unknown> = {}) {
   const ref = text.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i)?.[0]
     || safeText(structured.order_id ?? structured.order_ref, 80);
@@ -148,7 +154,7 @@ export async function POST(request: Request) {
         });
         const campaign = activeCampaign.rows[0];
         if (campaign) {
-          const nameFromText = message.match(/from\s+([A-Za-z ]{2,50})/i)?.[1] || "";
+          const nameFromText = extractPayerName(message);
           const suppliedName = safeText(
             notificationDetails.payer_name ?? notificationDetails.sender_name ??
             notificationDetails.from_name ?? notificationDetails.payer ?? nameFromText,
