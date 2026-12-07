@@ -25,6 +25,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val config = SecureConfig.load(this)
         val providers = config.optJSONArray("providers") ?: return
         if ((0 until providers.length()).none { providers.optString(it) == pkg }) return
+        tryOpenHistoryTab(pkg)
         val now = SystemClock.elapsedRealtime()
         if (now - lastScanAt < 1200L) return
         lastScanAt = now
@@ -60,6 +61,50 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         worker.execute {
             GatewayForwarder.post(endpoint.replace("/api/macrodroid/notification", "/api/macrodroid/events"), token, payload)
         }
+    }
+
+    private fun tryOpenHistoryTab(pkg: String) {
+        val prefs = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
+        if (prefs.getString("pending_package", null) != pkg) return
+        val requestedAt = prefs.getLong("requested_at", 0L)
+        if (requestedAt <= 0L || System.currentTimeMillis() - requestedAt > 30_000L) {
+            prefs.edit().remove("pending_package").remove("requested_at").apply()
+            return
+        }
+        val root = rootInActiveWindow ?: return
+        if (clickHistoryControl(root, 0)) {
+            prefs.edit().remove("pending_package").remove("requested_at").apply()
+        }
+    }
+
+    private fun clickHistoryControl(node: AccessibilityNodeInfo, depth: Int): Boolean {
+        if (depth > 12) return false
+        val text = node.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val description = node.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val exactLabels = setOf("history", "transactions", "transaction history", "passbook", "payment history")
+        if (text in exactLabels || description in exactLabels) {
+            if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            var parent = node.parent
+            repeat(3) {
+                if (parent != null) {
+                    val current = parent
+                    if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        current.recycle()
+                        return true
+                    }
+                    parent = current.parent
+                    current.recycle()
+                }
+            }
+            parent?.recycle()
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val clicked = clickHistoryControl(child, depth + 1)
+            child.recycle()
+            if (clicked) return true
+        }
+        return false
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int) {
