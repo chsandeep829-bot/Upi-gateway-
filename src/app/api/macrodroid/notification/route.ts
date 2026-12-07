@@ -21,8 +21,10 @@ function extractPayerName(text: string): string {
   return fromName ? safeText(fromName.replace(/[.,:;]+$/, ""), 100) : "";
 }
 function parsePayment(text: string, structured: Record<string, unknown> = {}) {
-  const ref = text.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i)?.[0]
-    || safeText(structured.order_id ?? structured.order_ref, 80);
+  // MBG-SUPPORT is a shared campaign reference, never a unique payment order ID.
+  const notificationOrderRef = text.match(/\bMBG[-_\s]*(?!SUPPORT\b)[A-Z0-9]{6,}\b/i)?.[0] || "";
+  const structuredOrderRef = safeText(structured.order_id ?? structured.order_ref, 80);
+  const ref = notificationOrderRef || (/^MBG[-_\s]*SUPPORT$/i.test(structuredOrderRef) ? "" : structuredOrderRef);
   // Prefer the amount immediately following GPay's "Paid you" title.
   const paidYouText = text.match(/\bpaid\s+you\b([\s\S]{0,240})/i)?.[1] || "";
   const amountText = paidYouText.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1]
@@ -147,7 +149,8 @@ export async function POST(request: Request) {
       // Contribution notifications are recorded separately from order matching.
       // This is enabled only for the admin-owned campaign and uses the incoming amount
       // plus notification fingerprint; a payer name is shown only when supplied by Android.
-      if (parsed.incoming && parsed.amountMinor > 0) {
+      const hasContributionReference = /\bMBG[-_\s]*SUPPORT\b/i.test(message);
+      if (parsed.incoming && parsed.amountMinor > 0 && hasContributionReference) {
         const activeCampaign = await db.execute({
           sql: "SELECT id FROM contribution_campaigns WHERE merchant_uid=? AND active=1 ORDER BY created_at DESC LIMIT 1",
           args: [String(connection.merchant_uid)]
