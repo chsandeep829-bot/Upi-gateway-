@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var selectedAppsSummary: TextView
     private val selectedPackages = linkedSetOf<String>()
     private lateinit var status: TextView
+    private lateinit var activitySummary: TextView
 
     private val bg = Color.rgb(7, 12, 22)
     private val surface = Color.rgb(16, 26, 42)
@@ -65,6 +66,20 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(22), dp(20), dp(32))
         }
         scroll.addView(root)
+        var refreshStartY = 0f
+        scroll.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    refreshStartY = event.y
+                    false
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (scroll.scrollY == 0 && event.y - refreshStartY > dp(100)) refreshDashboard()
+                    false
+                }
+                else -> false
+            }
+        }
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -170,9 +185,9 @@ class MainActivity : Activity() {
 
         sectionTitle(root, "MESSAGE ACTIVITY", "Received and forwarded messages")
         val activityCard = card(root)
-        val receivedCount = ForwarderLog.items(this, "received").size
-        val forwardedCount = ForwarderLog.items(this, "forwarded").size
-        activityCard.addView(label("Received: $receivedCount    •    Forwarded: $forwardedCount", 14f, white, true))
+        activitySummary = label("", 14f, white, true)
+        activityCard.addView(activitySummary)
+        refreshActivitySummary()
         actionButton(activityCard, "View received messages", "Messages detected from selected apps", blue) { showActivityLog("received") }
         actionButton(activityCard, "View forwarded messages", "Messages successfully accepted by the gateway", green) { showActivityLog("forwarded") }
         actionButton(activityCard, "View error logs", "Open this only when you want to inspect failures", Color.rgb(239, 68, 68)) { showActivityLog("error") }
@@ -185,7 +200,7 @@ class MainActivity : Activity() {
             12f, muted, false
         ).apply { setPadding(0, dp(7), 0, dp(12)) })
         security.addView(label(
-            "When an incoming payment notification does not contain a UTR, the app posts an Open transaction history action. Tapping it brings the selected UPI app to the foreground; Accessibility then looks for a visible History/Transactions control and, when a recent incoming row uniquely matches the notification amount and date, opens that row to read visible details. Android restricts automatic background app launches, so this review requires your tap. The service never reads hidden screens, OTPs, passwords or UPI PINs, and never initiates or approves payments. Notifications and visible screen text are not independent bank-confirmed settlement proof.",
+            "When an incoming notification lacks a UTR, the app attempts the original notification action automatically. If Android blocks that background launch, a review notification is provided as fallback. Accessibility reads visible transaction-detail text and only navigates to History when the current page is not already a transaction detail page. The service never reads hidden screens, OTPs, passwords or UPI PINs, and never initiates or approves payments. Notifications and visible screen text are not independent bank-confirmed settlement proof.",
             11f, muted, false
         ))
 
@@ -245,7 +260,21 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) refreshStatus()
+        if (::status.isInitialized) refreshDashboard()
+    }
+
+    private fun refreshDashboard() {
+        refreshStatus()
+        if (::selectedAppsSummary.isInitialized) refreshSelectedApps()
+        refreshActivitySummary()
+        toast("Dashboard refreshed")
+    }
+
+    private fun refreshActivitySummary() {
+        if (!::activitySummary.isInitialized) return
+        val receivedCount = ForwarderLog.items(this, "received").size
+        val forwardedCount = ForwarderLog.items(this, "forwarded").size
+        activitySummary.text = "Received: $receivedCount    •    Forwarded: $forwardedCount"
     }
 
     private fun loadInstalledApps() {
