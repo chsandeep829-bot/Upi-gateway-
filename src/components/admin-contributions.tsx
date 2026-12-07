@@ -70,6 +70,6 @@ export default function AdminContributions() {
       </div>;
     })}
     <h3 style={{fontSize:15,margin:"24px 0 10px"}}>Contribution history</h3>
-    {contributions.length === 0 ? <p className="admin-empty">No contribution notifications recorded yet.</p> : <div className="admin-table-wrap"><table className="admin-table" style={{minWidth:600}}><thead><tr><th>Contributor</th><th>Amount</th><th>Campaign</th><th>Transaction ref</th><th>Received</th></tr></thead><tbody>{contributions.map(c=><tr key={c.id}><td><strong>{c.contributor_name}</strong></td><td>₹{c.amount}</td><td>{c.title}</td><td>{c.transaction_ref || "Not supplied"}</td><td>{new Date(c.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>}
+    {contributions.length === 0 ? <p className="admin-empty">No contribution notifications recorded yet.</p> : <div className="admin-table-wrap"><table className="admin-table" style={{minWidth:600}}><thead><tr><th>Contributor</th><th>Amount</th><th>Campaign</th><th>Transaction ref</th><th>Received</th></tr></thead><tbody>{contributions.map(c=><tr key={c.id}><td><strong>Thank you, {c.contributor_name}!</strong></td><td>₹{c.amount}</td><td>{c.title}</td><td>{c.transaction_ref || "Not supplied"}</td><td>{new Date(c.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>}
   </section>;
 }
