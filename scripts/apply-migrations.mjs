@@ -44,7 +44,8 @@ try {
     "0021_macrodroid_device_secrets.sql",
     "0022_macrodroid_forwarded_events.sql",
     "0023_signed_webhook_intake.sql",
-    "0024_merchant_webhook_destinations.sql"
+    "0024_merchant_webhook_destinations.sql",
+    "0025_macrodroid_phonepe_source.sql"
   ];
 
   for (const filename of migrations) {
