@@ -31,7 +31,6 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val providers = config.optJSONArray("providers") ?: return
         if ((0 until providers.length()).none { providers.optString(it) == pkg }) return
 
-        tryOpenHistoryTab(pkg)
         if (!isReviewSessionActive(pkg)) return
 
         val now = SystemClock.elapsedRealtime()
@@ -42,8 +41,11 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val visible = ArrayList<String>()
         collectVisibleText(root, visible, 0)
         val distinctVisible = visible.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (distinctVisible.isEmpty()) return
-        // Keep all visible screen text; narrow filtering dropped numeric UTR values and labels.
+        if (distinctVisible.isEmpty()) {
+            tryOpenHistoryTab(pkg)
+            return
+        }
+        // Preserve every visible label/value from the provider's current screen.
         val screenText = distinctVisible.joinToString(" ").take(5000)
         val pendingAmount = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
             .getString("pending_amount", "").orEmpty()
@@ -65,11 +67,13 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             RegexOption.IGNORE_CASE
         ).containsMatchIn(screenText)
         if (!looksLikeTransactionScreen(screenText)) {
-            logScanOnce(pkg, "Visible screen is not recognised as transaction details: " + screenText.take(180))
+            // Do not navigate away from a transaction detail page that is already open.
+            tryOpenHistoryTab(pkg)
+            logScanOnce(pkg, "Waiting for a readable transaction detail page: " + screenText.take(180))
             return
         }
         if (utr.isNotBlank() && extractedAmount.isNotBlank() &&
-            !(incomingContext || amountMatches || detailContext)) {
+            !(incomingContext || amountMatches)) {
             logScanOnce(pkg, "Reference and amount found, but incoming/success context was not clear.")
             return
         }
@@ -108,7 +112,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
                 .getString("pending_order_id", "").orEmpty()
         }
-        val transactionId = extractTransactionId(screenText)
+        val transactionId = extractTransactionId(screenText).ifBlank { utr }
         val payerVpa = extractVpa(screenText, "from")
         val payeeVpa = extractVpa(screenText, "to")
         val bankName = extractBankName(screenText)
