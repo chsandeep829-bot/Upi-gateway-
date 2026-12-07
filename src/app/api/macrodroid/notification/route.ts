@@ -24,7 +24,8 @@ function parsePayment(text: string) {
   const genericTransactionRef = text.match(/\b(?:GOOGLE\s*PAY\s+)?(?:UPI\s+)?(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?)|TXN\s*(?:ID|REF)|UPI\s*(?:REF(?:ERENCE)?|TXN(?:\s*ID)?))\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
   const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(text);
-  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful };
+  const incoming = /\b(received|credited|money received|payment received|paid to you|has sent you)\b/i.test(text);
+  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful, incoming };
 }
 function addPeriod(from: Date, cycle: string): string {
   const end = new Date(from);
@@ -111,7 +112,7 @@ export async function POST(request: Request) {
       // device reports the exact server-created order reference AND exact amount.
       // Transaction reference is saved when present, but is not required by this rule.
       if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) &&
-          parsed.amountMinor > 0) {
+          parsed.amountMinor > 0 && parsed.incoming) {
         const candidates = await db.execute({
           sql: "SELECT id, order_ref, amount_minor, description, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
           args: [String(connection.merchant_uid)]
