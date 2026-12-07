@@ -67,16 +67,12 @@ export default function SandboxUpiButton({
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
-  const [utr, setUtr] = useState("");
-  const [utrSubmitting, setUtrSubmitting] = useState(false);
-  const [utrMessage, setUtrMessage] = useState("");
   const [googlePayMessage, setGooglePayMessage] = useState("");
   const [googlePayBusy, setGooglePayBusy] = useState(false);
   const [qrDownloadMessage, setQrDownloadMessage] = useState("");
   const query = useMemo(() => upiUri.split("?")[1] || "", [upiUri]);
   const androidChooserUri = useMemo(() => `intent://pay?${query}#Intent;scheme=upi;end`, [query]);
   const statusUrl = `/api/checkout/${encodeURIComponent(token)}/status`;
-  const verifyUtrUrl = `/api/checkout/${encodeURIComponent(token)}/verify-utr`;
   const copy = async (label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -262,7 +258,7 @@ export default function SandboxUpiButton({
       );
       const response = await request.show();
       await response.complete("success");
-      setGooglePayMessage("Google Pay returned a payment response. This does not confirm bank receipt. Enter the UTR below so the gateway can verify the exact payment.");
+      setGooglePayMessage("Google Pay returned a payment response. Keep this page open; the gateway will update automatically when it receives a matching payment notification.");
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
       setGooglePayMessage(name === "AbortError" ? "Payment was cancelled." : "Google Pay could not start. Please use another UPI option below.");
@@ -277,7 +273,7 @@ export default function SandboxUpiButton({
         {googlePayBusy ? "Opening Google Pay…" : "Pay with Google Pay (Web)"}
       </button>
       {googlePayMessage && <small role="status">{googlePayMessage}</small>}
-      <small>For compatible Android Chrome browsers. Payment is not marked complete until the UTR is verified.</small>
+      <small>For compatible Android Chrome browsers. Keep this checkout open while the merchant's connected Google Pay reader checks for the payment notification.</small>
     </section>
   );
 
@@ -316,7 +312,7 @@ export default function SandboxUpiButton({
     </section>
   );
 
-  async function submitUtr() {
+  const statusPanel = () => (
     const value = utr.trim().toUpperCase();
     if (!/^[A-Z0-9]{8,30}$/.test(value)) {
       setUtrMessage("Enter the UTR / RRN exactly as shown in your UPI app.");
@@ -363,7 +359,7 @@ export default function SandboxUpiButton({
     }
   }
 
-  const utrPanel = () => (
+  const statusPanel = () => (
     <section className="pc-utr-panel" aria-live="polite">
       <div className="pc-section-label">ALREADY PAID? VERIFY YOUR PAYMENT</div>
       <p>After paying, open your UPI app's transaction details and enter the UTR / RRN shown for this successful payment.</p>
@@ -392,9 +388,9 @@ export default function SandboxUpiButton({
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "The gateway matched this payment to a successful UPI transaction notification captured by the merchant's connected Android device and checked the exact order reference and amount. This is notification-based matching, not independent bank settlement confirmation." :
+      <p>{status === "paid" ? "Payment confirmation has been received by the gateway." :
         status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
-        "Payment is pending. The gateway will automatically accept this order when the connected Google Pay notification contains the exact MBG order reference, amount and a unique transaction reference."}</p>
+        "Payment is pending. The gateway is checking incoming payment notifications. This page updates automatically when a trusted payment confirmation matches this order and amount."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
       {statusError && <small>{statusError}</small>}
       <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
@@ -445,7 +441,6 @@ export default function SandboxUpiButton({
           </section>
         ) : renderLayout()}
         {status === "pending" && /^\d{4}$/.test(googlePayMcc) && googlePayWebButton}
-        {status === "pending" && utrPanel()}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
         {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
         {statusPanel()}
