@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const admin = await requireAdmin(request);
     const db = getTurso();
     const campaigns = await db.execute({
-      sql: "SELECT id, public_slug, title, upi_id, payee_name, active, created_at FROM contribution_campaigns WHERE merchant_uid=? ORDER BY created_at DESC",
+      sql: "SELECT id, public_slug, title, upi_id, payee_name, active, created_at FROM contribution_campaigns WHERE merchant_uid=? AND active=1 ORDER BY created_at DESC",
       args: [admin.uid]
     });
     const contributions = await db.execute({
