@@ -29,14 +29,10 @@ export default function ConnectMerchant() {
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [website, setWebsite] = useState("");
-  const [businessName, setBusinessName] = useState("");
-  const [contactName, setContactName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [website, setWebsite] = useState("");
   const [upiId, setUpiId] = useState("");
   const [merchantName, setMerchantName] = useState("");
   const [secret, setSecret] = useState("");
-    const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
