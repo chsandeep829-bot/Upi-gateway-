@@ -46,9 +46,13 @@ export default function SandboxUpiButton({
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
+  const [utr, setUtr] = useState("");
+  const [utrSubmitting, setUtrSubmitting] = useState(false);
+  const [utrMessage, setUtrMessage] = useState("");
   const query = useMemo(() => upiUri.split("?")[1] || "", [upiUri]);
   const androidChooserUri = useMemo(() => `intent://pay?${query}#Intent;scheme=upi;end`, [query]);
   const statusUrl = `/api/checkout/${encodeURIComponent(token)}/status`;
+  const verifyUtrUrl = `/api/checkout/${encodeURIComponent(token)}/verify-utr`;
   const copy = async (label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -147,6 +151,58 @@ export default function SandboxUpiButton({
     </section>
   );
 
+  async function submitUtr() {
+    const value = utr.trim().toUpperCase();
+    if (!/^[A-Z0-9]{8,30}$/.test(value)) {
+      setUtrMessage("Enter the UTR / RRN exactly as shown in your UPI app.");
+      return;
+    }
+    setUtrSubmitting(true);
+    setUtrMessage("");
+    try {
+      const response = await fetch(verifyUtrUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ utr: value }),
+        cache: "no-store"
+      });
+      const data = await response.json() as { verified?: boolean; message?: string };
+      if (!response.ok) throw new Error(data.message || "Could not verify this UTR. Try again.");
+      setUtrMessage(data.message || (data.verified ? "Payment verified." : "Payment not found yet."));
+      if (data.verified) await refreshStatus();
+    } catch (error) {
+      setUtrMessage(error instanceof Error ? error.message : "Could not verify this UTR. Try again.");
+    } finally {
+      setUtrSubmitting(false);
+    }
+  }
+
+  const utrPanel = () => (
+    <section className="pc-utr-panel" aria-live="polite">
+      <div className="pc-section-label">ALREADY PAID? VERIFY YOUR PAYMENT</div>
+      <p>After paying, open your UPI app's transaction details and enter the UTR / RRN shown for this successful payment.</p>
+      <label htmlFor="pc-payment-utr">UTR / RRN</label>
+      <input
+        id="pc-payment-utr"
+        type="text"
+        inputMode="text"
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={30}
+        placeholder="Enter UTR / RRN"
+        value={utr}
+        onChange={event => setUtr(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 30))}
+        disabled={utrSubmitting || status !== "pending"}
+      />
+      <button type="button" onClick={() => void submitUtr()} disabled={utrSubmitting || status !== "pending" || utr.trim().length < 8}>
+        {utrSubmitting ? "Checking…" : "Verify payment"}
+      </button>
+      {utrMessage && <small role="status">{utrMessage}</small>}
+      <small>We compare your UTR with a successful PhonePe transaction captured by the merchant's connected device and check the exact order amount. Do not enter your UPI PIN or OTP here.</small>
+    </section>
+  );
+
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
@@ -202,6 +258,7 @@ export default function SandboxUpiButton({
             {providerTransactionId && <div className="pc-paid-reference"><span>Transaction reference</span><strong>{providerTransactionId}</strong></div>}
           </section>
         ) : renderLayout()}
+        {status === "pending" && utrPanel()}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
         {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
         {statusPanel()}
@@ -255,6 +312,7 @@ const styles = `
 .pc-pay-button span:first-child{font-size:17px}.pc-pay-button span:last-child{font-size:19px}
 .pc-copy-details{padding:14px;border:1px solid var(--line);border-radius:14px;background:#00000018}
 .pc-copy-details .pc-detail{align-items:center}.pc-copy-details button,.pc-status button{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#ffffff12;color:var(--text);font-size:9px;font-weight:800;cursor:pointer}
+.pc-utr-panel{display:flex;flex-direction:column;gap:9px;margin:14px 17px 0;padding:15px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c;color:var(--text)}.pc-utr-panel p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}.pc-utr-panel label{font-size:10px;font-weight:800}.pc-utr-panel input{width:100%;box-sizing:border-box;padding:13px;border:1px solid var(--line);border-radius:10px;background:#00000025;color:var(--text);font-size:15px;letter-spacing:1px}.pc-utr-panel button{min-height:42px;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,var(--accent),var(--accent2));color:#07101c;font-size:11px;font-weight:900;cursor:pointer}.pc-utr-panel button:disabled{opacity:.55;cursor:not-allowed}.pc-utr-panel small{color:var(--muted);font-size:9px;line-height:1.5;overflow-wrap:anywhere}
 .pc-status{margin:14px 17px 0;padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff0c;color:var(--text)}
 .pc-status-title{font-size:11px;font-weight:900}.pc-status p{margin:6px 0;color:var(--muted);font-size:10px;line-height:1.5}.pc-status small{display:block;margin-top:5px;font-size:9px;overflow-wrap:anywhere}.pc-status button{margin-top:9px}
 .pc-status.status-paid{border-color:#20b98188;background:#064e3b55}.pc-status.status-failed{border-color:#ef444488;background:#7f1d1d55}
