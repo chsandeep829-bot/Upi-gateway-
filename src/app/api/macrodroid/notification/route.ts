@@ -15,20 +15,20 @@ function normalizeOrderRef(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 function parsePayment(text: string, structured: Record<string, unknown> = {}) {
-  const ref = text.match(/\\bMBG[-_\\s]*[A-Z0-9]{6,}\\b/i)?.[0]
+  const ref = text.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i)?.[0]
     || safeText(structured.order_id ?? structured.order_ref, 80);
-  const amountText = text.match(/(?:₹|INR\\s*|Rs\\.?\\s*)([\\d,]+(?:\\.\\d{1,2})?)/i)?.[1] || "";
+  const amountText = text.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
   const structuredAmount = typeof structured.amount === "number" || typeof structured.amount === "string"
     ? Number(String(structured.amount).replace(/,/g, "").trim()) : NaN;
   const amount = amountText ? Number(amountText.replace(/,/g, "")) : structuredAmount;
   const amountMinor = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0;
-  const utr = text.match(/\\b(?:UTR|RRN)\\s*[:#-]?\\s*([A-Z0-9]{8,30})\\b/i)?.[1]?.toUpperCase() || "";
-  const phonepeTransactionId = text.match(/\\bPhonePe\\s+Transaction\\s+ID\\s*[:#-]?\\s*([A-Z0-9]{8,40})\\b/i)?.[1]?.toUpperCase() || "";
-  const genericTransactionRef = text.match(/\\b(?:GOOGLE\\s*PAY\\s+)?(?:UPI\\s+)?(?:TRANSACTION\\s*(?:ID|REF(?:ERENCE)?)|TXN\\s*(?:ID|REF)|UPI\\s*(?:REF(?:ERENCE)?|TXN(?:\\s*ID)?))\\s*[:#-]?\\s*([A-Z0-9]{8,40})\\b/i)?.[1]?.toUpperCase() || "";
+  const utr = text.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
+  const phonepeTransactionId = text.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
+  const genericTransactionRef = text.match(/\b(?:GOOGLE\s*PAY\s+)?(?:UPI\s+)?(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?)|TXN\s*(?:ID|REF)|UPI\s*(?:REF(?:ERENCE)?|TXN(?:\s*ID)?))\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const transactionRef = phonepeTransactionId || genericTransactionRef || utr
     || safeText(structured.utr ?? structured.transaction_id, 80);
-  const successful = /\\b(?:transaction|payment)\\s+(?:is\\s+)?successful\\b|\\bpaid successfully\\b/i.test(text);
-  const incoming = /\\b(received|credited|you got|money received|payment received|paid to you|has sent you|upi credit|cashback received)\\b/i.test(text);
+  const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(text);
+  const incoming = /\b(received|credited|you got|money received|payment received|paid\s+you|paid to you|has sent you|upi credit|cashback received)\b/i.test(text);
   return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful, incoming };
 }
 function addPeriod(from: Date, cycle: string): string {
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     const message = safeText([originalNotificationText, screenText].filter(Boolean).join("\n"), 12000);
     const title = safeText(body.title, 180);
     const sender = safeText(body.sender ?? body.address, 120);
-    const packageName = safeText(body.package ?? body.package_name, 180);
+    const packageName = safeText(body.package ?? body.package_name ?? notificationDetails.package_name ?? body.sender, 180);
     if (source === "google_pay" && packageName !== "com.google.android.apps.nbu.paisa.user") {
       return NextResponse.json({ error: "Google Pay events must come from the official Google Pay Android package." }, { status: 403 });
     }
