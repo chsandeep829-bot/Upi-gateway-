@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       throw error;
     }
     await recordAuditEvent(identity.merchantUid,identity.merchantUid,"live_api_order.created",{orderId:id,orderRef,amountMinor,currency});
-    return NextResponse.json({ order: { id,orderRef,amountMinor,currency,status:"pending",checkoutUrl:`${origin(request)}/checkout/${token}`,expiresAt,mode:"live_upi_intent",paymentInitiated:false,verification:"notification_reconciliation_only",merchantAccountId }, idempotentReplay:false }, { status:201, headers: { "Cache-Control":"no-store", "X-RateLimit-Limit":String(rate.limit), "X-RateLimit-Remaining":String(rate.remaining) } });
+    return NextResponse.json({ order: { id,orderRef,amountMinor,currency,status:"pending",checkoutUrl:`${origin(request)}/checkout/${token}?sig=${signCheckoutToken(token)}`,expiresAt,mode:"live_upi_intent",paymentInitiated:false,verification:"notification_reconciliation_only",merchantAccountId }, idempotentReplay:false }, { status:201, headers: { "Cache-Control":"no-store", "X-RateLimit-Limit":String(rate.limit), "X-RateLimit-Remaining":String(rate.remaining) } });
   } catch (error) { return failure(error); }
 }
 
