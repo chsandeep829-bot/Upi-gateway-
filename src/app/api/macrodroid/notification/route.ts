@@ -15,7 +15,7 @@ function normalizeOrderRef(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 function extractPayerName(text: string): string {
-  const paidYou = text.match(/(?:^|\n)\s*([A-Za-z][A-Za-z .'-]{1,78}?)\s+paid\s+you\b/i)?.[1];
+  const paidYou = text.match(/\b([A-Za-z][A-Za-z .'-]{1,78}?)\s+paid\s+you\b/i)?.[1];
   if (paidYou) return safeText(paidYou.replace(/[.,:;]+$/, ""), 100);
   const fromName = text.match(/\bfrom\s+([A-Za-z][A-Za-z .'-]{1,78})/i)?.[1];
   return fromName ? safeText(fromName.replace(/[.,:;]+$/, ""), 100) : "";
@@ -160,7 +160,15 @@ export async function POST(request: Request) {
             notificationDetails.from_name ?? notificationDetails.payer ?? nameFromText,
             100
           );
-          const fingerprint = createHash("sha256").update([title, message, parsed.amountMinor, parsed.transactionRef].join("\\n"), "utf8").digest("hex");
+          // Use the Android event timestamp as part of the dedupe key. Two real
+          // payments can have identical payer/text/amount and no UTR; retries of
+          // the same forwarded event retain the same received_at timestamp.
+          const eventTimestamp = receivedAt
+            || safeText(notificationDetails.captured_at, 80)
+            || safeText(notificationDetails.notification_post_time, 80);
+          const fingerprint = createHash("sha256")
+            .update([title, message, parsed.amountMinor, parsed.transactionRef, eventTimestamp].join("\\n"), "utf8")
+            .digest("hex");
           await db.execute({
             sql: "INSERT OR IGNORE INTO contributions (id,campaign_id,contributor_name,amount_minor,transaction_ref,notification_hash,notification_text) VALUES (?,?,?,?,?,?,?)",
             args: [randomUUID(), String(campaign.id), suppliedName || "Contributor", parsed.amountMinor, parsed.transactionRef || null, fingerprint, message.slice(0, 4000)]
