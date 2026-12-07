@@ -19,10 +19,18 @@ function displayPayerName(row: Record<string, unknown>): string {
   const saved = typeof row.contributor_name === "string" ? row.contributor_name.trim() : "";
   const isPlaceholder = !saved || /^(?:thank\s+you,?\s*)?contributor!?$/i.test(saved) || /^unknown payer$/i.test(saved);
   if (!isPlaceholder) return saved;
-  const note = typeof row.notification_text === "string" ? row.notification_text.replace(/\\n/g, "\n").replace(/\\r/g, "\r") : "";
-  // GPay notifications commonly begin with: "Payer Name paid you ₹…".
-  // Accept the payer at the start of any notification line, not a literal backslash-n.
-  const paidYou = note.match(/(?:^|[\r\n])\s*([A-Za-z][A-Za-z .'-]{1,78}?)\s+paid\s+you\b/i)?.[1];
+
+  let note = typeof row.notification_text === "string" ? row.notification_text : "";
+  // Older forwarder builds sometimes stored the JSON details object as text.
+  if (note.trim().startsWith("{")) {
+    try {
+      const details = JSON.parse(note) as Record<string, unknown>;
+      note = String(details.notification_all_text ?? details.notification_text ?? details.notification_big_text ?? note);
+    } catch { /* Keep the original notification text. */ }
+  }
+  note = note.replace(/\\n/g, "\n").replace(/\\r/g, "\r");
+  // Match the payer phrase wherever it appears in the expanded GPay notification.
+  const paidYou = note.match(/\b([A-Za-z][A-Za-z .'-]{1,78}?)\s+paid\s+you\b/i)?.[1];
   return paidYou?.trim().replace(/[.,:;]+$/, "") || saved || "Unknown payer";
 }
 
