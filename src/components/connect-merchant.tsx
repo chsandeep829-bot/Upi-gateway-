@@ -103,7 +103,7 @@ export default function ConnectMerchant() {
   async function createSecret() {
     setBusy(true); setError(""); setNotice(""); setSecret("");
     try {
-      const result = await api<{ connection: Connection; secret: string; warning: string }>("POST", { deviceLabel: "Android Notification Forwarder" });
+      const result = await api<{ connection: Connection; secret: string; warning: string }>("POST", { deviceLabel: "MacroDroid PhonePe UTR Reader" });
       setConnection(result.connection);
       setSecret(result.secret);
       setNotice(result.warning);
@@ -112,9 +112,9 @@ export default function ConnectMerchant() {
   }
 
   async function revoke() {
-    if (!window.confirm("Revoke this Android device token? Your phone will stop forwarding notifications until you create and add a new token.")) return;
+    if (!window.confirm("Revoke this MacroDroid device token? PhonePe forwarding will stop until you create and add a new token.")) return;
     setBusy(true); setError(""); setNotice(""); setSecret("");
-    try { await api("DELETE"); setConnection(null); setNotice("Android device token revoked."); }
+    try { await api("DELETE"); setConnection(null); setNotice("MacroDroid device token revoked."); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not revoke secret."); }
     finally { setBusy(false); }
   }
@@ -124,7 +124,7 @@ export default function ConnectMerchant() {
   return <section className="profile-page connect-merchant-page">
     <div className="eyebrow">PAYMENT ALERT CONNECTIONS</div>
     <h1>Connect Merchant</h1>
-    <p>Complete the required business, contact and UPI details first. Website and Android notification forwarding are optional.</p>
+    <p>Complete the required business, contact and UPI details first. Website and MacroDroid PhonePe forwarding are optional.</p>
 
     <div className="provider-form-card">
       <div className="asset-heading"><strong><CreditCard size={17}/> 1. Required merchant details</strong><span>{upiConnected && businessName.trim().length >= 2 && contactName.trim().length >= 2 && contactEmail.includes("@") ? "Details ready" : "Complete all required fields"}</span></div>
@@ -152,24 +152,24 @@ export default function ConnectMerchant() {
     </div>
 
     <div className="provider-form-card">
-      <div className="asset-heading"><strong><Smartphone size={17}/> 2. Android Notification Forwarder</strong><span>{deviceOnline ? "Live · Online" : connection ? "Connected · Waiting for device" : "Not connected"}</span></div>
-      <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Private device token</strong><p>Generate a token here, then paste it into your Android Notification Forwarder app. The server stores only a one-way hash and shows the token once. Never share it or include it in screenshots.</p></div></div>
+      <div className="asset-heading"><strong><Smartphone size={17}/> 2. MacroDroid PhonePe connection</strong><span>{deviceOnline ? "Live · Online" : connection ? "Connected · Waiting for device" : "Not connected"}</span></div>
+      <div className="notice credential-safety"><ShieldCheck size={18}/><div><strong>Private MacroDroid device token</strong><p>Generate a token here and add it to the MacroDroid macro as its Bearer token. The server stores only a one-way hash and shows the token once. Never share it or include it in screenshots.</p></div></div>
       {connection ? <>
         <div className="tool-row"><div><strong>{connection.device_label}</strong><p>Secret prefix: <code>{connection.token_prefix}••••••••</code></p><p>Created {new Date(connection.created_at).toLocaleString()}</p></div><span className={deviceOnline ? "provider-connected" : "provider-pending"}><CheckCircle2 size={14}/> {deviceOnline ? "Live" : "Registered"}</span></div>
         <p className="tool-help">Device status: <strong>{deviceOnline ? "Online — request received in the last 60 seconds" : "Offline / waiting — open the Android app and test the connection"}</strong><br/>Last request: {connection.last_seen_at ? new Date(connection.last_seen_at).toLocaleString() : "No request received yet"}<br/>Last event: {connection.last_notification_at ? new Date(connection.last_notification_at).toLocaleString() : "No alert received yet"}<br/>Status refreshes automatically every 5 seconds.</p>
-        <button className="danger-button" type="button" disabled={busy} onClick={revoke}><Trash2 size={15}/> Disconnect Android device</button>
+        <button className="danger-button" type="button" disabled={busy} onClick={revoke}><Trash2 size={15}/> Disconnect MacroDroid</button>
       </> : <>
-        <p className="tool-help">Install the Android Notification Forwarder on the phone that receives your Google Pay or bank-app alerts. Generate a device token below, open the app, paste the token, and tap <strong>Test connection</strong>. Then grant Notification Access in Android settings and select the apps whose alerts you want to forward. The UPI ID above is saved independently.</p>
-        <button className="submit-button" type="button" disabled={busy} onClick={createSecret}><KeyRound size={16}/> {busy ? "Generating…" : "Generate Android app token"}</button>
+        <p className="tool-help">Install <strong>MacroDroid</strong>, import the PhonePe UTR Reader macro, and enable MacroDroid Accessibility and Notification Access permissions. Generate a device token below and paste it into the macro variable <code>phonepe_device_token</code>. The macro listens for PhonePe notifications, opens the notification content, reads visible transaction details through Accessibility, and posts them to this gateway. The UPI ID above is saved independently.</p>
+        <button className="submit-button" type="button" disabled={busy} onClick={createSecret}><KeyRound size={16}/> {busy ? "Generating…" : "Generate MacroDroid token"}</button>
       </>}
-      {secret && <div className="secret-once"><strong><AlertTriangle size={15}/> Copy this secret now — it cannot be displayed again</strong><code>{secret}</code><button type="button" onClick={() => navigator.clipboard.writeText(secret)}><Copy size={14}/> Copy secret</button><div className="tool-help">Open the Android app, paste this token, and use its built-in connection test. The app handles the secure connection automatically.</div></div>}
-      <div className="tool-help"><strong>Android app:</strong> Latest release · Signed APK<br/><a href="https://github.com/chsandeep829-bot/Upi-gateway-/releases/download/Upi/app-release.apk" target="_blank" rel="noreferrer" className="inline-link">Download Android APK</a><br/><span>Or <a href="https://github.com/chsandeep829-bot/Upi-gateway-/releases/latest" target="_blank" rel="noreferrer" className="inline-link">view the latest GitHub Release</a>.</span></div><button className="refresh-button" type="button" disabled={busy} onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Refresh failed."))}><RefreshCw size={15}/> Refresh connection</button>
+      {secret && <div className="secret-once"><strong><AlertTriangle size={15}/> Copy this secret now — it cannot be displayed again</strong><code>{secret}</code><button type="button" onClick={() => navigator.clipboard.writeText(secret)}><Copy size={14}/> Copy secret</button><div className="tool-help">In MacroDroid, open the imported <strong>PhonePe Auto UTR Reader</strong> macro, edit the local variable <code>phonepe_device_token</code>, replace <code>PASTE_DEVICE_TOKEN_HERE</code> with this token, and save the macro. Keep the token private.</div></div>}
+      <div className="tool-help"><strong>Required Android automation app:</strong> <a href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" target="_blank" rel="noreferrer" className="inline-link">Install MacroDroid from Google Play</a><br/><strong>PhonePe automation macro:</strong> <a href="https://macrodroidlink.com/m/cwNRqCnogJr-" target="_blank" rel="noreferrer" className="inline-link">Import PhonePe Auto UTR Reader macro</a></div><button className="refresh-button" type="button" disabled={busy} onClick={() => refresh().catch(e => setError(e instanceof Error ? e.message : "Refresh failed."))}><RefreshCw size={15}/> Refresh connection</button>
     </div>
 
     <div className="provider-form-card">
       <div className="asset-heading"><strong><MessageSquareText size={17}/> Bank and payment app alerts</strong><span>Optional</span></div>
-      <p className="tool-help">In the Android app, select the bank or payment apps whose notifications you want to forward. The app captures notifications only; it does not read your SMS inbox. A bank SMS can be forwarded only when your messaging or bank app displays it as a notification. Do not forward OTPs, verification codes, or unrelated personal messages.</p>
-      <p className="tool-help">Forwarded messages appear in Payment Verification as unverified alerts. They are not sufficient proof of payment and are not automatically matched to or marked against an order.</p>
+      <p className="tool-help">MacroDroid monitors the PhonePe notification and uses Android Accessibility to read transaction details visible on the PhonePe screen after opening the notification. It cannot read hidden/private app data or guarantee background access if Android blocks the app. Do not forward OTPs, verification codes, or unrelated personal messages.</p>
+      <p className="tool-help">Forwarded PhonePe details appear in Payment Verification. The gateway must match the unique order reference and exact amount; a notification or amount alone is not independent bank-settlement proof.</p>
     </div>
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
