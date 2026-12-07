@@ -108,9 +108,9 @@ export async function POST(request: Request) {
     const title = safeText(body.title, 180);
     const sender = safeText(body.sender ?? body.address, 120);
     const packageName = safeText(body.package ?? body.package_name ?? notificationDetails.package_name ?? body.sender, 180);
-    if (source === "google_pay" && packageName !== "com.google.android.apps.nbu.paisa.user") {
-      return NextResponse.json({ error: "Google Pay events must come from the official Google Pay Android package." }, { status: 403 });
-    }
+    // The device token is merchant-scoped authentication. Do not reject an event
+    // because a forwarder version omits Android package metadata or uses sender
+    // for the notification's payer name. Source labels are informational only.
     const appName = safeText(body.app ?? body.app_name ?? (source === "phonepe" ? "PhonePe" : source === "google_pay" ? "Google Pay" : ""), 100);
     const receivedAt = safeText(body.received_at, 80);
     const combinedText = [title, message].filter(Boolean).join("\n");
