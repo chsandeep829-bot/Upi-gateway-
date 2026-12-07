@@ -200,6 +200,47 @@ class MainActivity : Activity() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 71)
         refreshStatus()
+        handleHistoryReviewIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleHistoryReviewIntent(intent)
+    }
+
+    private fun handleHistoryReviewIntent(source: Intent?) {
+        if (source?.action != "com.upigateway.forwarder.REVIEW_TRANSACTION") return
+        val pkg = source.getStringExtra("review_package").orEmpty()
+        val amount = source.getStringExtra("review_amount").orEmpty()
+        val orderId = source.getStringExtra("review_order_id").orEmpty()
+        source.action = null
+        if (pkg.isBlank() || !selectedPackages.contains(pkg)) {
+            toast("This payment app is no longer selected. Select it in Monitoring first.")
+            return
+        }
+        startHistoryReview(pkg, amount, orderId)
+    }
+
+    private fun startHistoryReview(pkg: String, amount: String, orderId: String) {
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        if (launch == null) {
+            toast("Selected UPI app is not installed.")
+            return
+        }
+        val now = System.currentTimeMillis()
+        getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
+            .putString("review_package", pkg)
+            .putLong("review_until", now + 2 * 60 * 1000L)
+            .putString("pending_package", pkg)
+            .putLong("requested_at", now)
+            .putString("pending_order_id", orderId)
+            .putString("pending_amount", amount)
+            .remove("detail_opened_amount")
+            .apply()
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(launch)
+        toast("Opening " + appName(pkg) + ". Accessibility will look for History and recent transaction details.")
     }
 
     override fun onResume() {
@@ -253,9 +294,7 @@ class MainActivity : Activity() {
             val pkg = available[which]
             val launch = packageManager.getLaunchIntentForPackage(pkg)
             if (launch == null) { toast("UPI app is not installed"); return@setItems }
-            getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
-                .putString("pending_package", pkg).putLong("requested_at", System.currentTimeMillis()).apply()
-            startActivity(launch)
+            startHistoryReview(pkg, "", "")
         }.show()
     }
 
