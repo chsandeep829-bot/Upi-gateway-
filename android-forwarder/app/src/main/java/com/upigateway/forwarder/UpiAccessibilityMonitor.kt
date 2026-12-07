@@ -365,7 +365,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
     private fun extractAmount(s: String): String {
         val currencyAmount = Regex("(?:₹|INR\\s*|Rs\\.?\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
             .find(s)?.groupValues?.get(1)
-        val labelledAmount = Regex("""\\bamount\\s*[:=-]?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\b""", RegexOption.IGNORE_CASE)
+        val labelledAmount = Regex("""\bamount\s*[:=-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b""", RegexOption.IGNORE_CASE)
             .find(s)?.groupValues?.get(1)
         return (currencyAmount ?: labelledAmount).orEmpty().replace(",", "")
     }
