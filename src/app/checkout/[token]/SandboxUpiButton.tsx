@@ -72,6 +72,7 @@ export default function SandboxUpiButton({
   const [utrMessage, setUtrMessage] = useState("");
   const [googlePayMessage, setGooglePayMessage] = useState("");
   const [googlePayBusy, setGooglePayBusy] = useState(false);
+  const [qrDownloadMessage, setQrDownloadMessage] = useState("");
   const query = useMemo(() => upiUri.split("?")[1] || "", [upiUri]);
   const androidChooserUri = useMemo(() => `intent://pay?${query}#Intent;scheme=upi;end`, [query]);
   const statusUrl = `/api/checkout/${encodeURIComponent(token)}/status`;
@@ -153,11 +154,76 @@ export default function SandboxUpiButton({
     </section>
   );
 
+  async function downloadQrCode() {
+    setQrDownloadMessage("");
+    const svg = document.querySelector(".pc-qr-frame svg") as SVGSVGElement | null;
+    if (!svg) {
+      setQrDownloadMessage("QR code is not available. Please refresh and try again.");
+      return;
+    }
+
+    let objectUrl = "";
+    try {
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      const viewBox = clone.getAttribute("viewBox") || "0 0 256 256";
+      const [, , widthText, heightText] = viewBox.split(/[ ,]+/);
+      const width = Math.max(256, Number(widthText) || 256);
+      const height = Math.max(256, Number(heightText) || 256);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("width", String(width));
+      clone.setAttribute("height", String(height));
+      const svgBlob = new Blob([new XMLSerializer().serializeToString(clone)], {
+        type: "image/svg+xml;charset=utf-8"
+      });
+      objectUrl = URL.createObjectURL(svgBlob);
+
+      const image = new Image();
+      image.decoding = "async";
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("QR image could not be prepared"));
+        image.src = objectUrl;
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width * 3;
+      canvas.height = height * 3;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Image export is unavailable in this browser");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      const pngBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png");
+      });
+      const pngUrl = URL.createObjectURL(pngBlob);
+      const link = document.createElement("a");
+      const safeOrderRef = orderRef.replace(/[^A-Za-z0-9_-]/g, "_") || "payment";
+      link.href = pngUrl;
+      link.download = `upi-payment-${safeOrderRef}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+      setQrDownloadMessage("Payment QR downloaded as PNG.");
+    } catch {
+      setQrDownloadMessage("Could not download the QR code. Please try another browser.");
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   const qrPanel = (shape: "square" | "orb" | "ticket" = "square") => (
     <section className={`pc-qr pc-qr-${shape}`}>
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
       <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
+      <button type="button" className="pc-qr-download" onClick={() => void downloadQrCode()}>
+        <span aria-hidden="true">↓</span> Download QR Code (PNG)
+      </button>
+      {qrDownloadMessage && <small className="pc-qr-download-message" role="status">{qrDownloadMessage}</small>}
       <small className="pc-paying-to">Paying to UPI ID: <strong>{upiId}</strong></small>
       <small>Confirm this UPI ID, merchant name and amount in your UPI app before approving.</small>
     </section>
@@ -419,6 +485,7 @@ const styles = `
 .pc-qr-frame{display:grid;place-items:center;padding:9px;border-radius:12px;background:#fff;box-shadow:0 6px 20px #0004}
 .pc-qr-frame svg{display:block;max-width:100%;height:auto}
 .pc-qr strong{font-size:12px}.pc-qr small{max-width:270px;color:var(--muted);font-size:9px;line-height:1.5}
+.pc-qr-download{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 15px;border:1px solid var(--accent);border-radius:10px;background:#ffffff12;color:var(--text);font-size:10px;font-weight:900;cursor:pointer}.pc-qr-download span{font-size:16px;line-height:1}.pc-qr-download:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}.pc-qr .pc-qr-download-message{color:var(--accent2);font-weight:700}
 .pc-qr-orb .pc-qr-frame{border-radius:50%;padding:12px;box-shadow:0 0 0 5px #ffffff18,0 0 28px var(--accent)}
 .pc-qr-ticket .pc-qr-frame{border-radius:4px;box-shadow:7px 7px 0 var(--accent2)}
 .pc-apps{padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--surface2)}
