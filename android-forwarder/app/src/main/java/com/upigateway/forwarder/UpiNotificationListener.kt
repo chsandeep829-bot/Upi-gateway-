@@ -65,7 +65,7 @@ class UpiNotificationListener : NotificationListenerService() {
             .find(localText)?.groupValues?.get(1)?.uppercase().orEmpty()
         val amount = Regex("""(?:₹|INR\s*|Rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1)?.replace(",", "").orEmpty()
-        val orderId = Regex("""\b(?:order(?:\s*(?:id|no|number|ref))?|merchant\s*order\s*id)\s*[:#-]?\s*([A-Z0-9_-]{5,40})\b""", RegexOption.IGNORE_CASE)
+        val orderId = Regex("""\b(?:order\s*(?:id|no|number|ref)|merchant\s*order\s*id)\s*[:#-]?\s*([A-Z0-9_-]{5,40})\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1).orEmpty()
         val status = Regex("""\b(successful|completed|success|pending|failed)\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.value?.uppercase().orEmpty()
@@ -242,7 +242,7 @@ class UpiNotificationListener : NotificationListenerService() {
     }
 
     private fun isIncomingCredit(value: String): Boolean = Regex(
-        "\\b(received|credited|you got|money received|payment received|paid\\s+you|upi credit|cashback received)\\b",
+        "\\b(received|credited|you got|money received|payment received|upi credit|cashback received)\\b",
         RegexOption.IGNORE_CASE
     ).containsMatchIn(value)
 
