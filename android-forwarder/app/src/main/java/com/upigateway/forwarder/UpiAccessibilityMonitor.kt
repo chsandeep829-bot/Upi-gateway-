@@ -37,9 +37,16 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         if (root.isPassword) return
         val visible = ArrayList<String>()
         collectVisibleText(root, visible, 0)
-        val filtered = visible.distinct().filter { isTransactionDetail(it) }
+        val distinctVisible = visible.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val filtered = distinctVisible.filterIndexed { index, value ->
+            isTransactionDetail(value) || isLikelyFieldValue(value) ||
+                (index > 0 && isFieldLabel(distinctVisible[index - 1])) ||
+                (index < distinctVisible.lastIndex && isFieldLabel(distinctVisible[index + 1]))
+        }
         if (filtered.isEmpty()) return
-        val screenText = filtered.joinToString(" | ").take(1800)
+        // A space separator allows a label and its separately rendered value
+        // (for example "UTR" + "123456789012") to be extracted together.
+        val screenText = filtered.joinToString(" ").take(1800)
         if (!looksLikeTransactionScreen(screenText) || !isRecentTransaction(screenText)) return
 
         val utr = extractUtr(screenText)
@@ -186,6 +193,18 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         if (s.length !in 2..300) return false
         if (Regex("\\b(otp|one[- ]time password|password|passcode|upi pin|enter pin|cvv|security code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)) return false
         return Regex("\\b(utr|rrn|reference|transaction|txn|amount|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|today|yesterday|mins? ago|minutes? ago|just now|to|from)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+    }
+
+    private fun isFieldLabel(value: String): Boolean =
+        Regex("\\b(utr|rrn|reference|transaction\\s*(id|no|number)|txn\\s*(id|no|number)|amount|date|time|status|paid to|received from|sent to|credited from)\\b", RegexOption.IGNORE_CASE)
+            .containsMatchIn(value)
+
+    private fun isLikelyFieldValue(value: String): Boolean {
+        val s = value.trim()
+        if (s.length !in 2..80) return false
+        if (Regex("\\b(otp|password|passcode|upi pin|cvv|security code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)) return false
+        return Regex("^(?:[A-Z0-9-]{8,30}|[0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4}|[0-9]{1,2}:[0-9]{2}(?:\\s*[ap]m)?|₹\\s*[0-9,]+(?:\\.[0-9]{1,2})?)$", RegexOption.IGNORE_CASE)
+            .matches(s)
     }
 
     private fun looksLikeTransactionScreen(s: String): Boolean {
