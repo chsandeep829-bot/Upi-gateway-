@@ -58,8 +58,11 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             .put("message", screenText)
             .put("received_at", Instant.now().toString())
             .put("event_type", "accessibility_transaction_review")
+        ForwarderLog.add(this, "received", provider, screenText)
         worker.execute {
-            GatewayForwarder.post(endpoint.replace("/api/macrodroid/notification", "/api/macrodroid/events"), token, payload)
+            val result = GatewayForwarder.postDetailed(endpoint.replace(Regex("/api/macrodroid/notification/?$"), "/api/macrodroid/events"), token, payload)
+            if (result.ok) ForwarderLog.add(this, "forwarded", provider, "HTTP " + result.statusCode + ": " + result.response)
+            else ForwarderLog.add(this, "error", provider, "HTTP " + result.statusCode + ": " + result.response)
         }
     }
 
