@@ -46,9 +46,9 @@ class GPayNotificationListener : NotificationListenerService() {
         val now = Instant.now().toString()
 
         prefs.edit()
-            .putString("last_gpay_notification_at", now)
-            .putString("last_gpay_notification_title", title.take(100))
-            .putInt("gpay_notification_count", prefs.getInt("gpay_notification_count", 0) + 1)
+            .putString("last_upi_notification_at", now)
+            .putString("last_upi_notification_title", title.take(100))
+            .putInt("upi_notification_count", prefs.getInt("gpay_notification_count", 0) + 1)
             .apply()
 
         if (!endpoint.startsWith("https://") || token.length < 40) {
@@ -60,8 +60,8 @@ class GPayNotificationListener : NotificationListenerService() {
             return
         }
         val combinedText = "$title\\n$message"
-        val hasGatewayOrder = Regex("MBG[-_\\\\s]*[A-Z0-9]{6,}", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
-        val hasInrAmount = Regex("(₹|INR\\\\s*|Rs\\\\.?\\\\s*)[\\\\d,]+(?:\\\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
+        val hasGatewayOrder = Regex("MBG[-_\\s]*[A-Z0-9]{6,}", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
+        val hasInrAmount = Regex("(₹|INR\\s*|Rs\\.?\\s*)[\\d,]+(?:\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
         if (!hasGatewayOrder || !hasInrAmount) return
 
         val payload = JSONObject().apply {
