@@ -46,8 +46,14 @@ class UpiNotificationListener : NotificationListenerService() {
 
         // A tap on the review alert opens the UPI app. The accessibility service
         // may then open a clearly labelled History/Transactions control.
+        val orderId = Regex(
+            """\b(?:order\s*(?:id|no|number|ref)|merchant\s*order\s*id)\s*[:#-]?\s*([A-Z0-9_-]{5,40})\b""",
+            RegexOption.IGNORE_CASE
+        ).find(localText)?.groupValues?.get(1).orEmpty()
+
         getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
             .putString("pending_package", sbn.packageName)
+            .putString("pending_order_id", orderId)
             .putLong("requested_at", System.currentTimeMillis())
             .putString("review_package", sbn.packageName)
             .putLong("review_until", System.currentTimeMillis() + 5 * 60 * 1000L)
