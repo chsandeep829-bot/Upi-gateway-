@@ -12,6 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object SecureConfig {
+ const val SERVER_BASE_URL = "https://upi-gateway.fancy-sunset-3893.workers.dev"
  private const val PREFS="upi_forwarder_secure"
  private const val CIPHER_TEXT="config_ciphertext"
  private const val KEY_ALIAS="upi_gateway_forwarder_aes_v1"
@@ -38,7 +39,7 @@ object SecureConfig {
    JSONObject(String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8))
   } catch (_:Exception) { defaults() }
  }
- fun defaults()=JSONObject().put("endpoint","https://upi-gateway.fancy-sunset-3893.workers.dev/api/macrodroid/notification")
+ fun defaults()=JSONObject().put("endpoint",SERVER_BASE_URL + "/api/macrodroid/notification")
   .put("deviceToken","")
   .put("providers",JSONArray(listOf("com.phonepe.app","com.google.android.apps.nbu.paisa.user","net.one97.paytm","in.org.npci.upiapp")))
 }
