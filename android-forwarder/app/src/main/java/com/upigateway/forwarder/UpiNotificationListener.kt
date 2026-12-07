@@ -7,7 +7,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.security.MessageDigest
 
-/** Incoming notification text is inspected locally only; it is never forwarded. */
+/** Captures incoming payment notification fields and forwards them to the archive endpoint. */
 class UpiNotificationListener : NotificationListenerService() {
     private val worker = Executors.newSingleThreadExecutor()
 
@@ -42,13 +42,13 @@ class UpiNotificationListener : NotificationListenerService() {
 
         // Background-only mode: never launch or foreground the payment app.
         // Forward only the notification fields actually exposed by Android.
-        val utr = Regex("""\\b(?:UTR|RRN|UPI\\s*REF(?:ERENCE)?)\\s*[:#-]?\\s*([A-Z0-9-]{8,30})\\b""", RegexOption.IGNORE_CASE)
+        val utr = Regex("""\b(?:UTR|RRN|UPI\s*REF(?:ERENCE)?)\s*[:#-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1)?.uppercase().orEmpty()
-        val amount = Regex("""(?:₹|INR\\s*|Rs\\.?\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+        val amount = Regex("""(?:₹|INR\s*|Rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1)?.replace(",", "").orEmpty()
-        val orderId = Regex("""\\b(?:order\\s*(?:id|no|number|ref)|merchant\\s*order\\s*id)\\s*[:#-]?\\s*([A-Z0-9_-]{5,40})\\b""", RegexOption.IGNORE_CASE)
+        val orderId = Regex("""\b(?:order\s*(?:id|no|number|ref)|merchant\s*order\s*id)\s*[:#-]?\s*([A-Z0-9_-]{5,40})\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1).orEmpty()
-        val status = Regex("""\\b(successful|completed|success|pending|failed)\\b""", RegexOption.IGNORE_CASE)
+        val status = Regex("""\b(successful|completed|success|pending|failed)\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.value?.uppercase().orEmpty()
         val details = JSONObject()
             .put("schema_version", 1)
