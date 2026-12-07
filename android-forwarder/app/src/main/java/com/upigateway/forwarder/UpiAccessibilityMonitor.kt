@@ -26,7 +26,10 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         if (!config.optBoolean("connected", false)) return
         val providers = config.optJSONArray("providers") ?: return
         if ((0 until providers.length()).none { providers.optString(it) == pkg }) return
+
         tryOpenHistoryTab(pkg)
+        if (!isReviewSessionActive(pkg)) return
+
         val now = SystemClock.elapsedRealtime()
         if (now - lastScanAt < 1200L) return
         lastScanAt = now
@@ -36,31 +39,87 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         collectVisibleText(root, visible, 0)
         val filtered = visible.distinct().filter { isTransactionDetail(it) }
         if (filtered.isEmpty()) return
-        val screenText = filtered.joinToString(" | ").take(1600)
+        val screenText = filtered.joinToString(" | ").take(1800)
         if (!looksLikeTransactionScreen(screenText) || !isRecentTransaction(screenText)) return
-        val fingerprint = "$pkg|$screenText"
+
+        val utr = extractUtr(screenText)
+        if (utr.isBlank()) {
+            ForwarderLog.add(this, "received", appLabel(pkg),
+                "Recent transaction history detected, but no UTR/reference is visible yet. Open the individual transaction details.")
+            return
+        }
+
+        val fingerprint = "$pkg|$utr"
         if (fingerprint == lastFingerprint) return
         lastFingerprint = fingerprint
+
         val token = config.optString("deviceToken")
         val endpoint = config.optString("endpoint")
-        if (token.length < 40 || !endpoint.startsWith("https://")) return
-        val provider = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-        } catch (_: Exception) { pkg }
+        if (token.length !in 40..200 || !endpoint.startsWith("https://")) return
+
+        val provider = appLabel(pkg)
+        val amount = extractAmount(screenText)
+        val date = extractDate(screenText)
+        val time = extractTime(screenText)
+        val status = extractStatus(screenText)
+        val direction = extractDirection(screenText)
+        val counterparty = extractCounterparty(screenText)
+        val details = buildString {
+            append("UTR: ").append(utr)
+            if (amount.isNotBlank()) append("\\nAmount: ").append(amount)
+            if (date.isNotBlank()) append("\\nDate: ").append(date)
+            if (time.isNotBlank()) append("\\nTime: ").append(time)
+            if (status.isNotBlank()) append("\\nStatus shown in app: ").append(status)
+            if (direction.isNotBlank()) append("\\nTransaction type: ").append(direction)
+            if (counterparty.isNotBlank()) append("\\nCounterparty: ").append(counterparty)
+            append("\\nVisible details: ").append(screenText)
+        }.take(1800)
+
         val payload = JSONObject()
-            .put("source", "google_pay")
+            .put("source", providerSource(pkg))
             .put("app", provider)
             .put("sender", pkg)
-            .put("title", "Recent visible transaction details")
-            .put("message", screenText)
+            .put("title", "UPI transaction history details")
+            .put("message", details)
+            .put("utr", utr)
+            .put("amount", amount)
+            .put("transaction_date", date)
+            .put("transaction_time", time)
+            .put("transaction_status", status)
+            .put("direction", direction)
+            .put("counterparty", counterparty)
             .put("received_at", Instant.now().toString())
-            .put("event_type", "accessibility_transaction_review")
-        ForwarderLog.add(this, "received", provider, screenText)
+            .put("event_type", "accessibility_transaction_history")
+
+        ForwarderLog.add(this, "received", provider, "Transaction history details captured: UTR $utr")
         worker.execute {
-            val result = GatewayForwarder.postDetailed(endpoint.replace(Regex("/api/macrodroid/notification/?$"), "/api/macrodroid/events"), token, payload)
-            if (result.ok) ForwarderLog.add(this, "forwarded", provider, "HTTP " + result.statusCode + ": " + result.response)
-            else ForwarderLog.add(this, "error", provider, "HTTP " + result.statusCode + ": " + result.response)
+            val archiveUrl = endpoint
+                .replace(Regex("/api/macrodroid/notification/?$"), "/api/macrodroid/events")
+                .replace(Regex("/api/macrodroid/events/?$"), "/api/macrodroid/events")
+            val result = GatewayForwarder.postDetailed(archiveUrl, token, payload)
+            if (result.ok) {
+                ForwarderLog.add(this, "forwarded", provider,
+                    "HTTP " + result.statusCode + ": " + result.response)
+            } else {
+                ForwarderLog.add(this, "error", provider,
+                    "HTTP " + result.statusCode + ": " + result.response)
+                lastFingerprint = ""
+            }
         }
+    }
+
+    private fun isReviewSessionActive(pkg: String): Boolean {
+        val prefs = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
+        val reviewPkg = prefs.getString("review_package", null)
+        val until = prefs.getLong("review_until", 0L)
+        if (reviewPkg != pkg || System.currentTimeMillis() > until) {
+            if (System.currentTimeMillis() > until) {
+                prefs.edit().remove("review_package").remove("review_until")
+                    .remove("pending_package").remove("requested_at").apply()
+            }
+            return false
+        }
+        return true
     }
 
     private fun tryOpenHistoryTab(pkg: String) {
@@ -74,6 +133,8 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (clickHistoryControl(root, 0)) {
             prefs.edit().remove("pending_package").remove("requested_at").apply()
+            ForwarderLog.add(this, "received", appLabel(pkg),
+                "Opened the visible History/Transactions control after the review alert.")
         }
     }
 
@@ -122,9 +183,9 @@ class UpiAccessibilityMonitor : AccessibilityService() {
 
     private fun isTransactionDetail(raw: String): Boolean {
         val s = raw.trim()
-        if (s.length !in 2..240) return false
+        if (s.length !in 2..300) return false
         if (Regex("\\b(otp|one[- ]time password|password|passcode|upi pin|enter pin|cvv|security code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)) return false
-        return Regex("\\b(utr|rrn|reference|transaction|txn|amount|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|today|yesterday|mins? ago|minutes? ago|just now)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+        return Regex("\\b(utr|rrn|reference|transaction|txn|amount|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|today|yesterday|mins? ago|minutes? ago|just now|to|from)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
     }
 
     private fun looksLikeTransactionScreen(s: String): Boolean {
@@ -134,11 +195,53 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         return hasHistoryContext && (hasAmount || hasReference)
     }
 
+    private fun extractUtr(s: String): String =
+        Regex("\\b(?:UTR|RRN|UPI\\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\\s*(?:ID|REF)|TXN\\s*(?:ID|REF))\\s*[:#-]?\\s*([A-Z0-9-]{8,30})\\b", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+
+    private fun extractAmount(s: String): String =
+        Regex("(?:₹|INR\\s*|Rs\\.?\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)?.replace(",", "").orEmpty()
+
+    private fun extractDate(s: String): String =
+        Regex("\\b(today|yesterday|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})\\b", RegexOption.IGNORE_CASE)
+            .find(s)?.value.orEmpty()
+
+    private fun extractTime(s: String): String =
+        Regex("\\b\\d{1,2}:\\d{2}\\s*(?:am|pm)?\\b", RegexOption.IGNORE_CASE)
+            .find(s)?.value.orEmpty()
+
+    private fun extractStatus(s: String): String =
+        Regex("\\b(successful|completed|success|pending|failed)\\b", RegexOption.IGNORE_CASE)
+            .find(s)?.value?.uppercase(Locale.ROOT).orEmpty()
+
+    private fun extractDirection(s: String): String =
+        Regex("\\b(credited|received|debited|sent|paid)\\b", RegexOption.IGNORE_CASE)
+            .find(s)?.value?.uppercase(Locale.ROOT).orEmpty()
+
+    private fun extractCounterparty(s: String): String {
+        val match = Regex("\\b(?:paid to|sent to|received from|credited from|debited to|from|to)\\s+([A-Za-z][A-Za-z .'-]{1,50})", RegexOption.IGNORE_CASE)
+            .find(s) ?: return ""
+        return match.groupValues[1].trim().take(60)
+    }
+
+    private fun providerSource(pkg: String): String = when (pkg) {
+        "com.google.android.apps.nbu.paisa.user" -> "google_pay"
+        "com.phonepe.app" -> "phonepe"
+        "net.one97.paytm" -> "paytm"
+        "in.org.npci.upiapp" -> "bhim"
+        else -> "other"
+    }
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) { pkg }
+
     private fun isRecentTransaction(s: String): Boolean {
         val lower = s.lowercase(Locale.getDefault())
         if (lower.contains("just now")) return true
         val relative = Regex("\\b(\\d{1,2})\\s*(min|mins|minute|minutes)\\s*ago\\b").find(lower)
-        if (relative != null) return (relative.groupValues[1].toIntOrNull() ?: 99) <= 5
+        if (relative != null) return (relative.groupValues[1].toIntOrNull() ?: 99) <= 15
         val today = lower.contains("today")
         val timeMatch = Regex("\\b(\\d{1,2}):(\\d{2})\\s*(am|pm)?\\b", RegexOption.IGNORE_CASE).find(s)
         if (today && timeMatch != null) {
@@ -148,7 +251,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             val hour = when (suffix) { "AM" -> if (hourRaw == 12) 0 else hourRaw; "PM" -> if (hourRaw == 12) 12 else hourRaw + 12; else -> hourRaw }
             if (hour !in 0..23 || minute !in 0..59) return false
             val diff = Duration.between(LocalTime.of(hour, minute), LocalTime.now()).toMinutes()
-            return diff in 0..5
+            return diff in 0..15
         }
         val date = Regex("\\b(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})\\b").find(s)
         if (date != null && timeMatch != null) {
@@ -163,7 +266,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             return try {
                 val transactionTime = LocalDate.of(year, month, day).atTime(hour, minute)
                 val diff = Duration.between(transactionTime, LocalDate.now().atTime(LocalTime.now()))
-                !diff.isNegative && diff.toMinutes() <= 5
+                !diff.isNegative && diff.toMinutes() <= 15
             } catch (_: Exception) { false }
         }
         return false
