@@ -1,4 +1,4 @@
-# UPI Gateway Android Companion
+# UPI Transaction Forwarder
 
 Native Kotlin Android companion module stored in this repository branch.
 
@@ -21,13 +21,13 @@ The CI release APK is signed with the Android debug key for controlled testing o
 
 ## Configure and grant permissions
 1. In the gateway dashboard, create a device connection under Connect Merchant and copy its device token.
-2. Install and open UPI Gateway Companion.
+2. Install and open UPI Transaction Forwarder.
 3. Select the UPI apps to monitor.
 4. Keep the default HTTPS gateway endpoint or enter your deployed HTTPS notification endpoint.
 5. Paste the authorised device token.
 6. Save encrypted settings.
-7. Tap **Grant notification access** and enable UPI Gateway Companion in Android Settings.
-8. Tap **Grant Accessibility permission**, read the disclosure, continue to Android Accessibility Settings, select UPI Gateway Companion and explicitly enable it.
+7. Tap **Grant notification access** and enable UPI Transaction Forwarder in Android Settings.
+8. Tap **Grant Accessibility permission**, read the disclosure, continue to Android Accessibility Settings, select UPI Transaction Forwarder and explicitly enable it.
 9. Allow notifications so the app can show a user-tap action to open the matching UPI app when an incoming-credit alert arrives.
 10. Open the UPI app and its transaction/history/detail screen. The companion reads only matching visible transaction text while that selected app is on screen.
 
