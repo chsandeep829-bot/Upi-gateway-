@@ -59,7 +59,6 @@ class UpiNotificationListener:NotificationListenerService() {
     val current=prefs.getStringSet("sent_hashes",emptySet())?.toMutableSet() ?: mutableSetOf()
     current.remove(digest); prefs.edit().putStringSet("sent_hashes",current).apply()
    }
-   TelegramForwarder.send(config,provider,payload)
   }
  }
 
