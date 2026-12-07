@@ -133,7 +133,7 @@ export default function SandboxUpiButton({
   );
 
   async function launchGooglePayWeb() {
-    if (!/^\\d{4}$/.test(googlePayMcc)) {
+    if (!/^\d{4}$/.test(googlePayMcc)) {
       setGooglePayMessage("Google Pay web payments are not configured for this merchant yet.");
       return;
     }
@@ -146,7 +146,7 @@ export default function SandboxUpiButton({
     try {
       const request = new PaymentRequest(
         [{
-          supportedMethods: "https://tez.google.com/pay",
+          supportedMethods: ["https://tez.google.com/pay"],
           data: {
             pa: upiId,
             pn: merchantName,
@@ -334,7 +334,7 @@ export default function SandboxUpiButton({
             {providerTransactionId && <div className="pc-paid-reference"><span>Transaction reference</span><strong>{providerTransactionId}</strong></div>}
           </section>
         ) : renderLayout()}
-        {status === "pending" && /^\\d{4}$/.test(googlePayMcc) && googlePayWebButton}
+        {status === "pending" && /^\d{4}$/.test(googlePayMcc) && googlePayWebButton}
         {status === "pending" && utrPanel()}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
         {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
