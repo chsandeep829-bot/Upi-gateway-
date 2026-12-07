@@ -3,16 +3,17 @@
 Native Kotlin Android companion module stored in this repository branch.
 
 ## Features
-- Select PhonePe, Google Pay, Paytm and BHIM.
-- User-authorised Android Notification Access for incoming/outgoing/refund and other app alerts.
+- Select PhonePe, Google Pay, Paytm and BHIM with a dedicated multi-select app picker; selected apps are shown in the main screen.
+- Send test message button posts a real test event to the gateway archive-only endpoint using the saved device token.
+- User-authorised Android Notification Access for UPI notifications.
 - Incoming-credit notifications within five minutes show a system alert. The user taps the alert to open the matching UPI app; Android does not permit a normal app to force-open a banking app from the background.
+- Open transaction history action launches a selected UPI app. The user may need to tap its History or Transactions tab: providers do not expose a consistent, public history deep link, and the app does not guess private/internal navigation routes.
 - User-authorised Accessibility Service monitors visible transaction-related text only inside selected UPI packages while the user views the app.
-- The screen monitor filters for transaction context and a recent timestamp (e.g. "just now", "N minutes ago", or today's date/time within five minutes) before archiving amount/reference/UTR-related visible text.
+- The screen monitor filters for transaction context and a recent timestamp before archiving amount/reference/UTR-related visible text.
 - Password/OTP/UPI PIN fields are excluded; the service does not capture screenshots, key presses, or click payment controls.
 - Incoming-credit notifications go to the existing authenticated gateway notification endpoint.
 - Other UPI notifications and visible transaction-history details go to the archive-only endpoint, which stores events in Turso but cannot change payment/subscription status.
-- Optional Telegram forwarding for notification events.
-- Encrypt gateway device token and Telegram destinations using Android Keystore AES-GCM.
+- Gateway device token is encrypted using Android Keystore AES-GCM. No Telegram bot forwarding or bot credentials are used.
 
 ## Build
 Open this folder (android-forwarder) in Android Studio, sync Gradle and choose Build > Generate APK(s). GitHub Actions builds both debug and release APK variants.
@@ -22,14 +23,14 @@ The CI release APK is signed with the Android debug key for controlled testing o
 ## Configure and grant permissions
 1. In the gateway dashboard, create a device connection under Connect Merchant and copy its device token.
 2. Install and open UPI Transaction Forwarder.
-3. Select the UPI apps to monitor.
+3. Tap **Select UPI apps**, choose the apps to monitor, and confirm the selected-app summary.
 4. Keep the default HTTPS gateway endpoint or enter your deployed HTTPS notification endpoint.
-5. Paste the authorised device token.
-6. Save encrypted settings.
+5. Paste the authorised device token and tap **Save encrypted connection**.
+6. Tap **Send test message** to send a real connectivity-test event to the gateway's archive-only events endpoint. A successful response confirms the gateway accepted the test request; it does not test bank settlement or payment verification.
 7. Tap **Grant notification access** and enable UPI Transaction Forwarder in Android Settings.
 8. Tap **Grant Accessibility permission**, read the disclosure, continue to Android Accessibility Settings, select UPI Transaction Forwarder and explicitly enable it.
 9. Allow notifications so the app can show a user-tap action to open the matching UPI app when an incoming-credit alert arrives.
-10. Open the UPI app and its transaction/history/detail screen. The companion reads only matching visible transaction text while that selected app is on screen.
+10. Use **Open transaction history**, choose a selected installed app, then tap History or Transactions in that provider app if needed.
 
 Accessibility is powerful and optional. The user must explicitly enable it and can disable it at any time in Android Settings. This service is limited to the selected UPI packages and transaction-related text. It does not press buttons or perform payments.
 
@@ -40,17 +41,17 @@ Do not paste the Live API secret, Turso auth token, Backblaze B2 application key
 - Notification freshness is based on Android StatusBarNotification.postTime.
 - Visible history details are forwarded only when the visible screen includes a recognisable recent-time indicator that the app can parse. Date formats vary between UPI apps; unsupported formats are ignored rather than assumed recent.
 - These timestamps are not provider-authenticated settlement evidence. A notification or screen match alone is not proof that a bank has settled a payment.
-- Android and each UPI provider control their UI. Screen labels, package IDs and navigation may change. The app does not automatically navigate into transaction history; the user opens the app and the relevant history/detail page. A received alert provides a tap-to-open action.
+- Android and each UPI provider control their UI. Screen labels, package IDs and navigation may change. The app launches the chosen provider but does not claim to navigate to a private or unsupported history activity.
 
 ## Gateway event routing
 - Incoming-credit notifications are sent to POST /api/macrodroid/notification. The existing gateway route retains its existing matching behaviour.
-- Other notifications and Accessibility-derived visible details are sent to POST /api/macrodroid/events. This archive-only route stores the event in Turso and does not reconcile payments, create transactions, or change payment/subscription status.
+- Other notifications, Accessibility-derived visible details, and the explicit test message are sent to POST /api/macrodroid/events. This archive-only route stores events in Turso and does not reconcile payments, create transactions, or change payment/subscription status.
 - The Android app uses source=google_pay for compatibility and carries the actual provider name in app and package name in sender.
 - Backblaze B2 remains server-side object storage for merchant assets; event records are stored in Turso.
 
 ## Security
 - Notification Access and Accessibility must be explicitly enabled by the device owner.
 - Use only on your own device and send data only to endpoints you control.
-- Device token and Telegram destinations are encrypted at rest with Android Keystore.
+- The device token is encrypted at rest with Android Keystore.
 - OTP-like notifications and password/PIN fields are excluded.
 - Best-effort HTTP delivery is used; a durable retry queue and delivery dashboard are future hardening work.
