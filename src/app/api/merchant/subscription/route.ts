@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Add your merchant display name and valid UPI ID before purchasing Premium." }, { status: 409 });
     }
     const { createHash, randomBytes, randomUUID } = await import("node:crypto");
-    const { encryptSecret } = await import("@/lib/crypto");
+    const { encryptSecret, signCheckoutToken } = await import("@/lib/crypto");
     const token = randomBytes(32).toString("base64url");
     const id = randomUUID();
     const orderRef = `MBG-${randomBytes(5).toString("hex").toUpperCase()}`;
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true, status: "payment_pending", message: "Your Premium checkout is ready. Complete the UPI payment; the selected plan will activate after your server matches the incoming notification to this exact order reference and amount.",
       requestedPlan: selected.name, billingCycle, priceInr: price, orderRef,
-      checkoutUrl: `${new URL(base).origin}/checkout/${token}`, expiresAt
+      checkoutUrl: `${new URL(base).origin}/checkout/${token}?sig=${signCheckoutToken(token)}`, expiresAt
     }, { status: 201 });
   } catch (error) { return fail(error); }
 }
