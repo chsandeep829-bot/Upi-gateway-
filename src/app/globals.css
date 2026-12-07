@@ -210,6 +210,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .payment-link-row-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .payment-link-status{padding:5px 8px;border-radius:30px;background:#26354c;color:#b9c8dc;font-size:10px;text-transform:capitalize}
 .payment-link-status.active{background:#15382e;color:#a9e8ce}
+.payment-link-status.paid{background:#123f2d;color:#8ff0bb;font-weight:800}
 .payment-link-status.expired{background:#3a3020;color:#e8cb91}
 .payment-link-status.cancelled{background:#3a252b;color:#e9aeb7}
 .payment-link-safety{margin:17px 0 0;color:#a7b8d0;font-size:11px;line-height:1.7}
