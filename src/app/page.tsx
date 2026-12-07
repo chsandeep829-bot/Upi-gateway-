@@ -49,10 +49,6 @@ export default function Home() {
   const [view, setView] = useState<View>("overview");
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("view") === "premium") setView("premium");
-  }, []);
-
-  useEffect(() => {
     if (!auth) { setLoading(false); return; }
     return onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
