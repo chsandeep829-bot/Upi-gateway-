@@ -5,7 +5,11 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class UpiAccessibilityMonitor : AccessibilityService() {
@@ -31,7 +35,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val filtered = visible.distinct().filter { isTransactionDetail(it) }
         if (filtered.isEmpty()) return
         val screenText = filtered.joinToString(" | ").take(1600)
-        if (!looksLikeTransactionScreen(screenText)) return
+        if (!looksLikeTransactionScreen(screenText) || !isRecentTransaction(screenText)) return
         val fingerprint = "$pkg|$screenText"
         if (fingerprint == lastFingerprint) return
         lastFingerprint = fingerprint
@@ -49,7 +53,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             .put("source", "google_pay")
             .put("app", provider)
             .put("sender", pkg)
-            .put("title", "Visible transaction details reviewed")
+            .put("title", "Recent visible transaction details")
             .put("message", screenText)
             .put("received_at", Instant.now().toString())
             .put("event_type", "accessibility_transaction_review")
@@ -75,7 +79,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val s = raw.trim()
         if (s.length !in 2..240) return false
         if (Regex("\\b(otp|one[- ]time password|password|passcode|upi pin|enter pin|cvv|security code)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)) return false
-        return Regex("\\b(utr|rrn|reference|transaction|txn|amount|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|from|to)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+        return Regex("\\b(utr|rrn|reference|transaction|txn|amount|₹|inr|rs\\.?|credited|debited|received|paid|successful|completed|date|time|today|yesterday|mins? ago|minutes? ago|just now)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
     }
 
     private fun looksLikeTransactionScreen(s: String): Boolean {
@@ -83,6 +87,41 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val hasReference = Regex("\\b(UTR|RRN|reference|transaction\\s*(id|no|number)|txn\\s*(id|no|number))\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
         val hasHistoryContext = Regex("\\b(transaction|payment|history|details|credited|debited|received|successful|completed)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
         return hasHistoryContext && (hasAmount || hasReference)
+    }
+
+    private fun isRecentTransaction(s: String): Boolean {
+        val lower = s.lowercase(Locale.getDefault())
+        if (lower.contains("just now")) return true
+        val relative = Regex("\\b(\\d{1,2})\\s*(min|mins|minute|minutes)\\s*ago\\b").find(lower)
+        if (relative != null) return (relative.groupValues[1].toIntOrNull() ?: 99) <= 5
+        val today = lower.contains("today")
+        val timeMatch = Regex("\\b(\\d{1,2}):(\\d{2})\\s*(am|pm)?\\b", RegexOption.IGNORE_CASE).find(s)
+        if (today && timeMatch != null) {
+            val hourRaw = timeMatch.groupValues[1].toIntOrNull() ?: return false
+            val minute = timeMatch.groupValues[2].toIntOrNull() ?: return false
+            val suffix = timeMatch.groupValues[3].uppercase(Locale.ROOT)
+            val hour = when (suffix) { "AM" -> if (hourRaw == 12) 0 else hourRaw; "PM" -> if (hourRaw == 12) 12 else hourRaw + 12; else -> hourRaw }
+            if (hour !in 0..23 || minute !in 0..59) return false
+            val diff = Duration.between(LocalTime.of(hour, minute), LocalTime.now()).toMinutes()
+            return diff in 0..5
+        }
+        val date = Regex("\\b(\\d{1,2})[/-](\\d{1,2})[/-](\\d{2,4})\\b").find(s)
+        if (date != null && timeMatch != null) {
+            val day = date.groupValues[1].toInt()
+            val month = date.groupValues[2].toInt()
+            var year = date.groupValues[3].toInt()
+            if (year < 100) year += 2000
+            val rawHour = timeMatch.groupValues[1].toInt()
+            val minute = timeMatch.groupValues[2].toInt()
+            val suffix = timeMatch.groupValues[3].uppercase(Locale.ROOT)
+            val hour = when (suffix) { "AM" -> if (rawHour == 12) 0 else rawHour; "PM" -> if (rawHour == 12) 12 else rawHour + 12; else -> rawHour }
+            return try {
+                val transactionTime = LocalDate.of(year, month, day).atTime(hour, minute)
+                val diff = Duration.between(transactionTime, LocalDate.now().atTime(LocalTime.now()))
+                !diff.isNegative && diff.toMinutes() <= 5
+            } catch (_: Exception) { false }
+        }
+        return false
     }
 
     override fun onInterrupt() {}
