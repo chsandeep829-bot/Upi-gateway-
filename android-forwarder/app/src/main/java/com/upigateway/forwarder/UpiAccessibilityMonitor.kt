@@ -39,21 +39,15 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val visible = ArrayList<String>()
         collectVisibleText(root, visible, 0)
         val distinctVisible = visible.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        val filtered = distinctVisible.filterIndexed { index, value ->
-            isTransactionDetail(value) || isLikelyFieldValue(value) ||
-                (index > 0 && isFieldLabel(distinctVisible[index - 1])) ||
-                (index < distinctVisible.lastIndex && isFieldLabel(distinctVisible[index + 1]))
-        }
-        if (filtered.isEmpty()) return
-        // A space separator allows a label and its separately rendered value
-        // (for example "UTR" + "123456789012") to be extracted together.
-        val screenText = filtered.joinToString(" ").take(1800)
+        if (distinctVisible.isEmpty()) return
+        // Keep all visible screen text; narrow filtering dropped numeric UTR values and labels.
+        val screenText = distinctVisible.joinToString(" ").take(5000)
         if (!looksLikeTransactionScreen(screenText) || !isRecentTransaction(screenText)) return
 
         val utr = extractUtr(screenText)
         if (utr.isBlank()) {
             ForwarderLog.add(this, "received", appLabel(pkg),
-                "Recent transaction history detected, but no UTR/reference is visible yet. Open the individual transaction details.")
+                "Transaction screen scanned. No readable UTR/reference on this screen yet; monitoring continues automatically for a details screen.")
             return
         }
 
