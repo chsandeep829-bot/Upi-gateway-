@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { verifyCheckoutTokenSignature } from "@/lib/crypto";
 import { notFound } from "next/navigation";
 import { getTurso } from "@/lib/turso";
 import SandboxUpiButton from "./SandboxUpiButton";
@@ -14,9 +15,14 @@ export default async function CheckoutPage({
   searchParams
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ theme?: string }>;
+  searchParams: Promise<{ theme?: string; sig?: string }>;
 }) {
   const [{ token }, query] = await Promise.all([params, searchParams]);
+  const signature = typeof query.sig === "string" ? query.sig : "";
+  // New links must carry a valid server-generated signature. Missing signatures
+  // remain accepted only for previously issued legacy links during migration.
+  if (signature && !verifyCheckoutTokenSignature(token, signature)) notFound();
+
   const theme: CheckoutTheme = CHECKOUT_THEMES.includes(query.theme as CheckoutTheme)
     ? query.theme as CheckoutTheme
     : "cricket";
