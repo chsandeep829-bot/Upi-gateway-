@@ -148,7 +148,7 @@ export async function POST(request: Request) {
         });
         const campaign = activeCampaign.rows[0];
         if (campaign) {
-          const nameFromText = message.match(/from\\s+([A-Za-z ]{2,50})/i)?.[1] || "";
+          const nameFromText = message.match(/from\s+([A-Za-z ]{2,50})/i)?.[1] || "";
           const suppliedName = safeText(
             notificationDetails.payer_name ?? notificationDetails.sender_name ??
             notificationDetails.from_name ?? notificationDetails.payer ?? nameFromText,
