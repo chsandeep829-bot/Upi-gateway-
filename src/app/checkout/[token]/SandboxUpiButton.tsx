@@ -206,7 +206,7 @@ export default function SandboxUpiButton({
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "The gateway accepted a matching Android notification containing this order reference and exact amount. This is notification-based acceptance, not independent bank settlement verification." :
+      <p>{status === "paid" ? "The gateway matched this UTR to a successful PhonePe transaction captured by the merchant's connected Android device and checked the exact order amount. This is device-captured notification verification, not independent bank settlement confirmation." :
         status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
         "Payment is pending. The gateway will automatically accept this order when your merchant's connected Android notification contains the exact MBG order reference and amount."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
