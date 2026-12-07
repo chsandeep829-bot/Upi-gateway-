@@ -39,6 +39,6 @@ object SecureConfig {
   } catch (_:Exception) { defaults() }
  }
  fun defaults()=JSONObject().put("endpoint","https://upi-gateway.fancy-sunset-3893.workers.dev/api/macrodroid/notification")
-  .put("deviceToken","").put("telegramDestinations",JSONArray())
+  .put("deviceToken","")
   .put("providers",JSONArray(listOf("com.phonepe.app","com.google.android.apps.nbu.paisa.user","net.one97.paytm","in.org.npci.upiapp")))
 }
