@@ -19,12 +19,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
-    private val providers = linkedMapOf(
+    private val knownProviders = linkedMapOf(
         "com.phonepe.app" to "PhonePe",
         "com.google.android.apps.nbu.paisa.user" to "Google Pay",
         "net.one97.paytm" to "Paytm",
         "in.org.npci.upiapp" to "BHIM"
     )
+    private val installedApps = linkedMapOf<String, String>()
     private lateinit var endpoint: EditText
     private lateinit var token: EditText
     private lateinit var selectedAppsSummary: TextView
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
 
         val config = SecureConfig.load(this)
+        loadInstalledApps()
         val selected = config.optJSONArray("providers") ?: JSONArray()
         selectedPackages.clear()
         for (i in 0 until selected.length()) selectedPackages.add(selected.optString(i))
@@ -116,29 +118,31 @@ class MainActivity : Activity() {
 
         sectionTitle(root, "GATEWAY CONNECTION", "Link your merchant device")
         val connection = card(root)
-        addFieldLabel(connection, "Gateway HTTPS endpoint")
-        endpoint = editField(config.optString("endpoint"), "https://your-gateway.example/api/macrodroid/notification")
-        connection.addView(endpoint, matchWrap())
-        addFieldLabel(connection, "Device connection token")
-        token = editField(config.optString("deviceToken"), "Paste your device token").apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        connection.addView(token, matchWrap())
-        connection.addView(label(
-            "Use the token created in UPI Gateway → Connect Merchant. Never enter API secrets, database keys, UPI PINs or bank passwords.",
-            11f, muted, false
-        ).apply { setPadding(0, dp(9), 0, dp(2)) })
-        primaryButton(connection, "Save encrypted connection", green) {
-            val url = endpoint.text.toString().trim()
-            val deviceToken = token.text.toString().trim()
-            if (!url.startsWith("https://")) { toast("Gateway endpoint must use HTTPS"); return@primaryButton }
-            if (deviceToken.length < 40) { toast("Enter the device token from UPI Gateway → Connect Merchant"); return@primaryButton }
-            val chosen = selectedPackages.toList()
-            if (chosen.isEmpty()) { toast("Select at least one UPI app"); return@primaryButton }
-            val pa = JSONArray(); chosen.forEach { pa.put(it) }
-            SecureConfig.save(this, JSONObject().put("endpoint", url).put("deviceToken", deviceToken)
-                .put("providers", pa))
-            toast("Gateway connection saved securely")
+        val isConnected = config.optBoolean("connected", false) && config.optString("deviceToken").length >= 40
+        if (isConnected) {
+            connection.addView(label("●  CONNECTED", 16f, green, true))
+            connection.addView(label("This device is linked to your UPI Gateway. The token is stored encrypted.", 12f, muted, false)
+                .apply { setPadding(0, dp(6), 0, dp(10)) })
+            primaryButton(connection, "Disconnect", Color.rgb(239, 68, 68)) {
+                val pa = config.optJSONArray("providers") ?: JSONArray()
+                SecureConfig.save(this, JSONObject().put("endpoint", config.optString("endpoint"))
+                    .put("deviceToken", "").put("connected", false).put("providers", pa))
+                recreate()
+            }
+        } else {
+            addFieldLabel(connection, "Gateway HTTPS endpoint")
+            endpoint = editField(config.optString("endpoint"), "https://your-gateway.example/api/macrodroid/notification")
+            connection.addView(endpoint, matchWrap())
+            addFieldLabel(connection, "Device connection token")
+            token = editField(config.optString("deviceToken"), "Paste your device token").apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            connection.addView(token, matchWrap())
+            connection.addView(label(
+                "Paste the device token created in UPI Gateway → Connect Merchant. Connect verifies it with a real test event.",
+                11f, muted, false
+            ).apply { setPadding(0, dp(9), 0, dp(2)) })
+            primaryButton(connection, "Connect", green) { connectGateway() }
         }
 
 
@@ -159,6 +163,15 @@ class MainActivity : Activity() {
         actionButton(permissions, "Send test message", "Send a real test event to your configured gateway archive", blue) { sendTestMessage() }
         status = label("", 12f, white, false).apply { setPadding(0, dp(13), 0, 0) }
         permissions.addView(status, matchWrap())
+
+        sectionTitle(root, "MESSAGE ACTIVITY", "Received and forwarded messages")
+        val activityCard = card(root)
+        val receivedCount = ForwarderLog.items(this, "received").size
+        val forwardedCount = ForwarderLog.items(this, "forwarded").size
+        activityCard.addView(label("Received: $receivedCount    •    Forwarded: $forwardedCount", 14f, white, true))
+        actionButton(activityCard, "View received messages", "Messages detected from selected apps", blue) { showActivityLog("received") }
+        actionButton(activityCard, "View forwarded messages", "Messages successfully accepted by the gateway", green) { showActivityLog("forwarded") }
+        actionButton(activityCard, "View error logs", "Open this only when you want to inspect failures", Color.rgb(239, 68, 68)) { showActivityLog("error") }
 
         sectionTitle(root, "PRIVACY & SECURITY", "Designed to keep credentials protected")
         val security = card(root)
@@ -190,14 +203,27 @@ class MainActivity : Activity() {
         if (::status.isInitialized) refreshStatus()
     }
 
+    private fun loadInstalledApps() {
+        installedApps.clear()
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        packageManager.queryIntentActivities(launcher, 0).forEach { info ->
+            val pkg = info.activityInfo.packageName
+            val name = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+            if (pkg != packageName && name.isNotBlank()) installedApps[pkg] = name
+        }
+    }
+
+    private fun appName(pkg: String): String = knownProviders[pkg] ?: installedApps[pkg] ?: pkg
+
     private fun refreshSelectedApps() {
-        val names = selectedPackages.mapNotNull { providers[it] }
-        selectedAppsSummary.text = if (names.isEmpty()) "No UPI apps selected" else "Selected: " + names.joinToString(", ")
+        val names = selectedPackages.map { appName(it) }
+        selectedAppsSummary.text = if (names.isEmpty()) "No apps selected" else "Selected (${names.size}): " + names.joinToString(", ")
     }
 
     private fun showProviderPicker() {
-        val packageNames = providers.keys.toList()
-        val names = packageNames.map { providers[it] ?: it }.toTypedArray()
+        val packageNames = installedApps.keys.sortedBy { installedApps[it]?.lowercase() }
+        if (packageNames.isEmpty()) { toast("No launchable apps found on this phone"); return }
+        val names = packageNames.map { installedApps[it] ?: it }.toTypedArray()
         val original = selectedPackages.toSet()
         val checked = BooleanArray(packageNames.size) { selectedPackages.contains(packageNames[it]) }
         AlertDialog.Builder(this).setTitle("Select UPI apps")
@@ -210,7 +236,7 @@ class MainActivity : Activity() {
     private fun openSelectedProvider() {
         val available = selectedPackages.filter { packageManager.getLaunchIntentForPackage(it) != null }
         if (available.isEmpty()) { toast("Select and install a UPI app first"); return }
-        val labels = available.map { providers[it] ?: it }.toTypedArray()
+        val labels = available.map { appName(it) }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Open UPI app").setItems(labels) { _, which ->
             val pkg = available[which]
             val launch = packageManager.getLaunchIntentForPackage(pkg)
@@ -221,20 +247,73 @@ class MainActivity : Activity() {
         }.show()
     }
 
-    private fun sendTestMessage() {
+    private fun eventsEndpoint(value: String): String {
+        val base = value.trim().trimEnd('/')
+        return when {
+            base.endsWith("/api/macrodroid/notification") -> base.removeSuffix("/api/macrodroid/notification") + "/api/macrodroid/events"
+            base.endsWith("/api/macrodroid/events") -> base
+            else -> base + "/api/macrodroid/events"
+        }
+    }
+
+    private fun testPayload() = JSONObject()
+        .put("source", "google_pay")
+        .put("app", "UPI Transaction Forwarder")
+        .put("sender", packageName)
+        .put("title", "Connection test")
+        .put("message", "Test message from UPI Transaction Forwarder. Connectivity test only; not a payment notification.")
+        .put("received_at", java.time.Instant.now().toString())
+        .put("event_type", "forwarder_test")
+
+    private fun connectGateway() {
         val url = endpoint.text.toString().trim()
         val deviceToken = token.text.toString().trim()
-        if (!url.startsWith("https://") || deviceToken.length < 40) { toast("Enter a valid HTTPS gateway endpoint and device token first"); return }
-        val eventsUrl = url.replace("/api/macrodroid/notification", "/api/macrodroid/events")
-        val payload = JSONObject().put("source", "upi_transaction_forwarder").put("app", "UPI Transaction Forwarder")
-            .put("sender", packageName).put("title", "Connection test")
-            .put("message", "Test message from UPI Transaction Forwarder. Connectivity test only; not a payment notification.")
-            .put("received_at", java.time.Instant.now().toString()).put("event_type", "forwarder_test")
+        if (!url.startsWith("https://")) { toast("Gateway endpoint must use HTTPS"); return }
+        if (deviceToken.length !in 40..200) { toast("Enter a valid device token from Connect Merchant"); return }
+        val pa = JSONArray()
+        selectedPackages.forEach { pa.put(it) }
+        if (pa.length() == 0) { toast("Select at least one installed app first"); return }
+        toast("Checking token and connecting…")
+        Thread {
+            val result = GatewayForwarder.postDetailed(eventsEndpoint(url), deviceToken, testPayload())
+            runOnUiThread {
+                if (result.ok) {
+                    SecureConfig.save(this, JSONObject().put("endpoint", url).put("deviceToken", deviceToken)
+                        .put("connected", true).put("providers", pa))
+                    ForwarderLog.add(this, "forwarded", "Connection test", "HTTP " + result.statusCode + ": " + result.response)
+                    toast("Connected successfully")
+                    recreate()
+                } else {
+                    ForwarderLog.add(this, "error", "Connection test", "HTTP " + result.statusCode + ": " + result.response)
+                    toast("Connect failed (HTTP " + result.statusCode + "). Open View error logs for details.")
+                }
+            }
+        }.start()
+    }
+
+    private fun sendTestMessage() {
+        val config = SecureConfig.load(this)
+        val url = config.optString("endpoint")
+        val deviceToken = config.optString("deviceToken")
+        if (!config.optBoolean("connected") || deviceToken.length < 40) {
+            toast("Connect your gateway first"); return
+        }
         toast("Sending test message…")
         Thread {
-            val ok = GatewayForwarder.post(eventsUrl, deviceToken, payload)
-            runOnUiThread { toast(if (ok) "Test message sent to gateway successfully" else "Test message failed. Check endpoint, device token and internet connection.") }
+            val result = GatewayForwarder.postDetailed(eventsEndpoint(url), deviceToken, testPayload())
+            ForwarderLog.add(this, if (result.ok) "forwarded" else "error", "Connection test",
+                "HTTP " + result.statusCode + ": " + result.response)
+            runOnUiThread { toast(if (result.ok) "Test message forwarded successfully" else "Test failed. Open View error logs.") }
         }.start()
+    }
+
+    private fun showActivityLog(type: String) {
+        val entries = ForwarderLog.items(this, type)
+        val content = if (entries.isEmpty()) "No " + type + " messages recorded yet." else entries.joinToString("\n\n") {
+            it.optString("at") + "  •  " + it.optString("app") + "\n" + it.optString("detail")
+        }
+        AlertDialog.Builder(this).setTitle(type.replaceFirstChar { it.uppercase() } + " messages")
+            .setMessage(content).setPositiveButton("Close", null).show()
     }
 
     private fun refreshStatus() {
