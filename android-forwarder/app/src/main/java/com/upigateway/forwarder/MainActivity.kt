@@ -25,10 +25,10 @@ class MainActivity : Activity() {
         "net.one97.paytm" to "Paytm",
         "in.org.npci.upiapp" to "BHIM"
     )
-    private val checks = mutableMapOf<String, CheckBox>()
     private lateinit var endpoint: EditText
     private lateinit var token: EditText
-    private lateinit var telegram: EditText
+    private lateinit var selectedAppsSummary: TextView
+    private val selectedPackages = linkedSetOf<String>()
     private lateinit var status: TextView
 
     private val bg = Color.rgb(7, 12, 22)
@@ -47,6 +47,8 @@ class MainActivity : Activity() {
 
         val config = SecureConfig.load(this)
         val selected = config.optJSONArray("providers") ?: JSONArray()
+        selectedPackages.clear()
+        for (i in 0 until selected.length()) selectedPackages.add(selected.optString(i))
         val scroll = ScrollView(this).apply {
             setBackgroundColor(bg)
             clipToPadding = false
@@ -103,22 +105,14 @@ class MainActivity : Activity() {
         welcome.addView(pill, LinearLayout.LayoutParams(-2, -2))
         root.addView(welcome)
 
-        sectionTitle(root, "MONITORING", "Choose the UPI apps you use")
+        sectionTitle(root, "MONITORING", "Choose which UPI apps to monitor")
         val appCard = card(root)
-        providers.forEach { (pkg, name) ->
-            val cb = CheckBox(this).apply {
-                text = name
-                textSize = 15f
-                setTextColor(white)
-                buttonTintList = android.content.res.ColorStateList.valueOf(blue)
-                isChecked = (0 until selected.length()).any { selected.optString(it) == pkg }
-                setPadding(dp(2), dp(8), 0, dp(8))
-            }
-            checks[pkg] = cb
-            appCard.addView(cb, matchWrap())
+        selectedAppsSummary = label("", 13f, white, true)
+        appCard.addView(selectedAppsSummary, matchWrap())
+        actionButton(appCard, "Select UPI apps", "Choose one or more installed UPI apps", blue) {
+            showProviderPicker()
         }
-        appCard.addView(label("Only selected apps are monitored. You can change this at any time.", 11f, muted, false)
-            .apply { setPadding(0, dp(7), 0, 0) })
+        refreshSelectedApps()
 
         sectionTitle(root, "GATEWAY CONNECTION", "Link your merchant device")
         val connection = card(root)
@@ -139,29 +133,14 @@ class MainActivity : Activity() {
             val deviceToken = token.text.toString().trim()
             if (!url.startsWith("https://")) { toast("Gateway endpoint must use HTTPS"); return@primaryButton }
             if (deviceToken.length < 40) { toast("Enter the device token from UPI Gateway → Connect Merchant"); return@primaryButton }
-            val lines = telegram.text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-            if (lines.any { it.split("|").size != 2 }) { toast("Telegram lines must be BOT_TOKEN|CHAT_ID"); return@primaryButton }
-            val chosen = checks.filterValues { it.isChecked }.keys
+            val chosen = selectedPackages.toList()
             if (chosen.isEmpty()) { toast("Select at least one UPI app"); return@primaryButton }
             val pa = JSONArray(); chosen.forEach { pa.put(it) }
-            val ta = JSONArray(); lines.forEach { ta.put(it) }
             SecureConfig.save(this, JSONObject().put("endpoint", url).put("deviceToken", deviceToken)
-                .put("providers", pa).put("telegramDestinations", ta))
+                .put("providers", pa))
             toast("Gateway connection saved securely")
         }
 
-        sectionTitle(root, "OPTIONAL ALERTS", "Telegram forwarding")
-        val telegramCard = card(root)
-        telegramCard.addView(label("Destinations", 13f, white, true))
-        telegramCard.addView(label("One destination per line: BOT_TOKEN|CHAT_ID", 11f, muted, false)
-            .apply { setPadding(0, dp(4), 0, dp(9)) })
-        val old = config.optJSONArray("telegramDestinations") ?: JSONArray()
-        telegram = editField((0 until old.length()).joinToString("\n") { old.optString(it) }, "BOT_TOKEN|CHAT_ID").apply {
-            minLines = 2
-            maxLines = 5
-            gravity = Gravity.TOP
-        }
-        telegramCard.addView(telegram, matchWrap())
 
         sectionTitle(root, "PERMISSIONS", "Enable Android access")
         val permissions = card(root)
@@ -177,7 +156,7 @@ class MainActivity : Activity() {
                 .show()
         }
         actionButton(permissions, "Open a UPI app", "Choose an installed app to review a transaction", green) {
-            val available = checks.filterValues { it.isChecked }.keys.filter { packageManager.getLaunchIntentForPackage(it) != null }
+            val available = selectedPackages.filter { packageManager.getLaunchIntentForPackage(it) != null }
             if (available.isEmpty()) { toast("Select and install a UPI app first"); return@actionButton }
             val labels = available.map { providers[it] ?: it }.toTypedArray()
             AlertDialog.Builder(this).setTitle("Choose UPI app").setItems(labels) { _, which ->
@@ -185,6 +164,8 @@ class MainActivity : Activity() {
                     ?: toast("UPI app is not installed")
             }.show()
         }
+        actionButton(permissions, "Open transaction history", "Open a selected UPI app so you can view its History or Transactions tab", green) { openSelectedProvider() }
+        actionButton(permissions, "Send test message", "Send a real test event to your configured gateway archive", blue) { sendTestMessage() }
         status = label("", 12f, white, false).apply { setPadding(0, dp(13), 0, 0) }
         permissions.addView(status, matchWrap())
 
@@ -192,11 +173,11 @@ class MainActivity : Activity() {
         val security = card(root)
         security.addView(label("ENCRYPTED ON THIS DEVICE", 12f, green, true))
         security.addView(label(
-            "Your device token and Telegram destinations are encrypted with Android Keystore. Turso and Backblaze credentials stay on the server. OTPs, passwords and UPI PIN fields are excluded.",
+            "Your gateway device token is encrypted with Android Keystore. Turso and Backblaze credentials stay on the server. OTPs, passwords and UPI PIN fields are excluded.",
             12f, muted, false
         ).apply { setPadding(0, dp(7), 0, dp(12)) })
         security.addView(label(
-            "Important: notifications and visible screen text are review signals, not independent bank-confirmed settlement verification. The app never taps payment controls or navigates payment flows automatically.",
+            "Important: notifications and visible screen text are review signals, not independent bank-confirmed settlement verification. The app never taps payment controls or initiates payments. UPI providers may not expose a supported direct link to their history page, so you may need to tap History or Transactions after the app opens.",
             11f, muted, false
         ))
 
@@ -216,6 +197,47 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::status.isInitialized) refreshStatus()
+    }
+
+    private fun refreshSelectedApps() {
+        val names = selectedPackages.mapNotNull { providers[it] }
+        selectedAppsSummary.text = if (names.isEmpty()) "No UPI apps selected" else "Selected: " + names.joinToString(", ")
+    }
+
+    private fun showProviderPicker() {
+        val packageNames = providers.keys.toList()
+        val names = packageNames.map { providers[it] ?: it }.toTypedArray()
+        val checked = BooleanArray(packageNames.size) { selectedPackages.contains(packageNames[it]) }
+        AlertDialog.Builder(this).setTitle("Select UPI apps")
+            .setMultiChoiceItems(names, checked) { _, which, isChecked ->
+                if (isChecked) selectedPackages.add(packageNames[which]) else selectedPackages.remove(packageNames[which])
+            }.setNegativeButton("Cancel", null)
+            .setPositiveButton("Done") { _, _ -> refreshSelectedApps() }.show()
+    }
+
+    private fun openSelectedProvider() {
+        val available = selectedPackages.filter { packageManager.getLaunchIntentForPackage(it) != null }
+        if (available.isEmpty()) { toast("Select and install a UPI app first"); return }
+        val labels = available.map { providers[it] ?: it }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Open UPI app").setItems(labels) { _, which ->
+            packageManager.getLaunchIntentForPackage(available[which])?.let { startActivity(it) } ?: toast("UPI app is not installed")
+        }.show()
+    }
+
+    private fun sendTestMessage() {
+        val url = endpoint.text.toString().trim()
+        val deviceToken = token.text.toString().trim()
+        if (!url.startsWith("https://") || deviceToken.length < 40) { toast("Enter a valid HTTPS gateway endpoint and device token first"); return }
+        val eventsUrl = url.replace("/api/macrodroid/notification", "/api/macrodroid/events")
+        val payload = JSONObject().put("source", "upi_transaction_forwarder").put("app", "UPI Transaction Forwarder")
+            .put("sender", packageName).put("title", "Connection test")
+            .put("message", "Test message from UPI Transaction Forwarder. Connectivity test only; not a payment notification.")
+            .put("received_at", java.time.Instant.now().toString()).put("event_type", "forwarder_test")
+        toast("Sending test message…")
+        Thread {
+            val ok = GatewayForwarder.post(eventsUrl, deviceToken, payload)
+            runOnUiThread { toast(if (ok) "Test message sent to gateway successfully" else "Test message failed. Check endpoint, device token and internet connection.") }
+        }.start()
     }
 
     private fun refreshStatus() {
