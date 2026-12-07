@@ -179,7 +179,7 @@ class MainActivity : Activity() {
                 .show()
         }
         actionButton(permissions, "Open transaction history", "Manual diagnostic: opens a selected app and starts a short visible history-review session", green) { openSelectedProvider() }
-        actionButton(permissions, "Send test message", "Send a real test event to your configured gateway archive", blue) { sendTestMessage() }
+        actionButton(permissions, "Test connection / Send test message", "Send a real test event to the gateway and verify server receipt", blue) { sendTestMessage() }
         status = label("", 12f, white, false).apply { setPadding(0, dp(13), 0, 0) }
         permissions.addView(status, matchWrap())
 
@@ -361,23 +361,31 @@ class MainActivity : Activity() {
         val pa = JSONArray()
         selectedPackages.forEach { pa.put(it) }
         if (pa.length() == 0) { toast("Select at least one installed app first"); return }
-        toast("Checking token and connecting…")
+        toast("Verifying device and sending a live test event…")
         Thread {
-            val result = GatewayForwarder.postDetailed(
+            val check = GatewayForwarder.postDetailed(
                 SecureConfig.SERVER_BASE_URL + "/api/macrodroid/connection-check",
                 deviceToken,
                 JSONObject().put("app", "UPI Transaction Forwarder").put("check", "database")
             )
+            if (!check.ok) {
+                ForwarderLog.add(this, "error", "Connection test", "Credential/database check failed. HTTP " + check.statusCode + ": " + check.response)
+                runOnUiThread { toast("Connection failed (HTTP " + check.statusCode + "). Open error logs.") }
+                return@Thread
+            }
+            val test = testPayload()
+            ForwarderLog.add(this, "received", "Connection test", test.toString())
+            val sent = GatewayForwarder.postDetailed(eventsEndpoint(url), deviceToken, test)
+            ForwarderLog.add(this, if (sent.ok) "forwarded" else "error", "Connection test",
+                "Live test event HTTP " + sent.statusCode + ": " + sent.response + "\nPayload: " + test)
             runOnUiThread {
-                if (result.ok) {
+                if (sent.ok) {
                     SecureConfig.save(this, JSONObject().put("endpoint", url).put("deviceToken", deviceToken)
                         .put("connected", true).put("providers", pa))
-                    ForwarderLog.add(this, "forwarded", "Connection test", "HTTP " + result.statusCode + ": " + result.response)
-                    toast("Connected successfully")
+                    toast("Connected — test event received by server")
                     recreate()
                 } else {
-                    ForwarderLog.add(this, "error", "Connection test", "HTTP " + result.statusCode + ": " + result.response)
-                    toast("Connect failed (HTTP " + result.statusCode + "). Open View error logs for details.")
+                    toast("Server test event failed (HTTP " + sent.statusCode + "). Open error logs.")
                 }
             }
         }.start()
@@ -391,11 +399,14 @@ class MainActivity : Activity() {
             toast("Connect your gateway first"); return
         }
         toast("Sending test message…")
+        toast("Sending a live test event to the gateway…")
         Thread {
-            val result = GatewayForwarder.postDetailed(eventsEndpoint(url), deviceToken, testPayload())
+            val payload = testPayload()
+            ForwarderLog.add(this, "received", "Connection test", payload.toString())
+            val result = GatewayForwarder.postDetailed(eventsEndpoint(url), deviceToken, payload)
             ForwarderLog.add(this, if (result.ok) "forwarded" else "error", "Connection test",
-                "HTTP " + result.statusCode + ": " + result.response)
-            runOnUiThread { toast(if (result.ok) "Test message forwarded successfully" else "Test failed. Open View error logs.") }
+                "HTTP " + result.statusCode + ": " + result.response + "\nPayload: " + payload)
+            runOnUiThread { toast(if (result.ok) "Server received the test event" else "Test failed (HTTP " + result.statusCode + "). Open View error logs.") }
         }.start()
     }
 
