@@ -4,7 +4,7 @@ import { getTurso } from "@/lib/turso";
 
 export const runtime = "nodejs";
 
-function safeText(value: unknown, max = 1200): string {
+function safeText(value: unknown, max = 5000): string {
   return typeof value === "string"
     ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max)
     : "";
