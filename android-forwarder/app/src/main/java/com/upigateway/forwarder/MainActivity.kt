@@ -264,6 +264,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun notificationEndpoint(value: String): String {
+        val base = value.trim().trimEnd('/')
+        return when {
+            base.endsWith("/api/macrodroid/notification") -> base
+            base.endsWith("/api/macrodroid/events") -> base.removeSuffix("/api/macrodroid/events") + "/api/macrodroid/notification"
+            else -> base + "/api/macrodroid/notification"
+        }
+    }
+
     private fun testPayload() = JSONObject()
         .put("source", "google_pay")
         .put("app", "UPI Transaction Forwarder")
@@ -274,7 +283,7 @@ class MainActivity : Activity() {
         .put("event_type", "forwarder_test")
 
     private fun connectGateway() {
-        val url = endpoint.text.toString().trim()
+        val url = notificationEndpoint(endpoint.text.toString())
         val deviceToken = token.text.toString().trim()
         if (!url.startsWith("https://")) { toast("Gateway endpoint must use HTTPS"); return }
         if (deviceToken.length !in 40..200) { toast("Enter a valid device token from Connect Merchant"); return }
