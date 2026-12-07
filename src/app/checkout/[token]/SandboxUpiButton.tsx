@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 type PaymentStatus = "pending" | "paid" | "failed";
@@ -44,6 +44,25 @@ export default function SandboxUpiButton({
   googlePayMcc: string;
 }) {
   const [copied, setCopied] = useState("");
+  const checkoutVisitHandled = useRef(false);
+
+  // Allow the first checkout visit. If this same payment link is opened again
+  // or refreshed in this browser, return the customer to the Overview page.
+  useEffect(() => {
+    if (checkoutVisitHandled.current) return;
+    checkoutVisitHandled.current = true;
+    try {
+      const visitKey = `upi-gateway:checkout-visited:${token}`;
+      if (window.localStorage.getItem(visitKey) === "1") {
+        window.location.replace("/?view=overview");
+        return;
+      }
+      window.localStorage.setItem(visitKey, "1");
+    } catch {
+      // If browser storage is unavailable, keep checkout usable rather than
+      // blocking payment access.
+    }
+  }, [token]);
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
