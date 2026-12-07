@@ -46,6 +46,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
 
         val config = SecureConfig.load(this)
+        val fixedEndpoint = SecureConfig.SERVER_BASE_URL + "/api/macrodroid/notification"
+        if (config.optString("endpoint") != fixedEndpoint) {
+            config.put("endpoint", fixedEndpoint)
+            SecureConfig.save(this, config)
+        }
         loadInstalledApps()
         val selected = config.optJSONArray("providers") ?: JSONArray()
         selectedPackages.clear()
