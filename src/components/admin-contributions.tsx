@@ -64,15 +64,16 @@ export default function AdminContributions() {
     if (!user) throw new Error("Please sign in again.");
     return user.getIdToken();
   }
-  async function refresh() {
-    setLoading(true); setError("");
+  async function refresh(silent = false) {
+    if (!silent) setLoading(true);
+    setError("");
     try {
       const response = await fetch("/api/admin/contributions", { headers: { Authorization: "Bearer " + await token() }, cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load contribution data.");
       setCampaigns(data.campaigns || []); setContributions(data.contributions || []);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load contribution data."); }
-    finally { setLoading(false); }
+    finally { if (!silent) setLoading(false); }
   }
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -89,7 +90,12 @@ export default function AdminContributions() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create QR."); }
     finally { setBusy(false); }
   }
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    // Keep the admin register current when a new notification is forwarded.
+    const interval = window.setInterval(() => { void refresh(true); }, 15000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const days = useMemo(() => {
     const unique = Array.from(new Set(contributions.map(c => localDateKey(c.created_at)))).filter(d => d !== "unknown-date").sort().reverse();
