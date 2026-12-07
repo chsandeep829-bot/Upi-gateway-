@@ -12,7 +12,7 @@ export const runtime = "nodejs";
  */
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization") || "";
-  const token = authorization.match(/^Bearer\\s+([^\\s]+)\\s*$/i)?.[1]?.trim() || "";
+  const token = authorization.match(/^Bearer\s+([^\s]+)\s*$/i)?.[1]?.trim() || "";
 
   if (!token || token.length < 40 || token.length > 200) {
     return NextResponse.json({ ok: false, connected: false, error: "Invalid device secret format." }, { status: 401 });
