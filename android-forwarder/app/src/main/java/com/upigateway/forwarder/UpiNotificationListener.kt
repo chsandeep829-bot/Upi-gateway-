@@ -8,12 +8,12 @@ import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.security.MessageDigest
-import java.time.Instant
-import java.util.concurrent.Executors
-import org.json.JSONObject
 
+/**
+ * Incoming notification text is used locally only to decide whether to show
+ * a review prompt. Notification content is never sent to the gateway.
+ */
 class UpiNotificationListener : NotificationListenerService() {
-    private val executor = Executors.newSingleThreadExecutor()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val config = SecureConfig.load(this)
@@ -21,70 +21,41 @@ class UpiNotificationListener : NotificationListenerService() {
         val providers = config.optJSONArray("providers") ?: return
         if ((0 until providers.length()).none { providers.optString(it) == sbn.packageName }) return
 
-        val postedAt = sbn.postTime
-        val age = System.currentTimeMillis() - postedAt
+        val age = System.currentTimeMillis() - sbn.postTime
         if (age < 0 || age > 5 * 60 * 1000L) return
 
         val extras = sbn.notification.extras
         val title = extras.getCharSequence("android.title")?.toString().orEmpty()
         val text = extras.getCharSequence("android.text")?.toString().orEmpty()
         val big = extras.getCharSequence("android.bigText")?.toString().orEmpty()
-        val message = listOf(title, text, big).filter { it.isNotBlank() }.distinct().joinToString(" ")
-        if (message.isBlank() || isOtp(message)) return
+        val localText = listOf(title, text, big).filter { it.isNotBlank() }.distinct().joinToString(" ")
+        if (localText.isBlank() || isOtp(localText) || !isIncomingCredit(localText)) return
 
-        val endpoint = config.optString("endpoint")
-        val deviceToken = config.optString("deviceToken")
-        if (!endpoint.startsWith("https://") || deviceToken.length !in 40..200) return
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest((sbn.packageName + "|" + sbn.postTime + "|" + localText).toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val prefs = getSharedPreferences("upi_forwarder_review_prompts", MODE_PRIVATE)
+        val seen = prefs.getStringSet("prompt_hashes", emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (digest in seen) return
+        seen.add(digest)
+        prefs.edit().putStringSet("prompt_hashes", seen.toList().takeLast(200).toSet()).apply()
 
         val appName = try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
         } catch (_: Exception) { sbn.packageName }
 
-        val payload = JSONObject()
-            .put("source", "google_pay")
-            .put("app", appName)
-            .put("sender", sbn.packageName)
-            .put("title", title.take(180))
-            .put("message", message.take(1200))
-            .put("received_at", Instant.ofEpochMilli(postedAt).toString())
+        // A tap on the review alert opens the UPI app. The accessibility service
+        // may then open a clearly labelled History/Transactions control.
+        getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
+            .putString("pending_package", sbn.packageName)
+            .putLong("requested_at", System.currentTimeMillis())
+            .putString("review_package", sbn.packageName)
+            .putLong("review_until", System.currentTimeMillis() + 5 * 60 * 1000L)
+            .apply()
 
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest((sbn.packageName + "|" + postedAt + "|" + message).toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        val prefs = getSharedPreferences("upi_forwarder_dedupe", MODE_PRIVATE)
-        val seen = prefs.getStringSet("sent_hashes", emptySet())?.toMutableSet() ?: mutableSetOf()
-        if (digest in seen) return
-        seen.add(digest)
-        prefs.edit().putStringSet("sent_hashes", seen.toList().takeLast(300).toSet()).apply()
-
-        val incoming = Regex(
-            "\\b(received|credited|you got|money received|payment received|upi credit)\\b",
-            RegexOption.IGNORE_CASE
-        ).containsMatchIn(message)
-        val target = if (incoming) endpoint else eventsEndpoint(endpoint)
-        ForwarderLog.add(this, "received", appName, message)
-        if (incoming) postReviewAlert(appName, sbn.packageName)
-
-        executor.execute {
-            val result = GatewayForwarder.postDetailed(target, deviceToken, payload)
-            if (result.ok) {
-                ForwarderLog.add(this, "forwarded", appName, "HTTP " + result.statusCode + ": " + result.response)
-            } else {
-                ForwarderLog.add(this, "error", appName, "HTTP " + result.statusCode + ": " + result.response)
-                val current = prefs.getStringSet("sent_hashes", emptySet())?.toMutableSet() ?: mutableSetOf()
-                current.remove(digest)
-                prefs.edit().putStringSet("sent_hashes", current).apply()
-            }
-        }
-    }
-
-    private fun eventsEndpoint(value: String): String {
-        val base = value.trim().trimEnd('/')
-        return when {
-            base.endsWith("/api/macrodroid/notification") -> base.removeSuffix("/api/macrodroid/notification") + "/api/macrodroid/events"
-            base.endsWith("/api/macrodroid/events") -> base
-            else -> base + "/api/macrodroid/events"
-        }
+        ForwarderLog.add(this, "received", appName,
+            "Incoming payment alert detected locally. Waiting for transaction history review; notification content was not forwarded.")
+        postReviewAlert(appName, sbn.packageName)
     }
 
     private fun postReviewAlert(appName: String, pkg: String) {
@@ -94,7 +65,9 @@ class UpiNotificationListener : NotificationListenerService() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val channel = "upi_transaction_review"
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(channel, "UPI transaction review", NotificationManager.IMPORTANCE_HIGH))
+            manager.createNotificationChannel(
+                NotificationChannel(channel, "UPI transaction review", NotificationManager.IMPORTANCE_HIGH)
+            )
         }
         val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return
         val pending = PendingIntent.getActivity(
@@ -103,20 +76,20 @@ class UpiNotificationListener : NotificationListenerService() {
         )
         val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
         notification.setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("$appName payment message detected")
-            .setContentText("Tap to open $appName and review the transaction. Do not approve or pay again.")
+            .setContentTitle("$appName transaction review needed")
+            .setContentText("Tap to open $appName. Open the transaction details to forward its UTR and amount.")
             .setContentIntent(pending)
             .setAutoCancel(true)
         manager.notify(pkg.hashCode(), notification.build())
     }
 
+    private fun isIncomingCredit(value: String): Boolean = Regex(
+        "\\b(received|credited|you got|money received|payment received|upi credit|cashback received)\\b",
+        RegexOption.IGNORE_CASE
+    ).containsMatchIn(value)
+
     private fun isOtp(value: String) = Regex(
         "\\b(otp|one[- ]time password|verification code|security code|login code|passcode)\\b",
         RegexOption.IGNORE_CASE
     ).containsMatchIn(value)
-
-    override fun onDestroy() {
-        executor.shutdown()
-        super.onDestroy()
-    }
 }
