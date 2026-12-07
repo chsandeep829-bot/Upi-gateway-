@@ -17,7 +17,10 @@ function normalizeOrderRef(value: string): string {
 function parsePayment(text: string, structured: Record<string, unknown> = {}) {
   const ref = text.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i)?.[0]
     || safeText(structured.order_id ?? structured.order_ref, 80);
-  const amountText = text.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
+  // Prefer the amount immediately following GPay's "Paid you" title.
+  const paidYouText = text.match(/\bpaid\s+you\b([\s\S]{0,240})/i)?.[1] || "";
+  const amountText = paidYouText.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1]
+    || text.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
   const structuredAmount = typeof structured.amount === "number" || typeof structured.amount === "string"
     ? Number(String(structured.amount).replace(/,/g, "").trim()) : NaN;
   const amount = amountText ? Number(amountText.replace(/,/g, "")) : structuredAmount;
