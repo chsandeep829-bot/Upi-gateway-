@@ -1,5 +1,6 @@
 package com.upigateway.forwarder
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -123,7 +124,15 @@ class UpiNotificationListener : NotificationListenerService() {
             val originalAction = sbn.notification.contentIntent
             val opened = if (originalAction != null) {
                 try {
-                    originalAction.send()
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        val options = ActivityOptions.makeBasic()
+                            .setPendingIntentBackgroundActivityStartMode(
+                                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                            )
+                        originalAction.send(this, 0, null, null, null, null, options.toBundle())
+                    } else {
+                        originalAction.send()
+                    }
                     true
                 } catch (_: PendingIntent.CanceledException) {
                     false
