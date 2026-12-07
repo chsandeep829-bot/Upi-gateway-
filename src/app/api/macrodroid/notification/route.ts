@@ -21,7 +21,7 @@ function parsePayment(text: string) {
   const amountMinor = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
   const utr = text.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
   const phonepeTransactionId = text.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
-  const genericTransactionRef = text.match(/\b(?:UPI\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\s*(?:REF)|TXN\s*(?:ID|REF))\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
+  const genericTransactionRef = text.match(/\b(?:GOOGLE\s*PAY\s+)?(?:UPI\s+)?(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?)|TXN\s*(?:ID|REF)|UPI\s*(?:REF(?:ERENCE)?|TXN(?:\s*ID)?))\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
   const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(text);
   return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful };
@@ -82,7 +82,11 @@ export async function POST(request: Request) {
     const message = safeText([notificationText, screenText].filter(Boolean).join("\n"), 12000);
     const title = safeText(body.title, 180);
     const sender = safeText(body.sender ?? body.address, 120);
-    const appName = safeText(body.app ?? body.app_name ?? (source === "phonepe" ? "PhonePe" : ""), 100);
+    const packageName = safeText(body.package ?? body.package_name, 180);
+    if (source === "google_pay" && packageName !== "com.google.android.apps.nbu.paisa.user") {
+      return NextResponse.json({ error: "Google Pay events must come from the official Google Pay Android package." }, { status: 403 });
+    }
+    const appName = safeText(body.app ?? body.app_name ?? (source === "phonepe" ? "PhonePe" : source === "google_pay" ? "Google Pay" : ""), 100);
     const receivedAt = safeText(body.received_at, 80);
     const combinedText = [title, message].filter(Boolean).join("\n");
     const shouldDiscard = !isTest && (!message || looksLikeOtp(combinedText));
