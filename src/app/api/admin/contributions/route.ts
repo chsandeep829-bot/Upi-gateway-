@@ -15,6 +15,14 @@ async function requireAdmin(request: Request) {
   return identity;
 }
 
+function displayPayerName(row: Record<string, unknown>): string {
+  const saved = typeof row.contributor_name === "string" ? row.contributor_name.trim() : "";
+  if (saved && saved.toLowerCase() !== "contributor") return saved;
+  const note = typeof row.notification_text === "string" ? row.notification_text : "";
+  const paidYou = note.match(/(?:^|\\n)\\s*([A-Za-z][A-Za-z .'-]{1,78}?)\\s+paid\\s+you\\b/i)?.[1];
+  return paidYou?.trim() || saved || "Unknown payer";
+}
+
 export async function GET(request: Request) {
   try {
     const admin = await requireAdmin(request);
@@ -24,13 +32,13 @@ export async function GET(request: Request) {
       args: [admin.uid]
     });
     const contributions = await db.execute({
-      sql: "SELECT c.id, c.contributor_name, c.amount_minor, c.transaction_ref, c.created_at, p.title FROM contributions c JOIN contribution_campaigns p ON p.id=c.campaign_id WHERE p.merchant_uid=? ORDER BY c.created_at ASC",
+      sql: "SELECT c.id, c.contributor_name, c.amount_minor, c.transaction_ref, c.created_at, c.notification_text, p.title FROM contributions c JOIN contribution_campaigns p ON p.id=c.campaign_id WHERE p.merchant_uid=? ORDER BY c.created_at ASC",
       args: [admin.uid]
     });
     const base = new URL(request.url);
     return NextResponse.json({
       campaigns: campaigns.rows.map(row => ({ ...row, url: new URL("/contribute/" + String(row.public_slug), base.origin).toString() })),
-      contributions: contributions.rows.map(row => ({ ...row, amount: (Number(row.amount_minor) / 100).toFixed(2) }))
+      contributions: contributions.rows.map(row => ({ ...row, contributor_name: displayPayerName(row as Record<string, unknown>), amount: (Number(row.amount_minor) / 100).toFixed(2) }))
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     const unauthorized = error instanceof Error && error.message === "UNAUTHORIZED";
