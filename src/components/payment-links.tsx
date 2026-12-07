@@ -8,7 +8,7 @@ type PlanUsage = { name: string; monthlyLimit: number; monthlyUsed: number; mont
 
 type PaymentLink = {
   id: string; orderRef: string; url: string; amountMinor: number; currency: string; customerName: string;
-  description: string; status: "active" | "cancelled" | "expired"; expiresAt: string; createdAt: string;
+  description: string; status: "active" | "cancelled" | "expired"; paymentStatus: "pending" | "pending_verification" | "paid" | "failed" | "expired"; expiresAt: string; createdAt: string;
 };
 
 async function api<T>(method = "GET", body?: unknown): Promise<T> {
@@ -45,8 +45,8 @@ export default function PaymentLinks() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const refresh = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const result = await api<{ links: PaymentLink[]; merchantUpiId?: string; merchantName?: string; plan?: PlanUsage }>();
       setMerchantUpiId(result.merchantUpiId || "");
@@ -55,10 +55,14 @@ export default function PaymentLinks() {
       if (result.plan) setPlan(result.plan);
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load payment links."); }
-    finally { setLoading(false); }
+    finally { if (showLoading) setLoading(false); }
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const timer = window.setInterval(() => void refresh(false), 5000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +113,7 @@ export default function PaymentLinks() {
     <div className="payment-link-list-heading"><strong><Link2 size={16}/> Recent payment links</strong><span>{links.length} links</span></div>
     {loading ? <p className="empty-state">Loading payment links…</p> : links.length === 0 ? <p className="empty-state">No payment links yet. Create your first link above.</p> : links.map(link => <article className="payment-link-row" key={link.id}>
       <div className="payment-link-row-main"><strong>{money(link.amountMinor)}</strong><span>{link.description || link.customerName || "Payment link"}</span><small>{link.customerName ? `Customer: ${link.customerName} · ` : ""}Expires {new Date(link.expiresAt).toLocaleString()}</small><small>Order reference: <code>{link.orderRef}</code></small><code>{link.url}</code></div>
-      <div className="payment-link-row-actions"><span className={`payment-link-status ${link.status}`}>{link.status}</span><button type="button" title="Copy link" onClick={() => navigator.clipboard.writeText(link.url)}><Copy size={14}/></button><a href={link.url} target="_blank" rel="noreferrer" title="Open checkout link"><ExternalLink size={14}/></a>{link.status === "active" && <button type="button" title="Cancel link" disabled={busy} onClick={() => void cancel(link.id)}><Trash2 size={14}/></button>}</div>
+      <div className="payment-link-row-actions"><span className={`payment-link-status ${link.paymentStatus === "paid" ? "paid" : link.status}`}>{link.paymentStatus === "paid" ? "paid" : link.status}</span><button type="button" title="Copy link" onClick={() => navigator.clipboard.writeText(link.url)}><Copy size={14}/></button><a href={link.url} target="_blank" rel="noreferrer" title="Open checkout link"><ExternalLink size={14}/></a>{link.status === "active" && link.paymentStatus !== "paid" && <button type="button" title="Cancel link" disabled={busy} onClick={() => void cancel(link.id)}><Trash2 size={14}/></button>}</div>
     </article>)}
     <p className="payment-link-safety">Monthly allowance counts generated payment links, not completed or bank-verified transactions. Direct UPI checkout sends funds to the merchant UPI ID; this platform does not verify settlement. This direct UPI checkout does not require a payment-provider account. A forwarded notification is only an alert; verify receipt in your bank account before fulfilling an order.</p>
   </section>;
