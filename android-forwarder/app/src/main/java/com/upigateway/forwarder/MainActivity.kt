@@ -134,7 +134,7 @@ class MainActivity : Activity() {
             "Use the token created in UPI Gateway → Connect Merchant. Never enter API secrets, database keys, UPI PINs or bank passwords.",
             11f, muted, false
         ).apply { setPadding(0, dp(9), 0, dp(2)) })
-        primaryButton("Save encrypted connection", green) {
+        primaryButton(connection, "Save encrypted connection", green) {
             val url = endpoint.text.toString().trim()
             val deviceToken = token.text.toString().trim()
             if (!url.startsWith("https://")) { toast("Gateway endpoint must use HTTPS"); return@primaryButton }
@@ -263,7 +263,7 @@ class MainActivity : Activity() {
         setPadding(dp(13), dp(11), dp(13), dp(11))
     }
 
-    private fun primaryButton(text: String, color: Int, action: () -> Unit) {
+    private fun primaryButton(parent: LinearLayout, text: String, color: Int, action: () -> Unit) {
         val button = Button(this).apply {
             this.text = text
             textSize = 14f
@@ -275,12 +275,8 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
         val lp = matchWrap().apply { topMargin = dp(15) }
-        // Place the save action immediately after the connection fields.
-        (rootView as? ViewGroup)?.let { }
-        connectionButtonHost?.addView(button, lp)
+        parent.addView(button, lp)
     }
-
-    private var connectionButtonHost: LinearLayout? = null
 
     private fun actionButton(parent: LinearLayout, title: String, subtitle: String, color: Int, action: () -> Unit) {
         val button = LinearLayout(this).apply {
