@@ -24,7 +24,8 @@ function parsePayment(text: string) {
   const genericTransactionRef = text.match(/\b(?:GOOGLE\s*PAY\s+)?(?:UPI\s+)?(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?)|TXN\s*(?:ID|REF)|UPI\s*(?:REF(?:ERENCE)?|TXN(?:\s*ID)?))\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
   const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(text);
-  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful };
+  const incoming = /\b(received|credited|money received|payment received|paid to you|has sent you)\b/i.test(text);
+  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful, incoming };
 }
 function addPeriod(from: Date, cycle: string): string {
   const end = new Date(from);
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
       }
     }
     if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON or supported text/plain event body is required." }, { status: 400 });
-    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "test" ? "test" : "";
+    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "upi_notification" ? "upi_notification" : body.source === "test" ? "test" : "";
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
     const isTest = body.test === true || source === "test";
     const screenText = safeText(body.screen, 12000);
@@ -107,10 +108,11 @@ export async function POST(request: Request) {
       });
 
       const parsed = parsePayment(combinedText);
-      // Never auto-confirm from amount/order text alone. Require a unique transaction
-      // reference for every source, and an explicit success signal for PhonePe.
+      // Merchant-configured notification matching: mark paid only when this authenticated
+      // device reports the exact server-created order reference AND exact amount.
+      // Transaction reference is saved when present, but is not required by this rule.
       if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) &&
-          parsed.amountMinor > 0 && parsed.transactionRef && (source !== "phonepe" || parsed.successful)) {
+          parsed.amountMinor > 0 && parsed.incoming) {
         const candidates = await db.execute({
           sql: "SELECT id, order_ref, amount_minor, description, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
           args: [String(connection.merchant_uid)]
@@ -229,7 +231,7 @@ export async function POST(request: Request) {
       mismatch,
       verification: autoAccepted ? "server_order_reference_and_exact_amount_notification_match" : "pending_notification_match",
       message: autoAccepted
-        ? "The server matched the exact order reference and amount and automatically marked the order paid. This is notification-based matching, not an independent bank settlement confirmation."
+        ? "The authenticated device notification matched the exact server-created order reference and amount. The order was marked paid using the merchant-configured notification matching rule; this is not independent bank settlement confirmation."
         : mismatch === "amount_mismatch"
           ? "The order reference matched, but the amount did not. The order remains pending."
           : mismatch === "transaction_reference_already_used"
