@@ -1,15 +1,23 @@
 package com.upigateway.forwarder
 
-import org.json.JSONObject
-import java.time.Instant
-import java.util.concurrent.Executors
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import org.json.JSONObject
 import java.security.MessageDigest
+import java.time.Instant
+import java.util.concurrent.Executors
 
-/** Captures incoming payment notification fields and forwards them to the archive endpoint. */
+/** Captures notification-exposed payment data and offers a user-visible history review when UTR is absent. */
 class UpiNotificationListener : NotificationListenerService() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val reviewChannel = "upi_transaction_review"
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val config = SecureConfig.load(this)
@@ -21,10 +29,25 @@ class UpiNotificationListener : NotificationListenerService() {
         if (age < 0 || age > 5 * 60 * 1000L) return
 
         val extras = sbn.notification.extras
-        val title = extras.getCharSequence("android.title")?.toString().orEmpty()
-        val text = extras.getCharSequence("android.text")?.toString().orEmpty()
-        val big = extras.getCharSequence("android.bigText")?.toString().orEmpty()
-        val localText = listOf(title, text, big).filter { it.isNotBlank() }.distinct().joinToString(" ")
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        val extraParts = mutableListOf<String>()
+        extraParts.addAll(listOf(title, text, big))
+        listOf(
+            Notification.EXTRA_SUB_TEXT,
+            Notification.EXTRA_SUMMARY_TEXT,
+            Notification.EXTRA_INFO_TEXT,
+            Notification.EXTRA_TITLE_BIG
+        ).forEach { key -> extras.getCharSequence(key)?.toString()?.let(extraParts::add) }
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { extraParts.add(it.toString()) }
+        // Some providers put expanded notification fields in additional CharSequence extras.
+        extras.keySet().forEach { key ->
+            val value = extras.get(key)
+            if (value is CharSequence) extraParts.add(value.toString())
+            if (value is Array<*>) value.filterIsInstance<CharSequence>().forEach { extraParts.add(it.toString()) }
+        }
+        val localText = extraParts.filter { it.isNotBlank() }.distinct().joinToString(" ").take(5000)
         if (localText.isBlank() || isOtp(localText) || !isIncomingCredit(localText)) return
 
         val digest = MessageDigest.getInstance("SHA-256")
@@ -36,13 +59,8 @@ class UpiNotificationListener : NotificationListenerService() {
         seen.add(digest)
         prefs.edit().putStringSet("prompt_hashes", seen.toList().takeLast(200).toSet()).apply()
 
-        val appName = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
-        } catch (_: Exception) { sbn.packageName }
-
-        // Background-only mode: never launch or foreground the payment app.
-        // Forward only the notification fields actually exposed by Android.
-        val utr = Regex("""\b(?:UTR|RRN|UPI\s*REF(?:ERENCE)?)\s*[:#-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE)
+        val appName = appLabel(sbn.packageName)
+        val utr = Regex("""\b(?:UTR|RRN|UPI\s*REF(?:ERENCE)?|REFERENCE\s*(?:NO|NUMBER))\s*[:#-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1)?.uppercase().orEmpty()
         val amount = Regex("""(?:₹|INR\s*|Rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
             .find(localText)?.groupValues?.get(1)?.replace(",", "").orEmpty()
@@ -50,8 +68,9 @@ class UpiNotificationListener : NotificationListenerService() {
             .find(localText)?.groupValues?.get(1).orEmpty()
         val status = Regex("""\b(successful|completed|success|pending|failed)\b""", RegexOption.IGNORE_CASE)
             .find(localText)?.value?.uppercase().orEmpty()
+        val capturedAt = Instant.now().toString()
         val details = JSONObject()
-            .put("schema_version", 1)
+            .put("schema_version", 2)
             .put("order_id", orderId)
             .put("utr", utr)
             .put("amount", amount)
@@ -62,7 +81,9 @@ class UpiNotificationListener : NotificationListenerService() {
             .put("notification_title", title)
             .put("notification_text", text)
             .put("notification_big_text", big)
-            .put("captured_at", Instant.now().toString())
+            .put("notification_all_text", localText)
+            .put("notification_post_time", sbn.postTime)
+            .put("captured_at", capturedAt)
         val payload = JSONObject()
             .put("source", providerSource(sbn.packageName))
             .put("app", appName)
@@ -73,16 +94,19 @@ class UpiNotificationListener : NotificationListenerService() {
             .put("utr", utr)
             .put("amount", amount)
             .put("transaction_status", status)
-            .put("received_at", Instant.now().toString())
+            .put("received_at", capturedAt)
             .put("event_type", "background_upi_notification")
+
         ForwarderLog.add(this, "received", appName,
-            "Incoming payment notification captured in background. UTR " + if (utr.isBlank()) "not exposed by notification" else utr)
+            "Incoming payment notification captured. " +
+                if (utr.isBlank()) "UTR not exposed; transaction-history review is available." else "UTR $utr")
         val token = config.optString("deviceToken")
         val endpoint = config.optString("endpoint")
         if (token.length !in 40..200 || !endpoint.startsWith("https://")) {
             ForwarderLog.add(this, "error", appName, "Gateway configuration is incomplete; background event not sent.")
             return
         }
+
         worker.execute {
             val archiveUrl = endpoint
                 .replace(Regex("/api/macrodroid/notification/?$"), "/api/macrodroid/events")
@@ -91,7 +115,54 @@ class UpiNotificationListener : NotificationListenerService() {
             ForwarderLog.add(this, if (result.ok) "forwarded" else "error", appName,
                 "HTTP " + result.statusCode + ": " + result.response)
         }
+
+        // Android blocks most background activity launches. Ask the user to open the provider visibly
+        // only when the notification itself did not expose a UTR.
+        if (utr.isBlank()) postHistoryReview(sbn.packageName, appName, amount, orderId, sbn.id)
     }
+
+    private fun postHistoryReview(pkg: String, appName: String, amount: String, orderId: String, notificationId: Int) {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(reviewChannel, "UPI transaction review", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "A shortcut to inspect a payment's visible transaction details when its notification omits the UTR." }
+            )
+        }
+        val intent = Intent(this, MainActivity::class.java)
+            .setAction("com.upigateway.forwarder.REVIEW_TRANSACTION")
+            .putExtra("review_package", pkg)
+            .putExtra("review_amount", amount)
+            .putExtra("review_order_id", orderId)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val requestCode = (pkg + notificationId + System.currentTimeMillis()).hashCode()
+        val pending = PendingIntent.getActivity(
+            this, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = Notification.Builder(this, reviewChannel)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Payment received — UTR not in notification")
+            .setContentText("Tap to open $appName and inspect transaction history.")
+            .setStyle(Notification.BigTextStyle().bigText(
+                "The payment notification did not include a UTR. Tap Open transaction history to bring $appName to the foreground. Accessibility will read visible transaction details; it will not enter a PIN or initiate a payment."
+            ))
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_menu_view),
+                    "Open transaction history",
+                    pending
+                ).build()
+            )
+            .build()
+        manager.notify(requestCode, notification)
+    }
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) { pkg }
 
     private fun providerSource(pkg: String): String = when (pkg) {
         "com.google.android.apps.nbu.paisa.user" -> "google_pay"
