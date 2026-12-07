@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.Executors
 
-/** Captures notification-exposed payment data and offers a user-visible history review when UTR is absent. */
+/** Captures notification-exposed payment data and attempts the provider's original notification action when UTR is absent. */
 class UpiNotificationListener : NotificationListenerService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val reviewChannel = "upi_transaction_review"
@@ -116,9 +116,41 @@ class UpiNotificationListener : NotificationListenerService() {
                 "HTTP " + result.statusCode + ": " + result.response)
         }
 
-        // Android blocks most background activity launches. Ask the user to open the provider visibly
-        // only when the notification itself did not expose a UTR.
-        if (utr.isBlank()) postHistoryReview(sbn.packageName, appName, amount, orderId, sbn.id, sbn.notification.contentIntent)
+        // Arm the visible-screen reader, then try the provider's original notification action.
+        // Android may block this background launch; show a fallback notification if it fails.
+        if (utr.isBlank()) {
+            armReview(sbn.packageName, amount, orderId)
+            val originalAction = sbn.notification.contentIntent
+            val opened = if (originalAction != null) {
+                try {
+                    originalAction.send()
+                    true
+                } catch (_: PendingIntent.CanceledException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
+                }
+            } else false
+            if (!opened) {
+                postHistoryReview(sbn.packageName, appName, amount, orderId, sbn.id, null)
+            } else {
+                ForwarderLog.add(this, "received", appName,
+                    "Automatically invoked the original payment-notification action; Accessibility is waiting for visible transaction details.")
+            }
+        }
+    }
+
+    private fun armReview(pkg: String, amount: String, orderId: String) {
+        val now = System.currentTimeMillis()
+        getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
+            .putString("review_package", pkg)
+            .putLong("review_until", now + 10 * 60 * 1000L)
+            .putString("pending_package", pkg)
+            .putLong("requested_at", now)
+            .putString("pending_order_id", orderId)
+            .putString("pending_amount", amount)
+            .remove("detail_opened_amount")
+            .apply()
     }
 
     private fun postHistoryReview(
@@ -137,18 +169,8 @@ class UpiNotificationListener : NotificationListenerService() {
             )
         }
 
-        // Arm Accessibility before the user opens the original provider notification action.
-        // Nothing launches automatically; the provider is opened only when this notification is tapped.
-        val now = System.currentTimeMillis()
-        getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
-            .putString("review_package", pkg)
-            .putLong("review_until", now + 10 * 60 * 1000L)
-            .putString("pending_package", pkg)
-            .putLong("requested_at", now)
-            .putString("pending_order_id", orderId)
-            .putString("pending_amount", amount)
-            .remove("detail_opened_amount")
-            .apply()
+        // Keep Accessibility armed if Android denied the automatic launch attempt.
+        armReview(pkg, amount, orderId)
 
         val fallbackIntent = Intent(this, MainActivity::class.java)
             .setAction("com.upigateway.forwarder.REVIEW_TRANSACTION")
@@ -168,7 +190,7 @@ class UpiNotificationListener : NotificationListenerService() {
         val notification = Notification.Builder(this, reviewChannel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Payment received — transaction reference needed")
-            .setContentText("Tap to open $appName's original payment notification.")
+            .setContentText("Automatic opening was blocked. Tap to review the payment details.")
             .setStyle(Notification.BigTextStyle().bigText(
                 if (originalContentIntent != null) {
                     "Tap to open the same screen that the original $appName payment notification opens. Accessibility will read visible transaction details; it will not enter a PIN or initiate a payment."
