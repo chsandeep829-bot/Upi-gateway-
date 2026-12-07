@@ -19,8 +19,11 @@ function parsePayment(text: string) {
   const amountText = text.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
   const amount = amountText ? Number(amountText.replace(/,/g, "")) : NaN;
   const amountMinor = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-  const transactionRef = text.match(/\b(?:UTR|RRN|UPI\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\s*(?:ID|REF)|TXN\s*(?:ID|REF))\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
-  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef };
+  const utr = text.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
+  const phonepeTransactionId = text.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
+  const genericTransactionRef = text.match(/\b(?:UPI\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\s*(?:REF)|TXN\s*(?:ID|REF))\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
+  const transactionRef = utr || genericTransactionRef;
+  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId };
 }
 function addPeriod(from: Date, cycle: string): string {
   const end = new Date(from);
@@ -47,17 +50,40 @@ export async function POST(request: Request) {
     if (!connection) {
       return NextResponse.json({ error: "Device token not found or revoked. Generate a new token and replace the one saved in the Android app." }, { status: 401 });
     }
-    const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-    if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON event body is required." }, { status: 400 });
-    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "test" ? "test" : "";
+    const contentType = request.headers.get("content-type") || "";
+    let body: Record<string, unknown> | null = null;
+    if (contentType.toLowerCase().includes("application/json")) {
+      body = await request.json().catch(() => null) as Record<string, unknown> | null;
+    } else {
+      const raw = await request.text();
+      if (raw.trim()) {
+        const lines = raw.split(/\r?\n/);
+        body = {};
+        let screenStarted = false;
+        const screenLines: string[] = [];
+        for (const line of lines) {
+          if (screenStarted) { screenLines.push(line); continue; }
+          const match = line.match(/^([a-z_]+)=(.*)$/i);
+          if (!match) continue;
+          const key = match[1].toLowerCase();
+          if (key === "screen") { screenStarted = true; screenLines.push(match[2]); }
+          else body[key] = match[2];
+        }
+        if (screenStarted) body.screen = screenLines.join("\n");
+      }
+    }
+    if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON or supported text/plain event body is required." }, { status: 400 });
+    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "test" ? "test" : "";
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
     const isTest = body.test === true || source === "test";
-    const message = safeText(body.message ?? body.notification ?? body.text);
+    const screenText = safeText(body.screen, 12000);
+    const notificationText = safeText(body.message ?? body.notification ?? body.text, 4000);
+    const message = safeText([notificationText, screenText].filter(Boolean).join("\n"), 12000);
     const title = safeText(body.title, 180);
     const sender = safeText(body.sender ?? body.address, 120);
-    const appName = safeText(body.app ?? body.app_name, 100);
+    const appName = safeText(body.app ?? body.app_name ?? (source === "phonepe" ? "PhonePe" : ""), 100);
     const receivedAt = safeText(body.received_at, 80);
-    const combinedText = [title, message].filter(Boolean).join(" ");
+    const combinedText = [title, message].filter(Boolean).join("\n");
     const shouldDiscard = !isTest && (!message || looksLikeOtp(combinedText));
     await db.execute({
       sql: "UPDATE macrodroid_connections SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_notification_at = CASE WHEN ? = 1 THEN last_notification_at ELSE strftime('%Y-%m-%dT%H:%M:%fZ','now') END WHERE id = ? AND revoked_at IS NULL",
@@ -141,7 +167,7 @@ export async function POST(request: Request) {
                 await tx.execute({
                   sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,'INR','succeeded',?)",
                   args: [randomUUID(), String(connection.merchant_uid), String(order.id), parsed.transactionRef || null, parsed.amountMinor,
-                    JSON.stringify({ source, orderRef: String(order.order_ref), notificationMatched: true, transactionReferencePresent: !!parsed.transactionRef })]
+                    JSON.stringify({ source, orderRef: String(order.order_ref), notificationMatched: true, transactionReferencePresent: !!parsed.transactionRef, utr: parsed.utr || null, phonepeTransactionId: parsed.phonepeTransactionId || null })]
                 });
 
                 const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=(.+)$/);
