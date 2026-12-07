@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { authenticateLiveApiKey } from "@/lib/api-auth";
 import { enforceLiveApiRateLimit } from "@/lib/rate-limit";
-import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import { encryptSecret, decryptSecret, signCheckoutToken } from "@/lib/crypto";
 import { recordAuditEvent } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       const row = existing.rows[0];
       if (Number(row.amount_minor) !== amountMinor || String(row.currency) !== currency) return NextResponse.json({ error: "This idempotency key was already used with different order details." }, { status: 409 });
       const token = decryptSecret(String(row.token_ciphertext));
-      return NextResponse.json({ order: { id: String(row.id), orderRef: String(row.order_ref), amountMinor, currency, status: String(row.payment_status || "pending"), checkoutUrl: `${origin(request)}/checkout/${token}`, expiresAt: String(row.expires_at), mode: "live_upi_intent", paymentInitiated: false, verification: "notification_reconciliation_only", merchantAccountId: String(row.provider_account_id || identity.merchantUid) }, idempotentReplay: true }, { status: 200 });
+      return NextResponse.json({ order: { id: String(row.id), orderRef: String(row.order_ref), amountMinor, currency, status: String(row.payment_status || "pending"), checkoutUrl: `${origin(request)}/checkout/${token}?sig=${signCheckoutToken(token)}`, expiresAt: String(row.expires_at), mode: "live_upi_intent", paymentInitiated: false, verification: "notification_reconciliation_only", merchantAccountId: String(row.provider_account_id || identity.merchantUid) }, idempotentReplay: true }, { status: 200 });
     }
 
     const merchant = await db.execute({ sql: "SELECT payment_merchant_name,upi_id,public_merchant_id FROM merchants WHERE uid=? LIMIT 1", args: [identity.merchantUid] });
