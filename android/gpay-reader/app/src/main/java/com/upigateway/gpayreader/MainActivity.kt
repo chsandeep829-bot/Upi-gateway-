@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         val listener = prefs.getString("listener_state", "waiting for Android")
         val lastNotification = prefs.getString("last_gpay_notification_at", "None received yet")
         val lastForward = prefs.getString("last_forward_result", "No notification forwarded yet")
-        val lastForwardedAt = prefs.getString("last_forwarded_at", "")
+        val lastForwardedAt = prefs.getString("last_forwarded_at", "").orEmpty()
         val count = prefs.getInt("gpay_notification_count", 0)
         return "Notification access: $access\nListener service: $listener\nGoogle Pay notifications seen: $count\nLast Google Pay notification: $lastNotification\nLast server result: $lastForward\nLast forwarding attempt: ${lastForwardedAt.ifBlank { "Not available" }}"
     }
