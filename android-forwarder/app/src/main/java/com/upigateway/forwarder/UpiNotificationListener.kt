@@ -118,49 +118,79 @@ class UpiNotificationListener : NotificationListenerService() {
 
         // Android blocks most background activity launches. Ask the user to open the provider visibly
         // only when the notification itself did not expose a UTR.
-        if (utr.isBlank()) postHistoryReview(sbn.packageName, appName, amount, orderId, sbn.id)
+        if (utr.isBlank()) postHistoryReview(sbn.packageName, appName, amount, orderId, sbn.id, sbn.notification.contentIntent)
     }
 
-    private fun postHistoryReview(pkg: String, appName: String, amount: String, orderId: String, notificationId: Int) {
+    private fun postHistoryReview(
+        pkg: String,
+        appName: String,
+        amount: String,
+        orderId: String,
+        notificationId: Int,
+        originalContentIntent: PendingIntent?
+    ) {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
                 NotificationChannel(reviewChannel, "UPI transaction review", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "A shortcut to inspect a payment's visible transaction details when its notification omits the UTR." }
+                    .apply { description = "A shortcut to open the original payment notification and inspect its visible transaction details." }
             )
         }
-        val intent = Intent(this, MainActivity::class.java)
+
+        // Arm Accessibility before the user opens the original provider notification action.
+        // Nothing launches automatically; the provider is opened only when this notification is tapped.
+        val now = System.currentTimeMillis()
+        getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
+            .putString("review_package", pkg)
+            .putLong("review_until", now + 2 * 60 * 1000L)
+            .putString("pending_package", pkg)
+            .putLong("requested_at", now)
+            .putString("pending_order_id", orderId)
+            .putString("pending_amount", amount)
+            .remove("detail_opened_amount")
+            .apply()
+
+        val fallbackIntent = Intent(this, MainActivity::class.java)
             .setAction("com.upigateway.forwarder.REVIEW_TRANSACTION")
             .putExtra("review_package", pkg)
             .putExtra("review_amount", amount)
             .putExtra("review_order_id", orderId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val requestCode = (pkg + notificationId + System.currentTimeMillis()).hashCode()
-        val pending = PendingIntent.getActivity(
-            this, requestCode, intent,
+        val fallbackPending = PendingIntent.getActivity(
+            this, requestCode, fallbackIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        // Reuse the UPI app's own notification PendingIntent so tapping our alert follows
+        // the same deep link/screen as tapping the original payment notification.
+        val openPaymentIntent = originalContentIntent ?: fallbackPending
         val notification = Notification.Builder(this, reviewChannel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Payment received — UTR not in notification")
-            .setContentText("Tap to open $appName and inspect transaction history.")
+            .setContentTitle("Payment received — transaction reference needed")
+            .setContentText("Tap to open $appName's original payment notification.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "The payment notification did not include a UTR. Tap Open transaction history to bring $appName to the foreground. Accessibility will read visible transaction details; it will not enter a PIN or initiate a payment."
+                if (originalContentIntent != null) {
+                    "Tap to open the same screen that the original $appName payment notification opens. Accessibility will read visible transaction details; it will not enter a PIN or initiate a payment."
+                } else {
+                    "The original notification did not provide an open action. Tap to open $appName and inspect its visible transaction history. Accessibility will not enter a PIN or initiate a payment."
+                }
             ))
+            .setContentIntent(openPaymentIntent)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(this, android.R.drawable.ic_menu_view),
-                    "Open transaction history",
-                    pending
+                    "Open payment details",
+                    openPaymentIntent
                 ).build()
             )
             .build()
         try {
             manager.notify(requestCode, notification)
         } catch (_: SecurityException) {
-            ForwarderLog.add(this, "error", appName, "Android notification permission is disabled; the history-review shortcut could not be shown.")
+            ForwarderLog.add(this, "error", appName, "Android notification permission is disabled; the payment-details shortcut could not be shown.")
         }
     }
 
