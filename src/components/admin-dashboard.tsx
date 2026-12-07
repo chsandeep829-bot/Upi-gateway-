@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import AdminContributions from "@/components/admin-contributions";
 import { auth } from "@/lib/firebase";
 import {
   Activity, ArrowDownUp, CheckCircle2, Crown, Filter, Link2, RefreshCw,
@@ -186,6 +187,7 @@ export default function AdminDashboard() {
         }
         <div className="admin-results"><span>Showing {filteredUsers.length} of {users.length} accounts</span>{(query || planFilter !== "all") && <button type="button" className="admin-control-button admin-clear" onClick={() => {setQuery("");setPlanFilter("all");}}> <X size={13}/> Clear filters</button>}</div>
       </div>
+      <AdminContributions />
       <p className="admin-footnote">Plan changes grant or revoke software access only; they do not collect subscription fees or verify customer payments. Selecting Free revokes paid access. All displayed metrics come from the existing admin dashboard service.</p>
     </section>
   );
