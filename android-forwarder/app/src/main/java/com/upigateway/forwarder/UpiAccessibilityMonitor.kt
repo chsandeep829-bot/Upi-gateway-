@@ -23,6 +23,7 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         val config = SecureConfig.load(this)
+        if (!config.optBoolean("connected", false)) return
         val providers = config.optJSONArray("providers") ?: return
         if ((0 until providers.length()).none { providers.optString(it) == pkg }) return
         tryOpenHistoryTab(pkg)
@@ -43,13 +44,9 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val token = config.optString("deviceToken")
         val endpoint = config.optString("endpoint")
         if (token.length < 40 || !endpoint.startsWith("https://")) return
-        val provider = when (pkg) {
-            "com.phonepe.app" -> "PhonePe"
-            "com.google.android.apps.nbu.paisa.user" -> "Google Pay"
-            "net.one97.paytm" -> "Paytm"
-            "in.org.npci.upiapp" -> "BHIM"
-            else -> return
-        }
+        val provider = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) { pkg }
         val payload = JSONObject()
             .put("source", "google_pay")
             .put("app", provider)
