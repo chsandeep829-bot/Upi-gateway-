@@ -17,7 +17,7 @@ object ForwarderLog {
         val start = (old.length() - 98).coerceAtLeast(0)
         for (i in start until old.length()) next.put(old.getJSONObject(i))
         next.put(JSONObject().put("type", type).put("app", app.take(100))
-            .put("detail", detail.take(500)).put("at", Instant.now().toString()))
+            .put("detail", detail.take(6000)).put("at", Instant.now().toString()))
         prefs.edit().putString(KEY, next.toString()).apply()
     }
 
