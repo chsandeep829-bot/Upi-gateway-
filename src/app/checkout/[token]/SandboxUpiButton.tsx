@@ -197,9 +197,22 @@ export default function SandboxUpiButton({
   );
 
   function launchPreferredPayment() {
-    // Use the standard UPI URI without a package restriction. Android then
-    // offers every installed app that can handle this exact payment request.
-    // The URI already carries the server-generated payee, amount and note.
+    // Hand off the server-generated UPI payment to Android's app chooser.
+    // The chooser URI preserves the payee, amount and order reference already
+    // embedded in upiUri. Opening an app is never treated as proof of payment.
+    if (/Android/i.test(navigator.userAgent)) {
+      window.location.href = androidChooserUri;
+      // Some browsers cannot resolve intent:// links. Fall back to the
+      // standard UPI URI while the checkout is still visible.
+      window.setTimeout(() => {
+        if (document.visibilityState === "visible") {
+          window.location.href = upiUri;
+        }
+      }, 1200);
+      return;
+    }
+
+    // iOS and other mobile browsers receive the standard UPI URI.
     window.location.href = upiUri;
   }
 
