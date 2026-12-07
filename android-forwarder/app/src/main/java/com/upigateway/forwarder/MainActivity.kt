@@ -107,11 +107,11 @@ class MainActivity : Activity() {
         welcome.addView(pill, LinearLayout.LayoutParams(-2, -2))
         root.addView(welcome)
 
-        sectionTitle(root, "MONITORING", "Choose which UPI apps to monitor")
+        sectionTitle(root, "MONITORING", "Choose installed apps to monitor")
         val appCard = card(root)
         selectedAppsSummary = label("", 13f, white, true)
         appCard.addView(selectedAppsSummary, matchWrap())
-        actionButton(appCard, "Select UPI apps", "Choose one or more installed UPI apps", blue) {
+        actionButton(appCard, "Select apps", "Choose UPI or payment apps installed on this phone", blue) {
             showProviderPicker()
         }
         refreshSelectedApps()
@@ -230,7 +230,15 @@ class MainActivity : Activity() {
             .setMultiChoiceItems(names, checked) { _, which, isChecked ->
                 if (isChecked) selectedPackages.add(packageNames[which]) else selectedPackages.remove(packageNames[which])
             }.setNegativeButton("Cancel") { _, _ -> selectedPackages.clear(); selectedPackages.addAll(original); refreshSelectedApps() }
-            .setPositiveButton("Done") { _, _ -> refreshSelectedApps() }.show()
+            .setPositiveButton("Done") { _, _ ->
+                refreshSelectedApps()
+                val pa = JSONArray()
+                selectedPackages.forEach { pa.put(it) }
+                val current = SecureConfig.load(this)
+                SecureConfig.save(this, JSONObject().put("endpoint", current.optString("endpoint"))
+                    .put("deviceToken", current.optString("deviceToken"))
+                    .put("connected", current.optBoolean("connected", false)).put("providers", pa))
+            }.show()
     }
 
     private fun openSelectedProvider() {
