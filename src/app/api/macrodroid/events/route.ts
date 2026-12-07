@@ -42,7 +42,8 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "A JSON event body is required." }, { status: 400 });
     }
-    const allowedSources = new Set(["bank_sms", "google_pay", "phonepe", "paytm", "bhim", "other"]);\n    const source = typeof body.source === "string" && allowedSources.has(body.source) ? body.source : "";
+    const allowedSources = new Set(["bank_sms", "google_pay", "phonepe", "paytm", "bhim", "other"]);
+    const source = typeof body.source === "string" && allowedSources.has(body.source) ? body.source : "";
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
 
     const message = safeText(body.message ?? body.notification ?? body.text);
