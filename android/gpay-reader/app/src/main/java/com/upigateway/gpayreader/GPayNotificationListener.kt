@@ -29,7 +29,8 @@ class GPayNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName != gpayPackage) return
+        // Monitor notifications across installed apps. Only payment notifications containing
+        // this gateway order reference and an INR amount are sent to the gateway.
 
         val prefs = getSharedPreferences("gpay_reader", MODE_PRIVATE)
         val endpoint = prefs.getString("endpoint", "")?.trim().orEmpty().trimEnd('/')
@@ -55,14 +56,18 @@ class GPayNotificationListener : NotificationListenerService() {
             return
         }
         if (title.isBlank() && message.isBlank()) {
-            saveDiagnostic("last_forward_result", "Google Pay notification had no readable title or text")
+            saveDiagnostic("last_forward_result", "Notification had no readable title or text")
             return
         }
+        val combinedText = "$title\\n$message"
+        val hasGatewayOrder = Regex("MBG[-_\\\\s]*[A-Z0-9]{6,}", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
+        val hasInrAmount = Regex("(₹|INR\\\\s*|Rs\\\\.?\\\\s*)[\\\\d,]+(?:\\\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
+        if (!hasGatewayOrder || !hasInrAmount) return
 
         val payload = JSONObject().apply {
-            put("source", "google_pay")
-            put("package", gpayPackage)
-            put("app", "Google Pay")
+            put("source", "upi_notification")
+            put("package", sbn.packageName)
+            put("app", sbn.packageName)
             put("title", title)
             put("message", message)
             put("received_at", Instant.ofEpochMilli(sbn.postTime).toString())
