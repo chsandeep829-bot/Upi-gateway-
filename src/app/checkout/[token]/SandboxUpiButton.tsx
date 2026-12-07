@@ -313,79 +313,6 @@ export default function SandboxUpiButton({
   );
 
   const statusPanel = () => (
-    const value = utr.trim().toUpperCase();
-    if (!/^[A-Z0-9]{8,30}$/.test(value)) {
-      setUtrMessage("Enter the UTR / RRN exactly as shown in your UPI app.");
-      return;
-    }
-    setUtrSubmitting(true);
-    setUtrMessage("Checking payment, please wait…");
-    const deadline = Date.now() + 2 * 60 * 1000;
-    try {
-      while (Date.now() < deadline) {
-        try {
-          const response = await fetch(verifyUtrUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ utr: value }),
-            cache: "no-store"
-          });
-          const data = await response.json().catch(() => ({})) as { verified?: boolean; status?: string };
-          if (response.ok && data.verified && data.status === "paid") {
-            setStatus("paid");
-            setUtrMessage("Payment successful.");
-            await refreshStatus();
-            return;
-          }
-        } catch {
-          // Temporary network/device delays are retried automatically.
-        }
-        await refreshStatus();
-        if (Date.now() >= deadline) break;
-        await new Promise(resolve => window.setTimeout(resolve, 5000));
-      }
-      const finalResponse = await fetch(statusUrl, { cache: "no-store" }).catch(() => null);
-      if (finalResponse?.ok) {
-        const finalData = await finalResponse.json().catch(() => ({})) as { status?: PaymentStatus };
-        if (finalData.status === "paid") {
-          setStatus("paid");
-          setUtrMessage("Payment successful.");
-          return;
-        }
-      }
-      setUtrMessage("Payment not completed. Please check the UTR you entered.");
-    } finally {
-      setUtrSubmitting(false);
-    }
-  }
-
-  const statusPanel = () => (
-    <section className="pc-utr-panel" aria-live="polite">
-      <div className="pc-section-label">ALREADY PAID? VERIFY YOUR PAYMENT</div>
-      <p>After paying, open your UPI app's transaction details and enter the UTR / RRN shown for this successful payment.</p>
-      <label htmlFor="pc-payment-utr">UTR / RRN</label>
-      <input
-        id="pc-payment-utr"
-        type="text"
-        inputMode="text"
-        autoComplete="off"
-        autoCapitalize="characters"
-        spellCheck={false}
-        maxLength={30}
-        placeholder="Enter UTR / RRN"
-        value={utr}
-        onChange={event => setUtr(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 30))}
-        disabled={utrSubmitting || status !== "pending"}
-      />
-      <button type="button" onClick={() => void submitUtr()} disabled={utrSubmitting || status !== "pending" || utr.trim().length < 8}>
-        {utrSubmitting ? "Checking payment…" : "Verify payment"}
-      </button>
-      {utrMessage && <small role="status">{utrMessage}</small>}
-      <small>We compare your UTR with a successful UPI transaction captured by the merchant's connected Android device and check the exact order amount. Do not enter your UPI PIN or OTP here.</small>
-    </section>
-  );
-
-  const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
       <p>{status === "paid" ? "Payment confirmation has been received by the gateway." :
@@ -496,43 +423,6 @@ const styles = `
 .pc-copy-details{padding:14px;border:1px solid var(--line);border-radius:14px;background:#00000018}
 .pc-copy-details .pc-detail{align-items:center}.pc-copy-details button,.pc-status button{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#ffffff12;color:var(--text);font-size:9px;font-weight:800;cursor:pointer}
 .pc-google-pay-web{display:flex;flex-direction:column;gap:8px;margin:14px 17px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c;color:var(--text)}.pc-google-pay-web button{min-height:46px;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,#4285f4,#34a853);color:#fff;font-size:12px;font-weight:900;cursor:pointer}.pc-google-pay-web button:disabled{opacity:.55;cursor:not-allowed}.pc-google-pay-web small{color:var(--muted);font-size:9px;line-height:1.5}
-.pc-utr-panel{display:flex;flex-direction:column;gap:9px;margin:14px 17px 0;padding:15px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c;color:var(--text)}.pc-utr-panel p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}.pc-utr-panel label{font-size:10px;font-weight:800}.pc-utr-panel input{width:100%;box-sizing:border-box;padding:13px;border:1px solid var(--line);border-radius:10px;background:#00000025;color:var(--text);font-size:15px;letter-spacing:1px}.pc-utr-panel button{min-height:42px;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,var(--accent),var(--accent2));color:#07101c;font-size:11px;font-weight:900;cursor:pointer}.pc-utr-panel button:disabled{opacity:.55;cursor:not-allowed}.pc-utr-panel small{color:var(--muted);font-size:9px;line-height:1.5;overflow-wrap:anywhere}
-.pc-status{margin:14px 17px 0;padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff0c;color:var(--text)}
-.pc-status-title{font-size:11px;font-weight:900}.pc-status p{margin:6px 0;color:var(--muted);font-size:10px;line-height:1.5}.pc-status small{display:block;margin-top:5px;font-size:9px;overflow-wrap:anywhere}.pc-status button{margin-top:9px}
-.pc-status.status-paid{border-color:#20b98188;background:#064e3b55}.pc-status.status-failed{border-color:#ef444488;background:#7f1d1d55}
-.pc-safe-note{margin:13px 18px;color:var(--muted);font-size:9px;line-height:1.6}
-.pc-footer{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 16px;border-top:1px solid var(--line);background:#00000022;color:var(--text)}
-.pc-footer span{font-size:13px}.pc-footer strong{font-size:10px}.pc-footer small{font-size:9px;color:var(--muted)}
-.pc-return-premium{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px}.pc-return-premium button{border:1px solid var(--line);border-radius:10px;padding:10px 16px;background:#ffffff12;color:var(--text);font-size:11px;font-weight:800;cursor:pointer}.pc-return-premium small{color:var(--muted);font-size:9px}
-.pc-powered{margin-top:13px;color:#9aabc4;font-size:9px;letter-spacing:1px}
-.pc-copy-feedback{min-height:14px;text-align:center;color:var(--accent2);font-size:10px}
-.pc-purple-hero{background:radial-gradient(circle at 50% 65%,#762e8b,#250b35 72%,#100719);text-align:center}
-.pc-purple-hero .pc-brand{justify-content:center}.pc-purple-hero .pc-flower{margin:22px auto 5px;font-size:55px;color:#ffc1fa;text-shadow:0 0 28px #ff6ee7}
-.pc-purple-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#1a0925,#310d42)}
-.pc-purple-body .pc-qr{order:0;background:#230d32;border-color:#a34fb6}.pc-purple-body .pc-pay-button{order:1}.pc-purple-body .pc-order{order:2}.pc-purple-body .pc-apps{order:3}
-.pc-gold-hero{background:linear-gradient(135deg,#fff8e9,#d7ad5b);color:#2a1b08;text-align:center}.pc-gold-hero .pc-brand{color:#4d3818}.pc-gold-hero .pc-brand b{border-color:#94702f}.pc-gold-hero p{color:#6e5426}.pc-crown{margin:16px auto 0;font-size:42px;color:#9c7428}
-.pc-gold-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#fffdf7,#f4e5c5);color:#21170a}.pc-gold-body .pc-order{background:#fffaf0;border-color:#d6b66f;color:#24190a}.pc-gold-body .pc-qr,.pc-gold-body .pc-apps{background:#fff9e9;border-color:#d6b66f;color:#24190a}.pc-gold-body .pc-detail{border-color:#eadbb8}.pc-gold-body .pc-detail span,.pc-gold-body .pc-qr small{color:#806735}.pc-gold-body .pc-amount{color:#9b762d}
-.pc-neon-hero{background:radial-gradient(circle at 50% 48%,#075b91,#031326 70%);text-align:center}.pc-neon-hero .pc-brand{justify-content:center}.pc-shield{position:relative;display:grid;place-items:center;width:82px;height:90px;margin:17px auto 7px;border:2px solid #00d9ff;clip-path:polygon(50% 0,94% 18%,88% 72%,50% 100%,12% 72%,6% 18%);background:#00d9ff16;color:#00d9ff;font-size:49px;filter:drop-shadow(0 0 13px #00d9ff)}.pc-shield span{position:absolute;font-size:21px}.pc-neon-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(160deg,#031b34,#061024)}.pc-neon-body .pc-qr{border-color:#00d9ff;box-shadow:0 0 22px #00d9ff22}.pc-neon-body .pc-pay-button{background:linear-gradient(100deg,#00d9ff,#1d66ff);color:#001326}
-.pc-forest-hero{background:radial-gradient(ellipse at top,#5a9b45,#123b24 70%,#082414)}.pc-forest-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#f4f8e8,#dcebc9);color:#14351c}.pc-forest-body .pc-order,.pc-forest-body .pc-qr,.pc-forest-body .pc-apps{background:#f9f8e9;border-color:#a9bd8a;color:#14351c}.pc-forest-body .pc-detail{border-color:#d8e1c8}.pc-forest-body .pc-detail span,.pc-forest-body .pc-qr small{color:#587451}.pc-forest-body .pc-amount{color:#236b31}.pc-forest-body .pc-pay-button{background:linear-gradient(100deg,#0e7b35,#75b843);color:#fff}
-.pc-heritage-hero{background:linear-gradient(135deg,#f8b45c,#7e2c12);color:#281207;text-align:center}.pc-heritage-hero .pc-brand{justify-content:center;color:#4c220e}.pc-heritage-hero .pc-brand b{border-color:#7d3b16}.pc-heritage-hero p{color:#61300e}.pc-mandala{margin:17px auto 0;font-size:48px;color:#ffebbd;text-shadow:0 0 22px #fff2c8}
-.pc-heritage-body{display:grid;gap:12px;padding:17px;background:linear-gradient(145deg,#fff0cf,#f4d6a4);color:#46230e}.pc-heritage-body .pc-order,.pc-heritage-body .pc-qr,.pc-heritage-body .pc-apps{background:#fff4dc;border-color:#d7a45c;color:#46230e}.pc-heritage-body .pc-detail{border-color:#ecd0a0}.pc-heritage-body .pc-detail span,.pc-heritage-body .pc-qr small{color:#855a2e}.pc-heritage-pay{display:grid;gap:12px}.pc-heritage-body .pc-pay-button{background:linear-gradient(100deg,#7e2c12,#d98928);color:#fff}
-.pc-cosmic-hero{background:radial-gradient(ellipse at 70% 10%,#334ac4,#0b103f 60%,#080a24);text-align:center}.pc-cosmic-hero .pc-brand{justify-content:center}.pc-orbit-amount{display:inline-block;margin-top:18px;padding:11px 23px;border:1px solid #ed77ff;border-radius:99px;background:#ffffff10;color:#ffb9fa;font-size:27px;font-weight:900;box-shadow:0 0 25px #7d48ff77}
-.pc-cosmic-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#090f3a,#17104a)}.pc-cosmic-body .pc-qr{border-color:#596dff;box-shadow:0 0 28px #315cff24}.pc-cosmic-body .pc-pay-button{background:linear-gradient(100deg,#315cff,#ed77ff);color:#fff}
-.pc-black-hero{background:linear-gradient(135deg,#35302a,#080808 70%);border-bottom:2px solid #d4a43d;text-align:center}.pc-black-hero .pc-brand{justify-content:center;color:#f3d98e}.pc-luxe-mark{margin:18px auto 0;font-size:43px;color:#e5ae36;text-shadow:0 0 20px #e5ae36}
-.pc-black-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#191714,#080808)}.pc-black-body .pc-order,.pc-black-body .pc-qr,.pc-black-body .pc-apps{background:linear-gradient(145deg,#211d17,#100f0d);border-color:#c99b3a;color:#fff0bd}.pc-black-body .pc-detail{border-color:#ffffff20}.pc-black-body .pc-detail span,.pc-black-body .pc-qr small{color:#c8b98f}.pc-black-body .pc-amount{color:#e8c66e}.pc-black-body .pc-pay-button{background:linear-gradient(100deg,#d19a27,#ffe6a0);color:#21170a}
-.pc-aurora-hero{background:linear-gradient(120deg,#071c58,#183d9e 55%,#651b9c)}.pc-aurora-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#07133b,#251052)}.pc-aurora-top{display:grid;grid-template-columns:.85fr 1.15fr;gap:10px;align-items:stretch}.pc-aurora-amount{display:flex;flex-direction:column;justify-content:center;padding:14px;border:1px solid #ffffff38;border-radius:15px;background:#ffffff10}.pc-aurora-amount small{font-size:8px;letter-spacing:1px;color:#b9caff}.pc-aurora-amount strong{margin:9px 0;font-size:23px;color:#fff}.pc-aurora-amount span{font-size:8px;color:#b9caff;overflow-wrap:anywhere}.pc-aurora-top .pc-qr{padding:10px}.pc-aurora-top .pc-qr .pc-section-label{font-size:7px}.pc-aurora-top .pc-qr-frame{padding:5px}.pc-aurora-top .pc-qr-frame svg{width:130px;height:130px}.pc-aurora-body .pc-pay-button{background:linear-gradient(100deg,#d52dff,#286bff);color:#fff}
-.pc-festive-hero{background:radial-gradient(circle at 50% 0,#7c286c,#2b0b39 72%);text-align:center}.pc-festive-hero .pc-brand{justify-content:center;color:#ffe4a5}.pc-lotus{margin:17px auto 0;font-size:48px;color:#ffd05b;text-shadow:0 0 20px #ffd05b88}
-.pc-festive-body{display:flex;flex-direction:column;gap:12px;padding:17px;background:linear-gradient(145deg,#2d0c39,#4a164d)}.pc-festive-body .pc-order,.pc-festive-body .pc-qr,.pc-festive-body .pc-apps{background:#3a1042;border-color:#c78c38;color:#fff1cf}.pc-festive-body .pc-detail{border-color:#ffffff25}.pc-festive-body .pc-detail span,.pc-festive-body .pc-qr small{color:#e5c3d9}.pc-festive-body .pc-amount{color:#ffd05b}.pc-festive-body .pc-pay-button{background:linear-gradient(100deg,#a72f9f,#ffd05b);color:#2d0c39}
-.pc-root.theme-cricket{--accent:#0878ff;--accent2:#f7d54a;--surface:#0a1d39;--surface2:#0d2c50;--line:#74baff55}
-.pc-root.theme-purple-bloom{--accent:#a12cff;--accent2:#f4b5ff;--surface:#1a0925;--surface2:#310d42;--line:#d98cff55}
-.pc-root.theme-royal-gold{--accent:#d5a33a;--accent2:#21160a;--surface:#fffdf7;--surface2:#fff8e9;--line:#b88a3c77}
-.pc-root.theme-neon-shield{--accent:#00d9ff;--accent2:#1d66ff;--surface:#031a35;--surface2:#062344;--line:#00d9ff66}
-.pc-root.theme-forest{--accent:#42a83c;--accent2:#d4a66a;--surface:#f4f8e8;--surface2:#e6efd9;--line:#6a9c5b77}
-.pc-root.theme-heritage{--accent:#ff9c34;--accent2:#f5d39a;--surface:#fff0cf;--surface2:#fff4dc;--line:#d7a45c88}
-.pc-root.theme-cosmic{--accent:#315cff;--accent2:#ed77ff;--surface:#090f3a;--surface2:#17104a;--line:#7d8cff66}
-.pc-root.theme-black-gold{--accent:#e5ae36;--accent2:#fff0bd;--surface:#191714;--surface2:#211d17;--line:#c99b3a88}
-.pc-root.theme-aurora{--accent:#286bff;--accent2:#d52dff;--surface:#07133b;--surface2:#251052;--line:#8a7bff66}
-.pc-root.theme-festive{--accent:#a72f9f;--accent2:#ffd05b;--surface:#2d0c39;--surface2:#3a1042;--line:#c78c3888}
-@media(max-width:520px){.pc-root{padding:10px 8px 22px}.pc-card{border-radius:19px}.pc-hero{padding:21px 17px 23px}.pc-hero h1{font-size:24px}.pc-layout-grid{grid-template-columns:1fr;padding:12px}.pc-layout-grid .pc-order-score{order:0}.pc-layout-grid .pc-pay-column{order:1}.pc-apps-pills .pc-app-list,.pc-apps-compact .pc-app-list{grid-template-columns:repeat(4,minmax(0,1fr))}.pc-aurora-top{grid-template-columns:1fr}.pc-aurora-top .pc-qr-frame svg{width:160px;height:160px}.pc-safe-note{margin:12px}.pc-status{margin:12px}}
+.pc-root{padding:10px 8px 22px}.pc-card{border-radius:19px}.pc-hero{padding:21px 17px 23px}.pc-hero h1{font-size:24px}.pc-layout-grid{grid-template-columns:1fr;padding:12px}.pc-layout-grid .pc-order-score{order:0}.pc-layout-grid .pc-pay-column{order:1}.pc-apps-pills .pc-app-list,.pc-apps-compact .pc-app-list{grid-template-columns:repeat(4,minmax(0,1fr))}.pc-aurora-top{grid-template-columns:1fr}.pc-aurora-top .pc-qr-frame svg{width:160px;height:160px}.pc-safe-note{margin:12px}.pc-status{margin:12px}}
 @media(prefers-reduced-motion:reduce){.pc-pay-button{transition:none}}
 `;
