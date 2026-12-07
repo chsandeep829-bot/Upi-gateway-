@@ -99,8 +99,7 @@ class UpiNotificationListener : NotificationListenerService() {
             .put("event_type", "background_upi_notification")
 
         ForwarderLog.add(this, "received", appName,
-            "Incoming payment notification captured. " +
-                if (utr.isBlank()) "UTR not exposed; transaction-history review is available." else "UTR $utr")
+            "Captured notification payload: " + payload.toString())
         val token = config.optString("deviceToken")
         val endpoint = config.optString("endpoint")
         if (token.length !in 40..200 || !endpoint.startsWith("https://")) {
@@ -114,7 +113,7 @@ class UpiNotificationListener : NotificationListenerService() {
                 .replace(Regex("/api/macrodroid/events/?$"), "/api/macrodroid/events")
             val result = GatewayForwarder.postDetailed(archiveUrl, token, payload)
             ForwarderLog.add(this, if (result.ok) "forwarded" else "error", appName,
-                "HTTP " + result.statusCode + ": " + result.response)
+                "HTTP " + result.statusCode + ": " + result.response + "\nPayload: " + payload.toString())
         }
 
         // Arm the visible-screen reader, then try the provider's original notification action.
