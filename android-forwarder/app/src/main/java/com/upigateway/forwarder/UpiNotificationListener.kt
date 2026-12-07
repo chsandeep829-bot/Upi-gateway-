@@ -157,7 +157,11 @@ class UpiNotificationListener : NotificationListenerService() {
                 ).build()
             )
             .build()
-        manager.notify(requestCode, notification)
+        try {
+            manager.notify(requestCode, notification)
+        } catch (_: SecurityException) {
+            ForwarderLog.add(this, "error", appName, "Android notification permission is disabled; the history-review shortcut could not be shown.")
+        }
     }
 
     private fun appLabel(pkg: String): String = try {
