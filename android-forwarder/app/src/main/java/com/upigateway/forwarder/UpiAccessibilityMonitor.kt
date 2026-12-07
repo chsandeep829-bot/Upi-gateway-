@@ -323,14 +323,14 @@ class UpiAccessibilityMonitor : AccessibilityService() {
 
     private fun looksLikeTransactionScreen(s: String): Boolean {
         val hasAmount = Regex("(₹|INR|Rs\\.?\\s*)\\s*[0-9][0-9,]*(\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(s)
-        val hasReference = Regex("\\b(UTR|RRN|reference|transaction\\s*(id|no|number)|txn\\s*(id|no|number))\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
+        val hasReference = Regex("\\b(UTR|RRN|reference|UPI\\s*REF|bank\\s*ref|transaction\\s*(id|no|number)|txn\\s*(id|no|number))\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
         val hasHistoryContext = Regex("\\b(transaction|payment|history|details|credited|debited|received|successful|completed)\\b", RegexOption.IGNORE_CASE).containsMatchIn(s)
         return hasHistoryContext && (hasAmount || hasReference)
     }
 
     private fun extractUtr(s: String): String {
         val patterns = listOf(
-            Regex("""\b(?:UTR(?:\s*(?:NO|NUMBER))?|RRN(?:\s*(?:NO|NUMBER))?|UPI\s*REF(?:ERENCE)?(?:\s*(?:NO|NUMBER))?|UPI\s*TXN(?:\s*(?:ID|NO|NUMBER))?|BANK\s*REF(?:ERENCE)?(?:\s*(?:NO|NUMBER))?|REFERENCE\s*(?:NO|NUMBER|ID))\s*[:#.-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE),
+            Regex("""\b(?:UTR(?:\s*(?:NO|NUMBER))?|RRN(?:\s*(?:NO|NUMBER))?|UPI\s*REF(?:ERENCE)?\.?(?:\s*(?:NO|NUMBER))?\.?|UPI\s*TXN(?:\s*(?:ID|NO|NUMBER))?|BANK\s*REF(?:ERENCE)?\.?(?:\s*(?:NO|NUMBER))?|REFERENCE\s*(?:NO|NUMBER|ID))\s*[:#.-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE),
             Regex("""\b(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?|NO|NUMBER)|TXN\s*(?:ID|REF(?:ERENCE)?|NO|NUMBER))\s*[:#.-]?\s*([A-Z0-9-]{8,30})\b""", RegexOption.IGNORE_CASE)
         )
         for (pattern in patterns) {
@@ -362,9 +362,13 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         Regex("""\b([A-Z][A-Z0-9 ]{1,30}\s+(?:BANK|BANK LTD|PAYMENTS BANK))\b""", RegexOption.IGNORE_CASE)
             .find(s)?.groupValues?.get(1)?.trim()?.take(60).orEmpty()
 
-    private fun extractAmount(s: String): String =
-        Regex("(?:₹|INR\\s*|Rs\\.?\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
-            .find(s)?.groupValues?.get(1)?.replace(",", "").orEmpty()
+    private fun extractAmount(s: String): String {
+        val currencyAmount = Regex("(?:₹|INR\\s*|Rs\\.?\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)
+        val labelledAmount = Regex("""\\bamount\\s*[:=-]?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)\\b""", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)
+        return (currencyAmount ?: labelledAmount).orEmpty().replace(",", "")
+    }
 
     private fun extractDate(s: String): String =
         Regex("\\b(today|yesterday|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})\\b", RegexOption.IGNORE_CASE)
