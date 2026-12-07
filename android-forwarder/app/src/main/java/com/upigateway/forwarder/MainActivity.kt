@@ -231,7 +231,7 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
             .putString("review_package", pkg)
-            .putLong("review_until", now + 2 * 60 * 1000L)
+            .putLong("review_until", now + 10 * 60 * 1000L)
             .putString("pending_package", pkg)
             .putLong("requested_at", now)
             .putString("pending_order_id", orderId)
