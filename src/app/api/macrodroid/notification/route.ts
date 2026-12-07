@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       }
     }
     if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON or supported text/plain event body is required." }, { status: 400 });
-    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "upi_notification" ? "upi_notification" : body.source === "test" ? "test" : "";
+    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "paytm" ? "paytm" : body.source === "bhim" ? "bhim" : body.source === "other" ? "other" : body.source === "upi_notification" ? "upi_notification" : body.source === "test" ? "test" : "";
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
     const isTest = body.test === true || source === "test";
     const screenText = safeText(body.screen, 12000);
