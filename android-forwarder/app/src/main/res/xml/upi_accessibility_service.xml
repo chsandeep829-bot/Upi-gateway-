@@ -6,4 +6,4 @@
  android:notificationTimeout="500"
  android:canRetrieveWindowContent="true"
  android:canRequestFilterKeyEvents="false"
- android:accessibilityFlags="flagReportViewIds"/>
+ android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"/>
