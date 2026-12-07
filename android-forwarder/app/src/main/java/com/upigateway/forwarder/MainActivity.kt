@@ -26,7 +26,6 @@ class MainActivity : Activity() {
         "in.org.npci.upiapp" to "BHIM"
     )
     private val installedApps = linkedMapOf<String, String>()
-    private lateinit var endpoint: EditText
     private lateinit var token: EditText
     private lateinit var selectedAppsSummary: TextView
     private val selectedPackages = linkedSetOf<String>()
@@ -130,16 +129,16 @@ class MainActivity : Activity() {
                 recreate()
             }
         } else {
-            addFieldLabel(connection, "Gateway HTTPS endpoint")
-            endpoint = editField(config.optString("endpoint"), "https://your-gateway.example/api/macrodroid/notification")
-            connection.addView(endpoint, matchWrap())
-            addFieldLabel(connection, "Device connection token")
+            connection.addView(label("Gateway server: configured automatically", 12f, green, true).apply {
+                setPadding(0, dp(4), 0, dp(10))
+            }, matchWrap())
+            addFieldLabel(connection, "Device secret key")
             token = editField(config.optString("deviceToken"), "Paste your device token").apply {
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             }
             connection.addView(token, matchWrap())
             connection.addView(label(
-                "Paste the device token created in UPI Gateway → Connect Merchant. Connect verifies it with a real test event.",
+                "Paste the device secret generated in UPI Gateway → Connect Merchant. The app checks it against your server and database. Do not paste your Turso database auth token here.",
                 11f, muted, false
             ).apply { setPadding(0, dp(9), 0, dp(2)) })
             primaryButton(connection, "Connect", green) { connectGateway() }
@@ -283,16 +282,19 @@ class MainActivity : Activity() {
         .put("event_type", "forwarder_test")
 
     private fun connectGateway() {
-        val url = notificationEndpoint(endpoint.text.toString())
+        val url = SecureConfig.SERVER_BASE_URL + "/api/macrodroid/notification"
         val deviceToken = token.text.toString().trim()
-        if (!url.startsWith("https://")) { toast("Gateway endpoint must use HTTPS"); return }
         if (deviceToken.length !in 40..200) { toast("Enter a valid device token from Connect Merchant"); return }
         val pa = JSONArray()
         selectedPackages.forEach { pa.put(it) }
         if (pa.length() == 0) { toast("Select at least one installed app first"); return }
         toast("Checking token and connecting…")
         Thread {
-            val result = GatewayForwarder.postDetailed(eventsEndpoint(url), deviceToken, testPayload())
+            val result = GatewayForwarder.postDetailed(
+                SecureConfig.SERVER_BASE_URL + "/api/macrodroid/connection-check",
+                deviceToken,
+                JSONObject().put("app", "UPI Transaction Forwarder").put("check", "database")
+            )
             runOnUiThread {
                 if (result.ok) {
                     SecureConfig.save(this, JSONObject().put("endpoint", url).put("deviceToken", deviceToken)
