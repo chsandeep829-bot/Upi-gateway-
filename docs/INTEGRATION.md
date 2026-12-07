@@ -77,7 +77,20 @@ curl -X POST "$GATEWAY_URL/api/v1/orders" \
 
 **POST** `/api/macrodroid/notification`
 
-The Android app sends a bearer device token generated in the merchant dashboard. The token is hashed in the database. Supported event source values are `google_pay`, `bank_sms` and `test`; the receiver filters likely OTP content and stores eligible notification events.
+The Android forwarder sends a bearer device token generated in the merchant dashboard. The token is hashed in the database. Supported event source values are `google_pay`, `bank_sms`, `phonepe` and `test`; the receiver filters likely OTP content and stores eligible notification events.
+
+For MacroDroid PhonePe forwarding, the receiver accepts either JSON or the MacroDroid text format below. The device token must be sent as `Authorization: Bearer <device-token>`.
+
+```text
+source=phonepe
+package=com.phonepe.app
+title=<notification title>
+notification=<notification text>
+received_at=<timestamp>
+screen=<accessibility screen text>
+```
+
+The `screen` field may contain multiple lines. The server combines notification and screen text before parsing. It extracts the UPI order reference and amount for strict matching, stores the PhonePe Transaction ID separately in transaction metadata, and uses UTR/RRN as the transaction reference when present. The PhonePe Transaction ID is not treated as a UTR.
 
 A matching exact order reference and amount is automatically accepted by the server: the order is marked `paid`, and the transaction and audit records are written. This is automatic notification-based payment reconciliation. It is not cryptographic proof from the bank and must not be called bank-verified. Do not treat notification text as an authoritative provider webhook, and do not expose the device token.
 
