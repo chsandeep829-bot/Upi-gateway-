@@ -14,17 +14,21 @@ function looksLikeOtp(text: string): boolean {
 function normalizeOrderRef(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
-function parsePayment(text: string) {
-  const ref = text.match(/\bMBG[-_\s]*[A-Z0-9]{6,}\b/i)?.[0] || "";
-  const amountText = text.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
-  const amount = amountText ? Number(amountText.replace(/,/g, "")) : NaN;
-  const amountMinor = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-  const utr = text.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
-  const phonepeTransactionId = text.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
-  const genericTransactionRef = text.match(/\b(?:GOOGLE\s*PAY\s+)?(?:UPI\s+)?(?:TRANSACTION\s*(?:ID|REF(?:ERENCE)?)|TXN\s*(?:ID|REF)|UPI\s*(?:REF(?:ERENCE)?|TXN(?:\s*ID)?))\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
-  const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
-  const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(text);
-  const incoming = /\b(received|credited|money received|payment received|paid to you|has sent you)\b/i.test(text);
+function parsePayment(text: string, structured: Record<string, unknown> = {}) {
+  const ref = text.match(/\\bMBG[-_\\s]*[A-Z0-9]{6,}\\b/i)?.[0]
+    || safeText(structured.order_id ?? structured.order_ref, 80);
+  const amountText = text.match(/(?:₹|INR\\s*|Rs\\.?\\s*)([\\d,]+(?:\\.\\d{1,2})?)/i)?.[1] || "";
+  const structuredAmount = typeof structured.amount === "number" || typeof structured.amount === "string"
+    ? Number(String(structured.amount).replace(/,/g, "").trim()) : NaN;
+  const amount = amountText ? Number(amountText.replace(/,/g, "")) : structuredAmount;
+  const amountMinor = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0;
+  const utr = text.match(/\\b(?:UTR|RRN)\\s*[:#-]?\\s*([A-Z0-9]{8,30})\\b/i)?.[1]?.toUpperCase() || "";
+  const phonepeTransactionId = text.match(/\\bPhonePe\\s+Transaction\\s+ID\\s*[:#-]?\\s*([A-Z0-9]{8,40})\\b/i)?.[1]?.toUpperCase() || "";
+  const genericTransactionRef = text.match(/\\b(?:GOOGLE\\s*PAY\\s+)?(?:UPI\\s+)?(?:TRANSACTION\\s*(?:ID|REF(?:ERENCE)?)|TXN\\s*(?:ID|REF)|UPI\\s*(?:REF(?:ERENCE)?|TXN(?:\\s*ID)?))\\s*[:#-]?\\s*([A-Z0-9]{8,40})\\b/i)?.[1]?.toUpperCase() || "";
+  const transactionRef = phonepeTransactionId || genericTransactionRef || utr
+    || safeText(structured.utr ?? structured.transaction_id, 80);
+  const successful = /\\b(?:transaction|payment)\\s+(?:is\\s+)?successful\\b|\\bpaid successfully\\b/i.test(text);
+  const incoming = /\\b(received|credited|you got|money received|payment received|paid to you|has sent you|upi credit|cashback received)\\b/i.test(text);
   return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful, incoming };
 }
 function addPeriod(from: Date, cycle: string): string {
@@ -79,8 +83,25 @@ export async function POST(request: Request) {
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
     const isTest = body.test === true || source === "test";
     const screenText = safeText(body.screen, 12000);
-    const notificationText = safeText(body.message ?? body.notification ?? body.text, 4000);
-    const message = safeText([notificationText, screenText].filter(Boolean).join("\n"), 12000);
+    const rawNotificationText = safeText(body.message ?? body.notification ?? body.text, 12000);
+    // Android forwarder sends extracted fields as a JSON string inside message.
+    let notificationDetails: Record<string, unknown> = {};
+    if (rawNotificationText.startsWith("{")) {
+      try {
+        const parsedDetails = JSON.parse(rawNotificationText);
+        if (parsedDetails && typeof parsedDetails === "object" && !Array.isArray(parsedDetails)) {
+          notificationDetails = parsedDetails as Record<string, unknown>;
+        }
+      } catch { /* Retain the original notification text. */ }
+    }
+    const originalNotificationText = safeText(
+      notificationDetails.notification_all_text
+        ?? notificationDetails.notification_text
+        ?? notificationDetails.notification_big_text
+        ?? rawNotificationText,
+      8000
+    );
+    const message = safeText([originalNotificationText, screenText].filter(Boolean).join("\n"), 12000);
     const title = safeText(body.title, 180);
     const sender = safeText(body.sender ?? body.address, 120);
     const packageName = safeText(body.package ?? body.package_name, 180);
@@ -107,7 +128,13 @@ export async function POST(request: Request) {
         args: [String(connection.merchant_uid), String(connection.id), source, appName || null, sender || null, title || null, message, receivedAt || null, String(connection.device_label || "Android Notification Forwarder")]
       });
 
-      const parsed = parsePayment(combinedText);
+      const parsed = parsePayment(combinedText, {
+        order_id: body.order_id ?? notificationDetails.order_id,
+        order_ref: body.order_ref ?? notificationDetails.order_ref,
+        amount: body.amount ?? notificationDetails.amount,
+        utr: body.utr ?? notificationDetails.utr,
+        transaction_id: body.transaction_id ?? notificationDetails.transaction_id
+      });
       // Merchant-configured notification matching: mark paid only when this authenticated
       // device reports the exact server-created order reference AND exact amount.
       // Transaction reference is saved when present, but is not required by this rule.
