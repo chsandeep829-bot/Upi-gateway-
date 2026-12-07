@@ -37,6 +37,7 @@ export default function ConnectMerchant() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const upiConnected = UPI_ID_PATTERN.test(upiId.trim());
+  const contactEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim());
   const deviceOnline = Boolean(connection?.last_seen_at && Date.now() - new Date(connection.last_seen_at).getTime() < 60_000);
 
   async function refresh() {
@@ -74,7 +75,7 @@ export default function ConnectMerchant() {
     if (normalizedContact.length < 2 || normalizedContact.length > 120) { setError("Contact name is required (2–120 characters)."); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("Enter a valid contact email address."); return; }
     if (normalizedWebsite) { try { const parsed = new URL(normalizedWebsite); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error(); } catch { setError("Website must be a valid HTTP or HTTPS URL."); return; } }
-    if (!UPI_ID_PATTERN.test(normalizedUpi)) { setError("Enter a valid Google Pay UPI ID, such as business@okaxis."); return; }
+    if (!UPI_ID_PATTERN.test(normalizedUpi)) { setError("Enter a valid PhonePe UPI ID, such as business@okaxis."); return; }
     if (normalizedName.length < 2 || normalizedName.length > 100) { setError("Merchant display name must contain 2–100 characters."); return; }
     setProfileBusy(true);
     try {
@@ -95,7 +96,7 @@ export default function ConnectMerchant() {
       };
       await saveMerchantProfile(next);
       setProfile(next);
-      setNotice("Google Pay UPI ID saved. New payment links will use this UPI ID and include each order reference.");
+      setNotice("PhonePe UPI ID saved. New payment links will use this UPI ID and include each order reference.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save your UPI ID."); }
     finally { setProfileBusy(false); }
   }
@@ -133,21 +134,21 @@ export default function ConnectMerchant() {
         <label className="field-label">Contact person name<input value={contactName} onChange={event => setContactName(event.target.value)} placeholder="Full name of the contact person" minLength={2} maxLength={120} required /></label>
         <label className="field-label">Contact email<input type="email" autoComplete="email" value={contactEmail} onChange={event => setContactEmail(event.target.value)} placeholder="you@example.com" maxLength={254} required /></label>
         <label className="field-label">Website (optional)<input type="url" value={website} onChange={event => setWebsite(event.target.value)} placeholder="https://example.com" /></label>
-        <label className="field-label">Google Pay UPI ID
+        <label className="field-label">PhonePe UPI ID
           <input value={upiId} onChange={event => setUpiId(event.target.value)} placeholder="yourbusiness@okaxis" autoComplete="off" spellCheck={false} required />
         </label>
         <label className="field-label">Merchant display name
           <input value={merchantName} onChange={event => setMerchantName(event.target.value)} placeholder="Name customers see in checkout" minLength={2} maxLength={100} required />
         </label>
         <p className="tool-help">This UPI ID is used as the payment destination in generated UPI QR codes and app links. Keep it accurate and make sure it belongs to your merchant account.</p>
-        <button className="submit-button" type="submit" disabled={profileBusy || businessName.trim().length < 2 || contactName.trim().length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail.trim()) || !UPI_ID_PATTERN.test(upiId.trim()) || merchantName.trim().length < 2}>{profileBusy ? "Saving…" : "Save Google Pay UPI ID"}</button>
+        <button className="submit-button" type="submit" disabled={profileBusy || businessName.trim().length < 2 || contactName.trim().length < 2 || !contactEmailValid || !UPI_ID_PATTERN.test(upiId.trim()) || merchantName.trim().length < 2}>{profileBusy ? "Saving…" : "Save PhonePe UPI ID"}</button>
       </form>
       {upiConnected && <p className="tool-notice"><CheckCircle2 size={15}/> UPI destination configured: <strong>{upiId.trim()}</strong></p>}
     </div>
 
     <div className="provider-form-card">
       <div className="asset-heading"><strong><Bell size={17}/> Payment routing</strong><span>UPI intent / QR</span></div>
-      <p className="tool-help">Each new payment link uses the saved Google Pay UPI ID, amount and merchant name. The unique order reference is included in the UPI payment request as both the transaction reference (tr) and payment note (tn).</p>
+      <p className="tool-help">Each new payment link uses the saved PhonePe UPI ID, amount and merchant name. The unique order reference is included in the UPI payment request as both the transaction reference (tr) and payment note (tn).</p>
       <p className="tool-help">This is direct UPI checkout. Customers pay the UPI ID saved above; no payment-provider account is required to generate the QR or open a UPI app. Payment alerts are not proof of settlement.</p>
     </div>
 
