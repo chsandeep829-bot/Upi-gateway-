@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       args: [admin.uid]
     });
     const contributions = await db.execute({
-      sql: "SELECT c.id, c.contributor_name, c.amount_minor, c.transaction_ref, c.created_at, p.title FROM contributions c JOIN contribution_campaigns p ON p.id=c.campaign_id WHERE p.merchant_uid=? ORDER BY c.created_at DESC LIMIT 100",
+      sql: "SELECT c.id, c.contributor_name, c.amount_minor, c.transaction_ref, c.created_at, p.title FROM contributions c JOIN contribution_campaigns p ON p.id=c.campaign_id WHERE p.merchant_uid=? ORDER BY c.created_at ASC",
       args: [admin.uid]
     });
     const base = new URL(request.url);
