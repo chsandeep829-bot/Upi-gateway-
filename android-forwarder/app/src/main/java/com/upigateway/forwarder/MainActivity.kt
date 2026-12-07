@@ -155,7 +155,7 @@ class MainActivity : Activity() {
         actionButton(permissions, "Grant notification access", "Allow UPI notifications to be received", blue) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        actionButton(permissions, "Grant Accessibility permission", "Read visible details only while a selected UPI app is on screen", blue) {
+        actionButton(permissions, "Grant Accessibility permission", "Navigate visible History and inspect a recent matching transaction after you open a review alert", blue) {
             AlertDialog.Builder(this)
                 .setTitle("Allow transaction-screen monitoring?")
                 .setMessage("Accessibility lets UPI Gateway Companion inspect visible text in the UPI apps you selected, such as transaction amount, date/time and UTR/reference. It does not read password/OTP/UPI PIN fields, capture keystrokes, take screenshots or press payment controls. Matching transaction text is sent to your configured UPI Gateway over HTTPS. You can turn this permission off at any time in Android Settings. Continue to Accessibility Settings?")
@@ -163,7 +163,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Continue") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .show()
         }
-        actionButton(permissions, "Open transaction history", "Manual diagnostic only; this opens the selected app, not a guaranteed history deep link", green) { openSelectedProvider() }
+        actionButton(permissions, "Open transaction history", "Manual diagnostic: opens a selected app and starts a short visible history-review session", green) { openSelectedProvider() }
         actionButton(permissions, "Send test message", "Send a real test event to your configured gateway archive", blue) { sendTestMessage() }
         status = label("", 12f, white, false).apply { setPadding(0, dp(13), 0, 0) }
         permissions.addView(status, matchWrap())
@@ -185,7 +185,7 @@ class MainActivity : Activity() {
             12f, muted, false
         ).apply { setPadding(0, dp(7), 0, dp(12)) })
         security.addView(label(
-            "Background mode does not open UPI apps. It can forward only details included in incoming notifications. Reading UTR fields available only inside transaction history requires that the provider app be brought to the foreground; Android cannot reliably read a hidden screen. Notifications and visible screen text are not independent bank-confirmed settlement proof. The app never taps payment controls or initiates payments.",
+            "When an incoming payment notification does not contain a UTR, the app posts an Open transaction history action. Tapping it brings the selected UPI app to the foreground; Accessibility then looks for a visible History/Transactions control and, when a recent incoming row uniquely matches the notification amount and date, opens that row to read visible details. Android restricts automatic background app launches, so this review requires your tap. The service never reads hidden screens, OTPs, passwords or UPI PINs, and never initiates or approves payments. Notifications and visible screen text are not independent bank-confirmed settlement proof.",
             11f, muted, false
         ))
 
