@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 function encryptionKey() {
   const value = process.env.APP_ENCRYPTION_KEY || "";
@@ -32,5 +32,22 @@ export function createApiKey(mode: "test" | "live" = "test") {
 export function verifyApiKey(raw: string, expectedHash: string) {
   const actual = createHash("sha256").update(raw).digest();
   const expected = Buffer.from(expectedHash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+
+/** Signs an opaque checkout token. Payment details remain server-side in the database. */
+export function signCheckoutToken(token: string) {
+  return createHmac("sha256", encryptionKey())
+    .update("upi-checkout-link:v1:")
+    .update(token)
+    .digest("base64url");
+}
+
+/** Verify checkout signatures using a constant-time comparison. */
+export function verifyCheckoutTokenSignature(token: string, signature: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(signature)) return false;
+  const expected = Buffer.from(signCheckoutToken(token), "base64url");
+  const actual = Buffer.from(signature, "base64url");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
