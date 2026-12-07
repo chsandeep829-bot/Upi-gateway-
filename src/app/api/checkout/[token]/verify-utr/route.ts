@@ -13,11 +13,11 @@ function addPeriod(from: Date, cycle: string): string {
 }
 
 function parseCapturedPhonePeEvent(message: string) {
-  const utr = message.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
+  const utr = message.match(/\b(?:UTR|RRN)\b(?:\s*\[[^\]]{0,160}\])?\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
   const amountText = message.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
   const amount = amountText ? Number(amountText.replace(/,/g, "")) : NaN;
   const amountMinor = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-  const phonepeTransactionId = message.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
+  const phonepeTransactionId = message.match(/\bPhonePe\s+Transaction\s+ID\b(?:\s*\[[^\]]{0,160}\])?\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(message);
   return { utr, amountMinor, phonepeTransactionId, successful };
 }
