@@ -129,8 +129,8 @@ export async function POST(request: Request) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
     const orderRef = `MBG-${randomBytes(5).toString("hex").toUpperCase()}`;
-    // Random order-specific adjustment: 1–99 paise above the merchant-entered base.
-    const payableAmountMinor = body.amountMinor + randomInt(1, 100);
+    // Random order-specific adjustment: ₹0.01–₹0.10 (1–10 paise) above the merchant-entered base.
+    const payableAmountMinor = body.amountMinor + randomInt(1, 11);
     if (payableAmountMinor > 100000000) {
       return NextResponse.json({ error: "The amount plus the random paise adjustment exceeds the ₹10,00,000 limit." }, { status: 400 });
     }
