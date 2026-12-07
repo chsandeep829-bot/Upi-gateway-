@@ -106,8 +106,11 @@ export default function SandboxUpiButton({
   }, [statusUrl]);
 
   useEffect(() => {
-    if (!isPremium || status !== "paid") return;
-    const timer = window.setTimeout(() => window.location.assign("/?view=premium"), 3000);
+    if (status !== "paid") return;
+    // After a regular payment link is verified, return the customer to the
+    // UPI Gateway home/Overview page. Premium orders retain their plans flow.
+    const destination = isPremium ? "/?view=premium" : "/?view=overview";
+    const timer = window.setTimeout(() => window.location.assign(destination), 3000);
     return () => window.clearTimeout(timer);
   }, [isPremium, status]);
 
