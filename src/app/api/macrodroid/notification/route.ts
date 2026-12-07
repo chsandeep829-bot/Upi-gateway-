@@ -138,6 +138,29 @@ export async function POST(request: Request) {
         utr: body.utr ?? notificationDetails.utr,
         transaction_id: body.transaction_id ?? notificationDetails.transaction_id
       });
+      // Contribution notifications are recorded separately from order matching.
+      // This is enabled only for the admin-owned campaign and uses the incoming amount
+      // plus notification fingerprint; a payer name is shown only when supplied by Android.
+      if (parsed.incoming && parsed.amountMinor > 0) {
+        const activeCampaign = await db.execute({
+          sql: "SELECT id FROM contribution_campaigns WHERE merchant_uid=? AND active=1 ORDER BY created_at DESC LIMIT 1",
+          args: [String(connection.merchant_uid)]
+        });
+        const campaign = activeCampaign.rows[0];
+        if (campaign) {
+          const suppliedName = safeText(
+            notificationDetails.payer_name ?? notificationDetails.sender_name ??
+            notificationDetails.from_name ?? notificationDetails.payer,
+            100
+          );
+          const fingerprint = createHash("sha256").update([title, message, parsed.amountMinor, parsed.transactionRef].join("\\n"), "utf8").digest("hex");
+          await db.execute({
+            sql: "INSERT OR IGNORE INTO contributions (id,campaign_id,contributor_name,amount_minor,transaction_ref,notification_hash,notification_text) VALUES (?,?,?,?,?,?,?)",
+            args: [randomUUID(), String(campaign.id), suppliedName || "Contributor", parsed.amountMinor, parsed.transactionRef || null, fingerprint, message.slice(0, 4000)]
+          });
+        }
+      }
+
       // Merchant-configured notification matching: mark paid only when this authenticated
       // device reports the exact server-created order reference AND exact amount.
       // Transaction reference is saved when present, but is not required by this rule.
