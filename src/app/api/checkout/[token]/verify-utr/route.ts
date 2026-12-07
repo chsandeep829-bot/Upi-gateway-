@@ -13,12 +13,12 @@ function addPeriod(from: Date, cycle: string): string {
 }
 
 function parseCapturedPhonePeEvent(message: string) {
-  const utr = message.match(/\\b(?:UTR|RRN)\\s*[:#-]?\\s*([A-Z0-9]{8,30})\\b/i)?.[1]?.toUpperCase() || "";
-  const amountText = message.match(/(?:₹|INR\\s*|Rs\\.?\\s*)([\\d,]+(?:\\.\\d{1,2})?)/i)?.[1] || "";
+  const utr = message.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
+  const amountText = message.match(/(?:₹|INR\s*|Rs\.?\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] || "";
   const amount = amountText ? Number(amountText.replace(/,/g, "")) : NaN;
   const amountMinor = Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-  const phonepeTransactionId = message.match(/\\bPhonePe\\s+Transaction\\s+ID\\s*[:#-]?\\s*([A-Z0-9]{8,40})\\b/i)?.[1]?.toUpperCase() || "";
-  const successful = /\\b(?:transaction|payment)\\s+(?:is\\s+)?successful\\b|\\bpaid successfully\\b/i.test(message);
+  const phonepeTransactionId = message.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
+  const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(message);
   return { utr, amountMinor, phonepeTransactionId, successful };
 }
 
@@ -66,7 +66,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       args: [String(order.merchant_uid), String(order.created_at), String(order.expires_at)]
     });
     const matchingEvents = events.rows
-      .map(row => parseCapturedPhonePeEvent(String(row.message || "")))
+      .map(row => ({ ...parseCapturedPhonePeEvent(String(row.message || "")), capturedAt: String(row.created_at || "") }))
       .filter(event => event.utr === utr && event.successful);
     if (!matchingEvents.length) {
       return NextResponse.json({
@@ -80,6 +80,22 @@ export async function POST(request: Request, context: { params: Promise<{ token:
         verified: false,
         message: "This UTR was captured, but its payment amount does not match this order. The order remains pending."
       });
+    }
+
+    // If more than one same-amount order was awaiting payment when this UTR
+    // arrived, the customer claim alone cannot safely identify which order it belongs to.
+    const competingOrders = await db.execute({
+      sql: `SELECT id FROM payment_links
+            WHERE merchant_uid = ? AND status = 'active'
+              AND payment_status IN ('pending','pending_verification')
+              AND amount_minor = ? AND created_at <= ? AND expires_at >= ?`,
+      args: [String(order.merchant_uid), Number(order.amount_minor), exactAmountEvent.capturedAt, exactAmountEvent.capturedAt]
+    });
+    if (competingOrders.rows.length !== 1 || String(competingOrders.rows[0]?.id) !== String(order.id)) {
+      return NextResponse.json({
+        verified: false,
+        message: "This payment matches the amount, but another same-amount order was also pending at that time. To prevent assigning the payment to the wrong customer, the order remains pending and needs merchant review."
+      }, { status: 409 });
     }
 
     const transactionRef = exactAmountEvent.phonepeTransactionId || utr;
@@ -135,7 +151,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
           JSON.stringify({ source: "phonepe_macro_captured_utr_claim", orderRef: String(order.order_ref || ""), utr, phonepeTransactionId: exactAmountEvent.phonepeTransactionId || null, customerSubmittedUtr: true })]
       });
 
-      const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\\|plan=(starter|growth|business)\\|cycle=(monthly|yearly)\\|uid=(.+)$/);
+      const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=(.+)$/);
       if (premium && premium[3] === String(order.merchant_uid)) {
         const planCode = premium[1];
         const cycle = premium[2];
