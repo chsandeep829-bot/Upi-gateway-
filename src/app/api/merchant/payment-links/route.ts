@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
 import { encryptSecret, decryptSecret, signCheckoutToken } from "@/lib/crypto";
@@ -129,6 +129,11 @@ export async function POST(request: Request) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
     const orderRef = `MBG-${randomBytes(5).toString("hex").toUpperCase()}`;
+    // Random order-specific adjustment: 1–99 paise above the merchant-entered base.
+    const payableAmountMinor = body.amountMinor + randomInt(1, 100);
+    if (payableAmountMinor > 100000000) {
+      return NextResponse.json({ error: "The amount plus the random paise adjustment exceeds the ₹10,00,000 limit." }, { status: 400 });
+    }
     const db = getTurso();
     const tx = await db.transaction("write");
     try {
@@ -151,14 +156,14 @@ export async function POST(request: Request) {
         sql: `INSERT INTO payment_links
           (id, merchant_uid, token_hash, token_ciphertext, order_ref, amount_minor, currency, customer_name, description, status, expires_at)
           VALUES (?, ?, ?, ?, ?, ?, 'INR', ?, ?, 'active', ?)`,
-        args: [id, identity.uid, tokenHash, encryptSecret(token), orderRef, body.amountMinor, customerName, description, expiresAt.toISOString()]
+        args: [id, identity.uid, tokenHash, encryptSecret(token), orderRef, payableAmountMinor, customerName, description, expiresAt.toISOString()]
       });
       // The order and its checkout link are created atomically. Amounts are persisted in paise.
       await tx.execute({
         sql: `INSERT INTO payment_orders
           (id, merchant_uid, provider_code, provider_order_id, amount_minor, currency, status, expires_at)
           VALUES (?, ?, 'upi_intent', ?, ?, 'INR', 'pending', ?)`,
-        args: [id, identity.uid, orderRef, body.amountMinor, expiresAt.toISOString()]
+        args: [id, identity.uid, orderRef, payableAmountMinor, expiresAt.toISOString()]
       });
       await tx.commit();
     } catch (error) {
@@ -168,7 +173,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       link: {
         id, orderRef, url: `${appOrigin(request)}/checkout/${token}?sig=${signCheckoutToken(token)}`,
-        amountMinor: body.amountMinor, currency: "INR", customerName, description,
+        amountMinor: payableAmountMinor, baseAmountMinor: body.amountMinor, extraPaise: payableAmountMinor - body.amountMinor, currency: "INR", customerName, description,
         status: "active", paymentStatus: "pending", expiresAt: expiresAt.toISOString()
       },
       merchantUpiId: String(profile.upi_id).trim(),
