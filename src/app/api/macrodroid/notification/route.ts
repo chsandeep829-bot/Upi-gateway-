@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 
 export const runtime = "nodejs";
@@ -25,6 +25,12 @@ function parsePayment(text: string) {
   const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
   const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b/i.test(text);
   return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful };
+}
+function addPeriod(from: Date, cycle: string): string {
+  const end = new Date(from);
+  if (cycle === "yearly") end.setFullYear(end.getFullYear() + 1);
+  else end.setMonth(end.getMonth() + 1);
+  return end.toISOString();
 }
 
 export async function POST(request: Request) {
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
       }
     }
     if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON or supported text/plain event body is required." }, { status: 400 });
-    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "test" ? "test" : "";
+    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "upi_notification" ? "upi_notification" : body.source === "test" ? "test" : "";
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
     const isTest = body.test === true || source === "test";
     const screenText = safeText(body.screen, 12000);
@@ -101,12 +107,13 @@ export async function POST(request: Request) {
       });
 
       const parsed = parsePayment(combinedText);
-      // A device notification can identify a candidate order, but it is not
-      // independent proof of bank settlement. Never mark an order paid here.
+      // Merchant-configured notification matching: mark paid only when this authenticated
+      // device reports the exact server-created order reference AND exact amount.
+      // Transaction reference is saved when present, but is not required by this rule.
       if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) &&
-          parsed.amountMinor > 0 && (source !== "phonepe" || parsed.successful)) {
+          parsed.amountMinor > 0) {
         const candidates = await db.execute({
-          sql: "SELECT id, order_ref, amount_minor, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
+          sql: "SELECT id, order_ref, amount_minor, description, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
           args: [String(connection.merchant_uid)]
         });
         const order = candidates.rows.find(row => normalizeOrderRef(String(row.order_ref || "")) === parsed.normalizedRef);
@@ -117,11 +124,12 @@ export async function POST(request: Request) {
           matchedOrderRef = String(order.order_ref);
           paymentStatus = "paid";
         } else if (order && ["pending", "pending_verification"].includes(String(order.payment_status || "pending")) && Date.parse(String(order.expires_at)) > Date.now()) {
-          const nowIso = new Date().toISOString();
+          const now = new Date();
+          const nowIso = now.toISOString();
           const tx = await db.transaction("write");
           try {
             const current = await tx.execute({
-              sql: "SELECT id, amount_minor, payment_status, status FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
+              sql: "SELECT id, merchant_uid, amount_minor, currency, description, payment_status, status FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
               args: [String(order.id), String(connection.merchant_uid)]
             });
             const currentOrder = current.rows[0];
@@ -131,28 +139,73 @@ export async function POST(request: Request) {
               await tx.rollback();
               paymentStatus = String(currentOrder?.payment_status || "pending");
             } else {
-              const duplicate = parsed.transactionRef
-                ? await tx.execute({
-                    sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
-                    args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
-                  })
-                : { rows: [] as unknown[] };
-              if (duplicate.rows.length) {
+              let transactionRefAlreadyUsed = false;
+              if (parsed.transactionRef) {
+                const duplicate = await tx.execute({
+                  sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
+                  args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
+                });
+                transactionRefAlreadyUsed = duplicate.rows.length > 0;
+              }
+              if (transactionRefAlreadyUsed) {
                 await tx.rollback();
                 mismatch = "transaction_reference_already_used";
               } else {
+                if (parsed.transactionRef) {
+                  await tx.execute({
+                    sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=COALESCE(provider_transaction_id,?),utr=COALESCE(utr,?),paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
+                    args: [parsed.transactionRef, parsed.utr || null, nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
+                  });
+                } else {
+                  await tx.execute({
+                    sql: "UPDATE payment_links SET payment_status='paid',paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
+                    args: [nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
+                  });
+                }
+
+                const refreshed = await tx.execute({
+                  sql: "SELECT payment_status,description FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
+                  args: [String(order.id), String(connection.merchant_uid)]
+                });
+                const paidRow = refreshed.rows[0];
+                if (String(paidRow?.payment_status) === "paid") {
                 await tx.execute({
-                  sql: "UPDATE payment_links SET payment_status='pending_verification',last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
-                  args: [nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
+                  sql: "UPDATE payment_orders SET status='paid',reconciliation_status='auto_matched',provider_transaction_id=COALESCE(?,provider_transaction_id),updated_at=? WHERE id=? AND merchant_uid=?",
+                  args: [parsed.transactionRef || null, nowIso, String(order.id), String(connection.merchant_uid)]
                 });
                 await tx.execute({
-                  sql: "UPDATE payment_orders SET status='pending_verification',reconciliation_status='notification_match',updated_at=? WHERE id=? AND merchant_uid=? AND status IN ('created','pending','pending_verification')",
-                  args: [nowIso, String(order.id), String(connection.merchant_uid)]
+                  sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,'INR','succeeded',?)",
+                  args: [randomUUID(), String(connection.merchant_uid), String(order.id), parsed.transactionRef || null, parsed.amountMinor,
+                    JSON.stringify({ source, orderRef: String(order.order_ref), notificationMatched: true, transactionReferencePresent: !!parsed.transactionRef, utr: parsed.utr || null, phonepeTransactionId: parsed.phonepeTransactionId || null })]
                 });
-                await tx.commit();
+
+                const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=(.+)$/);
+                if (premium && premium[3] === String(connection.merchant_uid)) {
+                  const planCode = premium[1];
+                  const cycle = premium[2];
+                  await tx.execute({
+                    sql: "INSERT OR IGNORE INTO merchant_subscriptions (merchant_uid,plan_code,billing_cycle,status) VALUES (?,'free','monthly','active')",
+                    args: [String(connection.merchant_uid)]
+                  });
+                  await tx.execute({
+                    sql: "UPDATE merchant_subscriptions SET plan_code=?,billing_cycle=?,status='active',pending_plan_code=NULL,pending_billing_cycle=NULL,current_period_end=?,updated_at=? WHERE merchant_uid=?",
+                    args: [planCode, cycle, addPeriod(now, cycle), nowIso, String(connection.merchant_uid)]
+                  });
+                  premiumActivated = true;
+                }
+                await tx.execute({
+                  sql: "INSERT INTO audit_events (id,merchant_uid,event_type,actor_uid,metadata_json,created_at) VALUES (?,?,?,?,?,?)",
+                  args: [randomUUID(), String(connection.merchant_uid), "payment.notification_auto_matched", String(connection.merchant_uid),
+                    JSON.stringify({ orderRef: String(order.order_ref), amountMinor: parsed.amountMinor, source, transactionReferencePresent: !!parsed.transactionRef, premiumActivated }), nowIso]
+                });
                 matchedOrderRef = String(order.order_ref);
-                paymentStatus = "pending_verification";
+                paymentStatus = "paid";
+              } else {
+                await tx.rollback();
+                paymentStatus = String(paidRow?.payment_status || "pending");
               }
+              if (paymentStatus === "paid") await tx.commit();
+            }
             }
           } catch (error) {
             await tx.rollback().catch(() => undefined);
@@ -162,7 +215,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const autoAccepted = false;
+    const autoAccepted = paymentStatus === "paid";
     return NextResponse.json({
       ok: true,
       accepted: true,
@@ -175,9 +228,9 @@ export async function POST(request: Request) {
       paymentStatus,
       premiumActivated,
       mismatch,
-      verification: paymentStatus === "pending_verification" ? "notification_order_and_amount_match_waiting_for_bank_confirmation" : "pending_notification_match",
-      message: paymentStatus === "pending_verification"
-        ? "The notification matched the order reference and exact amount. The order is awaiting trusted bank or payment-provider confirmation; it is not marked paid yet."
+      verification: autoAccepted ? "server_order_reference_and_exact_amount_notification_match" : "pending_notification_match",
+      message: autoAccepted
+        ? "The authenticated device notification matched the exact server-created order reference and amount. The order was marked paid using the merchant-configured notification matching rule; this is not independent bank settlement confirmation."
         : mismatch === "amount_mismatch"
           ? "The order reference matched, but the amount did not. The order remains pending."
           : mismatch === "transaction_reference_already_used"
