@@ -212,7 +212,12 @@ class MainActivity : Activity() {
         if (available.isEmpty()) { toast("Select and install a UPI app first"); return }
         val labels = available.map { providers[it] ?: it }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Open UPI app").setItems(labels) { _, which ->
-            val pkg = available[which]\n            val launch = packageManager.getLaunchIntentForPackage(pkg)\n            if (launch == null) { toast("UPI app is not installed"); return@setItems }\n            getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()\n                .putString("pending_package", pkg).putLong("requested_at", System.currentTimeMillis()).apply()\n            startActivity(launch)
+            val pkg = available[which]
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            if (launch == null) { toast("UPI app is not installed"); return@setItems }
+            getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()
+                .putString("pending_package", pkg).putLong("requested_at", System.currentTimeMillis()).apply()
+            startActivity(launch)
         }.show()
     }
 
