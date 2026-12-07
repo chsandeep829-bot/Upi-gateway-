@@ -23,7 +23,7 @@ function parsePayment(text: string) {
   const phonepeTransactionId = text.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const genericTransactionRef = text.match(/\b(?:UPI\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\s*(?:REF)|TXN\s*(?:ID|REF))\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
   const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
-  const successful = /\\b(?:transaction|payment)\\s+(?:is\\s+)?successful\\b|\\bpaid successfully\\b|\\bcredited\\b/i.test(text);
+  const successful = /\b(?:transaction|payment)\s+(?:is\s+)?successful\b|\bpaid successfully\b|\bcredited\b/i.test(text);
   return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful };
 }
 function addPeriod(from: Date, cycle: string): string {
