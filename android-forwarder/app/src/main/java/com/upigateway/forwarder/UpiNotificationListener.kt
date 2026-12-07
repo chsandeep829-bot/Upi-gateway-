@@ -242,7 +242,7 @@ class UpiNotificationListener : NotificationListenerService() {
     }
 
     private fun isIncomingCredit(value: String): Boolean = Regex(
-        "\\b(received|credited|you got|money received|payment received|upi credit|cashback received)\\b",
+        "\\b(received|credited|you got|money received|payment received|paid\\s+you|upi credit|cashback received)\\b",
         RegexOption.IGNORE_CASE
     ).containsMatchIn(value)
 
