@@ -12,6 +12,7 @@ import java.time.LocalTime
 import java.util.Locale
 import java.util.concurrent.Executors
 
+// Structured payment details are archived as JSON; this service never confirms payments.
 class UpiAccessibilityMonitor : AccessibilityService() {
     private val worker = Executors.newSingleThreadExecutor()
     private var lastScanAt = 0L
