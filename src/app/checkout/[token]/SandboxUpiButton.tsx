@@ -156,7 +156,6 @@ export default function SandboxUpiButton({
   const qrPanel = (shape: "square" | "orb" | "ticket" = "square") => (
     <section className={`pc-qr pc-qr-${shape}`}>
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
-      <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
       <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
       <small className="pc-paying-to">Paying to UPI ID: <strong>{upiId}</strong></small>
