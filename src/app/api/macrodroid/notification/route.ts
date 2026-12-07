@@ -104,7 +104,7 @@ export async function POST(request: Request) {
       // A device notification can identify a candidate order, but it is not
       // independent proof of bank settlement. Never mark an order paid here.
       if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) &&
-          parsed.amountMinor > 0 && parsed.transactionRef && (source !== "phonepe" || parsed.successful)) {
+          parsed.amountMinor > 0 && (source !== "phonepe" || parsed.successful)) {
         const candidates = await db.execute({
           sql: "SELECT id, order_ref, amount_minor, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
           args: [String(connection.merchant_uid)]
@@ -131,10 +131,12 @@ export async function POST(request: Request) {
               await tx.rollback();
               paymentStatus = String(currentOrder?.payment_status || "pending");
             } else {
-              const duplicate = await tx.execute({
-                sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
-                args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
-              });
+              const duplicate = parsed.transactionRef
+                ? await tx.execute({
+                    sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
+                    args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
+                  })
+                : { rows: [] as unknown[] };
               if (duplicate.rows.length) {
                 await tx.rollback();
                 mismatch = "transaction_reference_already_used";
