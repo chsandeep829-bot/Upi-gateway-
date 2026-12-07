@@ -28,7 +28,7 @@ const THEME_COPY: Record<Theme, { name: string; eyebrow: string; mark: string }>
 
 export default function SandboxUpiButton({
   theme, merchantName, description, customerName, expires,
-  upiUri, upiId, amount, orderRef, token, isPremium
+  upiUri, upiId, amount, orderRef, token, isPremium, googlePayMcc
 }: {
   theme: Theme;
   merchantName: string;
@@ -41,6 +41,7 @@ export default function SandboxUpiButton({
   orderRef: string;
   token: string;
   isPremium: boolean;
+  googlePayMcc: string;
 }) {
   const [copied, setCopied] = useState("");
   const [status, setStatus] = useState<PaymentStatus>("pending");
@@ -49,6 +50,8 @@ export default function SandboxUpiButton({
   const [utr, setUtr] = useState("");
   const [utrSubmitting, setUtrSubmitting] = useState(false);
   const [utrMessage, setUtrMessage] = useState("");
+  const [googlePayMessage, setGooglePayMessage] = useState("");
+  const [googlePayBusy, setGooglePayBusy] = useState(false);
   const query = useMemo(() => upiUri.split("?")[1] || "", [upiUri]);
   const androidChooserUri = useMemo(() => `intent://pay?${query}#Intent;scheme=upi;end`, [query]);
   const statusUrl = `/api/checkout/${encodeURIComponent(token)}/status`;
@@ -126,6 +129,58 @@ export default function SandboxUpiButton({
       <strong>Scan to pay ₹{amount}</strong>
       <small className="pc-paying-to">Paying to UPI ID: <strong>{upiId}</strong></small>
       <small>Confirm this UPI ID, merchant name and amount in your UPI app before approving.</small>
+    </section>
+  );
+
+  async function launchGooglePayWeb() {
+    if (!/^\\d{4}$/.test(googlePayMcc)) {
+      setGooglePayMessage("Google Pay web payments are not configured for this merchant yet.");
+      return;
+    }
+    if (typeof window.PaymentRequest === "undefined") {
+      setGooglePayMessage("Google Pay web checkout is supported in compatible Android Chrome. Please use another UPI option below.");
+      return;
+    }
+    setGooglePayBusy(true);
+    setGooglePayMessage("Opening Google Pay…");
+    try {
+      const request = new PaymentRequest(
+        [{
+          supportedMethods: "https://tez.google.com/pay",
+          data: {
+            pa: upiId,
+            pn: merchantName,
+            mc: googlePayMcc,
+            tr: orderRef,
+            url: window.location.href,
+            tn: `Order ${orderRef}`.slice(0, 80)
+          }
+        }],
+        {
+          total: {
+            label: `Payment to ${merchantName}`,
+            amount: { currency: "INR", value: Number(amount.replace(/,/g, "")).toFixed(2) }
+          }
+        }
+      );
+      const response = await request.show();
+      await response.complete("success");
+      setGooglePayMessage("Google Pay returned a payment response. This does not confirm bank receipt. Enter the UTR below so the gateway can verify the exact payment.");
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      setGooglePayMessage(name === "AbortError" ? "Payment was cancelled." : "Google Pay could not start. Please use another UPI option below.");
+    } finally {
+      setGooglePayBusy(false);
+    }
+  }
+
+  const googlePayWebButton = (
+    <section className="pc-google-pay-web">
+      <button type="button" onClick={() => void launchGooglePayWeb()} disabled={googlePayBusy || status !== "pending"}>
+        {googlePayBusy ? "Opening Google Pay…" : "Pay with Google Pay (Web)"}
+      </button>
+      {googlePayMessage && <small role="status">{googlePayMessage}</small>}
+      <small>For compatible Android Chrome browsers. Payment is not marked complete until the UTR is verified.</small>
     </section>
   );
 
@@ -279,6 +334,7 @@ export default function SandboxUpiButton({
             {providerTransactionId && <div className="pc-paid-reference"><span>Transaction reference</span><strong>{providerTransactionId}</strong></div>}
           </section>
         ) : renderLayout()}
+        {status === "pending" && /^\\d{4}$/.test(googlePayMcc) && googlePayWebButton}
         {status === "pending" && utrPanel()}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
         {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
@@ -333,6 +389,7 @@ const styles = `
 .pc-pay-button span:first-child{font-size:17px}.pc-pay-button span:last-child{font-size:19px}
 .pc-copy-details{padding:14px;border:1px solid var(--line);border-radius:14px;background:#00000018}
 .pc-copy-details .pc-detail{align-items:center}.pc-copy-details button,.pc-status button{padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:#ffffff12;color:var(--text);font-size:9px;font-weight:800;cursor:pointer}
+.pc-google-pay-web{display:flex;flex-direction:column;gap:8px;margin:14px 17px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c;color:var(--text)}.pc-google-pay-web button{min-height:46px;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,#4285f4,#34a853);color:#fff;font-size:12px;font-weight:900;cursor:pointer}.pc-google-pay-web button:disabled{opacity:.55;cursor:not-allowed}.pc-google-pay-web small{color:var(--muted);font-size:9px;line-height:1.5}
 .pc-utr-panel{display:flex;flex-direction:column;gap:9px;margin:14px 17px 0;padding:15px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c;color:var(--text)}.pc-utr-panel p{margin:0;color:var(--muted);font-size:10px;line-height:1.5}.pc-utr-panel label{font-size:10px;font-weight:800}.pc-utr-panel input{width:100%;box-sizing:border-box;padding:13px;border:1px solid var(--line);border-radius:10px;background:#00000025;color:var(--text);font-size:15px;letter-spacing:1px}.pc-utr-panel button{min-height:42px;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,var(--accent),var(--accent2));color:#07101c;font-size:11px;font-weight:900;cursor:pointer}.pc-utr-panel button:disabled{opacity:.55;cursor:not-allowed}.pc-utr-panel small{color:var(--muted);font-size:9px;line-height:1.5;overflow-wrap:anywhere}
 .pc-status{margin:14px 17px 0;padding:13px;border:1px solid var(--line);border-radius:13px;background:#ffffff0c;color:var(--text)}
 .pc-status-title{font-size:11px;font-weight:900}.pc-status p{margin:6px 0;color:var(--muted);font-size:10px;line-height:1.5}.pc-status small{display:block;margin-top:5px;font-size:9px;overflow-wrap:anywhere}.pc-status button{margin-top:9px}
