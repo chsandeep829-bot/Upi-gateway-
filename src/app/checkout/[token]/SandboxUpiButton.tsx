@@ -137,7 +137,7 @@ export default function SandboxUpiButton({
       setGooglePayMessage("Google Pay web payments are not configured for this merchant yet.");
       return;
     }
-    if (typeof window.PaymentRequest === "undefined") {
+    if (typeof PaymentRequest === "undefined") {
       setGooglePayMessage("Google Pay web checkout is supported in compatible Android Chrome. Please use another UPI option below.");
       return;
     }
