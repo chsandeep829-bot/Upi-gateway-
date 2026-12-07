@@ -1,4 +1,4 @@
-name: UPI Gateway Android Companion
+name: UPI Gateway Android Release
 on:
   push:
     branches:
@@ -8,7 +8,7 @@ on:
       - ".github/workflows/android-forwarder.yml"
   workflow_dispatch:
 jobs:
-  build-apks:
+  build-release-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -22,13 +22,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build debug and release APKs
-        run: gradle -p android-forwarder :app:assembleDebug :app:assembleRelease
-      - name: Upload installable test APKs
+      - name: Build release APK only
+        run: gradle -p android-forwarder :app:assembleRelease
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: upi-gateway-companion-apks
-          path: |
-            android-forwarder/app/build/outputs/apk/debug/app-debug.apk
-            android-forwarder/app/build/outputs/apk/release/app-release.apk
+          name: upi-transaction-forwarder-release
+          path: android-forwarder/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
