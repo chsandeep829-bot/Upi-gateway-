@@ -21,7 +21,7 @@ class UpiNotificationListener:NotificationListenerService() {
   val text=extras.getCharSequence("android.text")?.toString().orEmpty()
   val big=extras.getCharSequence("android.bigText")?.toString().orEmpty()
   val message=listOf(title,text,big).filter{it.isNotBlank()}.distinct().joinToString(" ")
-  if(message.isBlank() || isOtp(message) || !isIncomingCredit(message)) return
+  if(message.isBlank() || isOtp(message)) return
   val endpoint=config.optString("endpoint")
   val deviceToken=config.optString("deviceToken")
   if(!endpoint.startsWith("https://") || deviceToken.length<40) return
@@ -56,10 +56,5 @@ class UpiNotificationListener:NotificationListenerService() {
   }
  }
  private fun isOtp(s:String)=Regex("\\b(otp|one[- ]time password|verification code|security code|login code|passcode)\\b",RegexOption.IGNORE_CASE).containsMatchIn(s)
- private fun isIncomingCredit(s:String):Boolean {
-  val incoming=Regex("\\b(received|credited|you got|money received|payment received|upi credit)\\b",RegexOption.IGNORE_CASE)
-  val amount=Regex("(₹|rs\\.?|inr)\\s*[0-9,]+(?:\\.[0-9]{1,2})?",RegexOption.IGNORE_CASE)
-  return incoming.containsMatchIn(s) && amount.containsMatchIn(s)
- }
  override fun onDestroy(){executor.shutdown();super.onDestroy()}
 }
