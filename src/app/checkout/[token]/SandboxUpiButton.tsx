@@ -385,16 +385,16 @@ export default function SandboxUpiButton({
         {utrSubmitting ? "Checking payment…" : "Verify payment"}
       </button>
       {utrMessage && <small role="status">{utrMessage}</small>}
-      <small>We compare your UTR with a successful PhonePe transaction captured by the merchant's connected device and check the exact order amount. Do not enter your UPI PIN or OTP here.</small>
+      <small>We compare your UTR with a successful UPI transaction captured by the merchant's connected Android device and check the exact order amount. Do not enter your UPI PIN or OTP here.</small>
     </section>
   );
 
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "The gateway matched this UTR to a successful PhonePe transaction captured by the merchant's connected Android device and checked the exact order amount. This is device-captured notification verification, not independent bank settlement confirmation." :
+      <p>{status === "paid" ? "The gateway matched this payment to a successful UPI transaction notification captured by the merchant's connected Android device and checked the exact order reference and amount. This is notification-based matching, not independent bank settlement confirmation." :
         status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
-        "Payment is pending. The gateway will automatically accept this order when your merchant's connected Android notification contains the exact MBG order reference and amount."}</p>
+        "Payment is pending. The gateway will automatically accept this order when the connected Google Pay notification contains the exact MBG order reference, amount and a unique transaction reference."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
       {statusError && <small>{statusError}</small>}
       <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
