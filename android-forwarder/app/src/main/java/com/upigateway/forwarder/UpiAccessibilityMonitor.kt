@@ -71,30 +71,54 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val status = extractStatus(screenText)
         val direction = extractDirection(screenText)
         val counterparty = extractCounterparty(screenText)
-        val details = buildString {
-            append("UTR: ").append(utr)
-            if (amount.isNotBlank()) append("\\nAmount: ").append(amount)
-            if (date.isNotBlank()) append("\\nDate: ").append(date)
-            if (time.isNotBlank()) append("\\nTime: ").append(time)
-            if (status.isNotBlank()) append("\\nStatus shown in app: ").append(status)
-            if (direction.isNotBlank()) append("\\nTransaction type: ").append(direction)
-            if (counterparty.isNotBlank()) append("\\nCounterparty: ").append(counterparty)
-            append("\\nVisible details: ").append(screenText)
-        }.take(1800)
-
-        val payload = JSONObject()
-            .put("source", providerSource(pkg))
-            .put("app", provider)
-            .put("sender", pkg)
-            .put("title", "UPI transaction history details")
-            .put("message", details)
+        val orderId = extractOrderId(screenText).ifBlank {
+            getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
+                .getString("pending_order_id", "").orEmpty()
+        }
+        val transactionId = extractTransactionId(screenText)
+        val payerVpa = extractVpa(screenText, "from")
+        val payeeVpa = extractVpa(screenText, "to")
+        val bankName = extractBankName(screenText)
+        val details = JSONObject()
+            .put("schema_version", 1)
+            .put("order_id", orderId)
             .put("utr", utr)
+            .put("transaction_id", transactionId)
             .put("amount", amount)
+            .put("currency", "INR")
             .put("transaction_date", date)
             .put("transaction_time", time)
             .put("transaction_status", status)
             .put("direction", direction)
             .put("counterparty", counterparty)
+            .put("payer_vpa", payerVpa)
+            .put("payee_vpa", payeeVpa)
+            .put("bank_name", bankName)
+            .put("upi_app", provider)
+            .put("package_name", pkg)
+            .put("captured_at", Instant.now().toString())
+            .put("visible_details", screenText.take(1800))
+
+        val payload = JSONObject()
+            .put("source", providerSource(pkg))
+            .put("app", provider)
+            .put("sender", pkg)
+            .put("title", "UPI transaction details")
+            // The archive route stores this JSON string in its existing message column.
+            .put("message", details.toString())
+            .put("order_id", orderId)
+            .put("utr", utr)
+            .put("transaction_id", transactionId)
+            .put("amount", amount)
+            .put("currency", "INR")
+            .put("transaction_date", date)
+            .put("transaction_time", time)
+            .put("transaction_status", status)
+            .put("direction", direction)
+            .put("counterparty", counterparty)
+            .put("payer_vpa", payerVpa)
+            .put("payee_vpa", payeeVpa)
+            .put("bank_name", bankName)
             .put("received_at", Instant.now().toString())
             .put("event_type", "accessibility_transaction_history")
 
@@ -217,6 +241,28 @@ class UpiAccessibilityMonitor : AccessibilityService() {
     private fun extractUtr(s: String): String =
         Regex("\\b(?:UTR|RRN|UPI\\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\\s*(?:ID|REF)|TXN\\s*(?:ID|REF))\\s*[:#-]?\\s*([A-Z0-9-]{8,30})\\b", RegexOption.IGNORE_CASE)
             .find(s)?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+
+
+    private fun extractOrderId(s: String): String =
+        Regex("""\b(?:ORDER\s*(?:ID|NO|NUMBER|REF(?:ERENCE)?)|MERCHANT\s*ORDER\s*ID)\s*[:#-]?\s*([A-Z0-9_-]{5,40})\b""", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)?.take(40).orEmpty()
+
+    private fun extractTransactionId(s: String): String =
+        Regex("""\b(?:TRANSACTION\s*(?:ID|NO|NUMBER)|TXN\s*(?:ID|NO|NUMBER))\s*[:#-]?\s*([A-Z0-9-]{6,40})\b""", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)?.uppercase(Locale.ROOT).orEmpty()
+
+    private fun extractVpa(s: String, direction: String): String {
+        val pattern = if (direction == "from") {
+            Regex("""\b(?:from|payer)\s+([A-Z0-9._-]+@[A-Z0-9.-]+)\b""", RegexOption.IGNORE_CASE)
+        } else {
+            Regex("""\b(?:to|payee)\s+([A-Z0-9._-]+@[A-Z0-9.-]+)\b""", RegexOption.IGNORE_CASE)
+        }
+        return pattern.find(s)?.groupValues?.get(1)?.take(100).orEmpty()
+    }
+
+    private fun extractBankName(s: String): String =
+        Regex("""\b([A-Z][A-Z0-9 ]{1,30}\s+(?:BANK|BANK LTD|PAYMENTS BANK))\b""", RegexOption.IGNORE_CASE)
+            .find(s)?.groupValues?.get(1)?.trim()?.take(60).orEmpty()
 
     private fun extractAmount(s: String): String =
         Regex("(?:₹|INR\\s*|Rs\\.?\\s*)([0-9][0-9,]*(?:\\.[0-9]{1,2})?)", RegexOption.IGNORE_CASE)
