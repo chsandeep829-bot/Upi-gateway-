@@ -155,15 +155,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Continue") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .show()
         }
-        actionButton(permissions, "Open transaction history", "Launch a selected UPI app, then choose its History or Transactions tab", green) {
-            val available = selectedPackages.filter { packageManager.getLaunchIntentForPackage(it) != null }
-            if (available.isEmpty()) { toast("Select and install a UPI app first"); return@actionButton }
-            val labels = available.map { providers[it] ?: it }.toTypedArray()
-            AlertDialog.Builder(this).setTitle("Choose UPI app").setItems(labels) { _, which ->
-                packageManager.getLaunchIntentForPackage(available[which])?.let { startActivity(it) }
-                    ?: toast("UPI app is not installed")
-            }.show()
-        }
+        actionButton(permissions, "Open transaction history", "Open a selected UPI app and try its History or Transactions tab automatically", green) { openSelectedProvider() }
         actionButton(permissions, "Send test message", "Send a real test event to your configured gateway archive", blue) { sendTestMessage() }
         status = label("", 12f, white, false).apply { setPadding(0, dp(13), 0, 0) }
         permissions.addView(status, matchWrap())
@@ -220,7 +212,7 @@ class MainActivity : Activity() {
         if (available.isEmpty()) { toast("Select and install a UPI app first"); return }
         val labels = available.map { providers[it] ?: it }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Open UPI app").setItems(labels) { _, which ->
-            packageManager.getLaunchIntentForPackage(available[which])?.let { startActivity(it) } ?: toast("UPI app is not installed")
+            val pkg = available[which]\n            val launch = packageManager.getLaunchIntentForPackage(pkg)\n            if (launch == null) { toast("UPI app is not installed"); return@setItems }\n            getSharedPreferences("upi_history_navigation", MODE_PRIVATE).edit()\n                .putString("pending_package", pkg).putLong("requested_at", System.currentTimeMillis()).apply()\n            startActivity(launch)
         }.show()
     }
 
