@@ -42,12 +42,27 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         if (distinctVisible.isEmpty()) return
         // Keep all visible screen text; narrow filtering dropped numeric UTR values and labels.
         val screenText = distinctVisible.joinToString(" ").take(5000)
-        if (!looksLikeTransactionScreen(screenText) || !isRecentTransaction(screenText)) return
-
+        val pendingAmount = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
+            .getString("pending_amount", "").orEmpty()
         val utr = extractUtr(screenText)
+        val amountMatchesPending = pendingAmount.isNotBlank() &&
+            extractAmount(screenText).isNotBlank() &&
+            extractAmount(screenText) == pendingAmount
+        if (!looksLikeTransactionScreen(screenText) ||
+            (!isRecentTransaction(screenText) && !(utr.isNotBlank() && amountMatchesPending))) return
+
         if (utr.isBlank()) {
+            val prefs = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
+            val alreadyOpened = prefs.getString("detail_opened_amount", "").orEmpty()
+            if (pendingAmount.isNotBlank() && alreadyOpened != pendingAmount &&
+                clickRecentMatchingAmountRow(root, pendingAmount, 0)) {
+                prefs.edit().putString("detail_opened_amount", pendingAmount).apply()
+                ForwarderLog.add(this, "received", appLabel(pkg),
+                    "Opened the visible recent incoming transaction matching the notification amount; waiting for its details screen.")
+                return
+            }
             ForwarderLog.add(this, "received", appLabel(pkg),
-                "Transaction screen scanned. No readable UTR/reference on this screen yet; monitoring continues automatically for a details screen.")
+                "Transaction screen scanned. No readable UTR/reference on this screen yet; waiting for a readable details screen.")
             return
         }
 
@@ -194,6 +209,36 @@ class UpiAccessibilityMonitor : AccessibilityService() {
             if (clicked) return true
         }
         return false
+    }
+
+
+    private fun clickRecentMatchingAmountRow(node: AccessibilityNodeInfo, amount: String, depth: Int): Boolean {
+        if (depth > 12 || node.isPassword) return false
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val clicked = clickRecentMatchingAmountRow(child, amount, depth + 1)
+            child.recycle()
+            if (clicked) return true
+        }
+        if (!node.isClickable || node.childCount > 8) return false
+        val rowText = subtreeText(node, 0).lowercase(Locale.ROOT)
+        val normalizedAmount = amount.replace(",", "")
+        val amountPattern = Regex("""(?:₹|inr\s*|rs\.?\s*)\s*${Regex.escape(normalizedAmount)}(?:\.\d{1,2})?""", RegexOption.IGNORE_CASE)
+        val incoming = Regex("""\b(received|credited|money received|payment received)\b""").containsMatchIn(rowText)
+        val recent = Regex("""\b(today|just now|\d{1,2}\s*(?:min|mins|minute|minutes)\s*ago)\b""").containsMatchIn(rowText)
+        if (!amountPattern.containsMatchIn(rowText) || !incoming || !recent) return false
+        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun subtreeText(node: AccessibilityNodeInfo, depth: Int): String {
+        if (depth > 10 || node.isPassword) return ""
+        val parts = mutableListOf(node.text?.toString().orEmpty(), node.contentDescription?.toString().orEmpty())
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            parts.add(subtreeText(child, depth + 1))
+            child.recycle()
+        }
+        return parts.filter { it.isNotBlank() }.joinToString(" ").take(1200)
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int) {
