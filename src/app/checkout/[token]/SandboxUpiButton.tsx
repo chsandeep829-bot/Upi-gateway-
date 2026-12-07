@@ -44,6 +44,7 @@ export default function SandboxUpiButton({
   googlePayMcc: string;
 }) {
   const [copied, setCopied] = useState("");
+  const [isMobile, setIsMobile] = useState<boolean | null>(null);
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
@@ -78,6 +79,11 @@ export default function SandboxUpiButton({
   }
 
   useEffect(() => {
+    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    setIsMobile(mobile);
+  }, []);
+
+  useEffect(() => {
     void refreshStatus();
     const timer = window.setInterval(() => void refreshStatus(), 5000);
     return () => window.clearInterval(timer);
@@ -90,6 +96,12 @@ export default function SandboxUpiButton({
   }, [isPremium, status]);
 
   function launchApp(packageName: string) {
+    // iOS does not support Android package-targeted intent URLs. Use the
+    // standard UPI URI there so the browser can hand off to a compatible app.
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      window.location.href = upiUri;
+      return;
+    }
     window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=${packageName};end`;
     window.setTimeout(() => {
       if (document.visibilityState === "visible") window.location.href = upiUri;
@@ -110,7 +122,7 @@ export default function SandboxUpiButton({
   );
 
   const appGrid = (mode: "tiles" | "pills" | "compact" = "tiles") => (
-    <section className={`pc-apps pc-apps-${mode}`} aria-label="Choose a UPI app">
+    isMobile === false ? null : <section className={`pc-apps pc-apps-${mode}`} aria-label="Choose a UPI app">
       <div className="pc-section-label">CHOOSE YOUR UPI APP</div>
       <div className="pc-app-list">
         {UPI_APPS.map(app => (
@@ -123,7 +135,7 @@ export default function SandboxUpiButton({
   );
 
   const qrPanel = (shape: "square" | "orb" | "ticket" = "square") => (
-    <section className={`pc-qr pc-qr-${shape}`}>
+    isMobile === true ? null : <section className={`pc-qr pc-qr-${shape}`}>
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
       <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
@@ -174,7 +186,7 @@ export default function SandboxUpiButton({
     }
   }
 
-  const googlePayWebButton = (
+  const googlePayWebButton = isMobile === false ? null : (
     <section className="pc-google-pay-web">
       <button type="button" onClick={() => void launchGooglePayWeb()} disabled={googlePayBusy || status !== "pending"}>
         {googlePayBusy ? "Opening Google Pay…" : "Pay with Google Pay (Web)"}
@@ -192,7 +204,7 @@ export default function SandboxUpiButton({
   }
 
   const payButton = (label = "Pay securely with UPI") => (
-    <button className="pc-pay-button" type="button" onClick={launchPreferredPayment} aria-label="Choose any installed UPI app to pay">
+    isMobile === false ? null : <button className="pc-pay-button" type="button" onClick={launchPreferredPayment} aria-label="Choose any installed UPI app to pay">
       <span>↗</span>{label === "Pay securely with UPI" ? "Make payment" : label}<span aria-hidden="true">→</span>
     </button>
   );
