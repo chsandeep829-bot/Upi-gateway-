@@ -1,18 +1,11 @@
 package com.upigateway.forwarder
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.os.Build
+import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.security.MessageDigest
 
-/**
- * Incoming notification text is used locally only to decide whether to show
- * a review prompt. Notification content is never sent to the gateway.
- */
+/** Incoming notification text is inspected locally only; it is never forwarded. */
 class UpiNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -44,8 +37,7 @@ class UpiNotificationListener : NotificationListenerService() {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
         } catch (_: Exception) { sbn.packageName }
 
-        // A tap on the review alert opens the UPI app. The accessibility service
-        // may then open a clearly labelled History/Transactions control.
+        // Launch the selected UPI app automatically; Android may still block background launches.
         val orderId = Regex(
             """\b(?:order\s*(?:id|no|number|ref)|merchant\s*order\s*id)\s*[:#-]?\s*([A-Z0-9_-]{5,40})\b""",
             RegexOption.IGNORE_CASE
@@ -60,33 +52,20 @@ class UpiNotificationListener : NotificationListenerService() {
             .apply()
 
         ForwarderLog.add(this, "received", appName,
-            "Incoming payment alert detected locally. Waiting for transaction history review; notification content was not forwarded.")
-        postReviewAlert(appName, sbn.packageName)
-    }
-
-    private fun postReviewAlert(appName: String, pkg: String) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        val channel = "upi_transaction_review"
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(
-                NotificationChannel(channel, "UPI transaction review", NotificationManager.IMPORTANCE_HIGH)
-            )
+            "Incoming payment alert detected locally. Attempting automatic app launch and transaction-history scan; notification text was not forwarded.")
+        try {
+            val launch = packageManager.getLaunchIntentForPackage(sbn.packageName)
+            if (launch == null) {
+                ForwarderLog.add(this, "error", appName, "Automatic launch unavailable: no launch activity for this UPI app.")
+                return
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            startActivity(launch)
+            ForwarderLog.add(this, "received", appName, "Automatic UPI app launch requested. Accessibility will look for History/Transactions.")
+        } catch (e: Exception) {
+            ForwarderLog.add(this, "error", appName,
+                "Android blocked automatic app launch (" + e.javaClass.simpleName + "). Keep the phone unlocked and allow background activity launches if your device provides that setting.")
         }
-        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return
-        val pending = PendingIntent.getActivity(
-            this, pkg.hashCode(), launch,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel) else Notification.Builder(this)
-        notification.setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("$appName transaction review needed")
-            .setContentText("Tap to open $appName. Open the transaction details to forward its UTR and amount.")
-            .setContentIntent(pending)
-            .setAutoCancel(true)
-        manager.notify(pkg.hashCode(), notification.build())
     }
 
     private fun isIncomingCredit(value: String): Boolean = Regex(
