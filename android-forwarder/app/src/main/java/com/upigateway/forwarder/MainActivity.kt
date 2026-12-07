@@ -155,7 +155,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Continue") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .show()
         }
-        actionButton(permissions, "Open a UPI app", "Choose an installed app to review a transaction", green) {
+        actionButton(permissions, "Open transaction history", "Launch a selected UPI app, then choose its History or Transactions tab", green) {
             val available = selectedPackages.filter { packageManager.getLaunchIntentForPackage(it) != null }
             if (available.isEmpty()) { toast("Select and install a UPI app first"); return@actionButton }
             val labels = available.map { providers[it] ?: it }.toTypedArray()
@@ -164,7 +164,6 @@ class MainActivity : Activity() {
                     ?: toast("UPI app is not installed")
             }.show()
         }
-        actionButton(permissions, "Open transaction history", "Open a selected UPI app so you can view its History or Transactions tab", green) { openSelectedProvider() }
         actionButton(permissions, "Send test message", "Send a real test event to your configured gateway archive", blue) { sendTestMessage() }
         status = label("", 12f, white, false).apply { setPadding(0, dp(13), 0, 0) }
         permissions.addView(status, matchWrap())
@@ -207,11 +206,12 @@ class MainActivity : Activity() {
     private fun showProviderPicker() {
         val packageNames = providers.keys.toList()
         val names = packageNames.map { providers[it] ?: it }.toTypedArray()
+        val original = selectedPackages.toSet()
         val checked = BooleanArray(packageNames.size) { selectedPackages.contains(packageNames[it]) }
         AlertDialog.Builder(this).setTitle("Select UPI apps")
             .setMultiChoiceItems(names, checked) { _, which, isChecked ->
                 if (isChecked) selectedPackages.add(packageNames[which]) else selectedPackages.remove(packageNames[which])
-            }.setNegativeButton("Cancel", null)
+            }.setNegativeButton("Cancel") { _, _ -> selectedPackages.clear(); selectedPackages.addAll(original); refreshSelectedApps() }
             .setPositiveButton("Done") { _, _ -> refreshSelectedApps() }.show()
     }
 
