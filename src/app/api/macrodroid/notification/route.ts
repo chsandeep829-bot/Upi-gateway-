@@ -22,8 +22,9 @@ function parsePayment(text: string) {
   const utr = text.match(/\b(?:UTR|RRN)\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
   const phonepeTransactionId = text.match(/\bPhonePe\s+Transaction\s+ID\s*[:#-]?\s*([A-Z0-9]{8,40})\b/i)?.[1]?.toUpperCase() || "";
   const genericTransactionRef = text.match(/\b(?:UPI\s*(?:REF(?:ERENCE)?|TXN)|TRANSACTION\s*(?:REF)|TXN\s*(?:ID|REF))\s*[:#-]?\s*([A-Z0-9]{8,30})\b/i)?.[1]?.toUpperCase() || "";
-  const transactionRef = utr || genericTransactionRef;
-  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId };
+  const transactionRef = phonepeTransactionId || genericTransactionRef || utr;
+  const successful = /\\b(?:transaction|payment)\\s+(?:is\\s+)?successful\\b|\\bpaid successfully\\b|\\bcredited\\b/i.test(text);
+  return { orderRef: ref, normalizedRef: normalizeOrderRef(ref), amountMinor, transactionRef, utr, phonepeTransactionId, successful };
 }
 function addPeriod(from: Date, cycle: string): string {
   const end = new Date(from);
@@ -102,7 +103,10 @@ export async function POST(request: Request) {
       });
 
       const parsed = parsePayment(combinedText);
-      if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) && parsed.amountMinor > 0) {
+      // Never auto-confirm from amount/order text alone. Require a unique transaction
+      // reference for every source, and an explicit success signal for PhonePe.
+      if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) &&
+          parsed.amountMinor > 0 && parsed.transactionRef && (source !== "phonepe" || parsed.successful)) {
         const candidates = await db.execute({
           sql: "SELECT id, order_ref, amount_minor, description, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
           args: [String(connection.merchant_uid)]
@@ -134,7 +138,7 @@ export async function POST(request: Request) {
               if (parsed.transactionRef) {
                 const duplicate = await tx.execute({
                   sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
-                  args: [String(order.id), parsed.transactionRef, parsed.transactionRef]
+                  args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
                 });
                 transactionRefAlreadyUsed = duplicate.rows.length > 0;
               }
@@ -145,7 +149,7 @@ export async function POST(request: Request) {
                 if (parsed.transactionRef) {
                   await tx.execute({
                     sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=COALESCE(provider_transaction_id,?),utr=COALESCE(utr,?),paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
-                    args: [parsed.transactionRef, parsed.transactionRef, nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
+                    args: [parsed.transactionRef, parsed.utr || null, nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
                   });
                 } else {
                   await tx.execute({
