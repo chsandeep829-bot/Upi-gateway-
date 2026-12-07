@@ -102,10 +102,10 @@ class MainActivity : Activity() {
     private fun diagnosticText(): String {
         val access = if (notificationAccessEnabled()) "Enabled" else "NOT ENABLED"
         val listener = prefs.getString("listener_state", "waiting for Android")
-        val lastNotification = prefs.getString("last_gpay_notification_at", "None received yet")
+        val lastNotification = prefs.getString("last_upi_notification_at", "None received yet")
         val lastForward = prefs.getString("last_forward_result", "No notification forwarded yet")
         val lastForwardedAt = prefs.getString("last_forwarded_at", "").orEmpty()
-        val count = prefs.getInt("gpay_notification_count", 0)
+        val count = prefs.getInt("upi_notification_count", 0)
         return "Notification access: $access\nListener service: $listener\nMatching UPI-app notifications seen: $count\nLast matching UPI-app notification: $lastNotification\nLast server result: $lastForward\nLast forwarding attempt: ${lastForwardedAt.ifBlank { "Not available" }}"
     }
 
