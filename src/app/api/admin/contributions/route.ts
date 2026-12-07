@@ -17,10 +17,13 @@ async function requireAdmin(request: Request) {
 
 function displayPayerName(row: Record<string, unknown>): string {
   const saved = typeof row.contributor_name === "string" ? row.contributor_name.trim() : "";
-  if (saved && saved.toLowerCase() !== "contributor") return saved;
-  const note = typeof row.notification_text === "string" ? row.notification_text : "";
-  const paidYou = note.match(/(?:^|\\n)\\s*([A-Za-z][A-Za-z .'-]{1,78}?)\\s+paid\\s+you\\b/i)?.[1];
-  return paidYou?.trim() || saved || "Unknown payer";
+  const isPlaceholder = !saved || /^(?:thank\s+you,?\s*)?contributor!?$/i.test(saved) || /^unknown payer$/i.test(saved);
+  if (!isPlaceholder) return saved;
+  const note = typeof row.notification_text === "string" ? row.notification_text.replace(/\\n/g, "\n").replace(/\\r/g, "\r") : "";
+  // GPay notifications commonly begin with: "Payer Name paid you ₹…".
+  // Accept the payer at the start of any notification line, not a literal backslash-n.
+  const paidYou = note.match(/(?:^|[\r\n])\s*([A-Za-z][A-Za-z .'-]{1,78}?)\s+paid\s+you\b/i)?.[1];
+  return paidYou?.trim().replace(/[.,:;]+$/, "") || saved || "Unknown payer";
 }
 
 export async function GET(request: Request) {
