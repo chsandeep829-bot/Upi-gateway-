@@ -300,9 +300,9 @@ export default function SandboxUpiButton({
     window.location.href = upiUri;
   }
 
-  const payButton = (label = "Pay securely with UPI") => (
-    isMobile === false ? null : <button className="pc-pay-button" type="button" onClick={launchPreferredPayment} aria-label="Choose any installed UPI app to pay">
-      <span>↗</span>{label === "Pay securely with UPI" ? "Make payment" : label}<span aria-hidden="true">→</span>
+  const payButton = (_label = "Pay securely with UPI") => (
+    isMobile === false ? null : <button className="pc-pay-button" type="button" disabled aria-label="UPI payment button coming soon">
+      <span aria-hidden="true">↗</span>Coming soon
     </button>
   );
 
