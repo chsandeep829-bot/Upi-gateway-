@@ -158,7 +158,7 @@ export default function SandboxUpiButton({
     try {
       const request = new PaymentRequest(
         [{
-          supportedMethods: ["https://tez.google.com/pay"],
+          supportedMethods: "https://tez.google.com/pay",
           data: {
             pa: upiId,
             pn: merchantName,
