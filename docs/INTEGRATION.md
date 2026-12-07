@@ -24,7 +24,7 @@ This is a **live UPI app handoff**, not a server-side collect API. The server ca
 
 The Android Notification Forwarder can forward selected app notifications to the authenticated notification endpoint. The backend automatically checks the **exact unique order reference**, the **exact INR amount in paise**, the merchant account, active/pending order state and (when supplied) transaction-reference uniqueness. If all checks pass, the server changes the order payment status to `paid`, records the transaction and audit event, and can activate a matching pending subscription. A wrong order reference, wrong amount, expired/inactive order or reused transaction reference is not accepted. The result means `notification_auto_accepted` / `notification_matched`; it does **not** mean `bank_verified`. Notifications can be delayed, duplicated, edited or spoofed, so this is automatic server-side reconciliation from the configured notification source, not independent bank-settlement proof.
 
-The Android app is a separate Android project/release artifact; this web repository's `main` branch does not contain Android Gradle source or an APK build workflow. Install only a signed APK from the trusted release artifact and never paste device tokens into this documentation.
+The native Google Pay reader source is now included in [`android/gpay-reader`](../android/gpay-reader). Open that folder in Android Studio, build the APK, install it on the merchant's Android phone, enter the device token generated in Connect Merchant, and enable its notification access. The app forwards only notifications from the official Google Pay package. The repository currently contains source code, not a prebuilt signed APK; build and sign a release before distributing it.
 
 ## 3. Public API status — important
 
@@ -77,7 +77,7 @@ curl -X POST "$GATEWAY_URL/api/v1/orders" \
 
 **POST** `/api/macrodroid/notification`
 
-The Android forwarder sends a bearer device token generated in the merchant dashboard. The token is hashed in the database. Supported event source values are `google_pay`, `bank_sms`, `phonepe` and `test`; the receiver filters likely OTP content and stores eligible notification events.
+The native Android Google Pay reader (source: [`android/gpay-reader`](../android/gpay-reader)) sends a bearer device token generated in the merchant dashboard. The token is hashed in the database. Supported event source values are `google_pay`, `bank_sms`, `phonepe` and `test`; Google Pay events must identify the official Android package `com.google.android.apps.nbu.paisa.user`. The receiver filters likely OTP content and stores eligible notification events.
 
 For MacroDroid PhonePe forwarding, the receiver accepts either JSON or the MacroDroid text format below. The device token must be sent as `Authorization: Bearer <device-token>`.
 
