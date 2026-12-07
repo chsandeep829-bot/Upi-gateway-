@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { ensureMerchantRecord } from "@/lib/merchant-bootstrap";
-import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import { encryptSecret, decryptSecret, signCheckoutToken } from "@/lib/crypto";
 import { getTurso } from "@/lib/turso";
 import { getPlanLimit, SUBSCRIPTION_PLANS, type PlanCode } from "@/lib/plans";
 import { isAdminIdentity } from "@/lib/admin";
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
       return {
         id: String(row.id),
         orderRef: String(row.order_ref || ""),
-        url: `${origin}/checkout/${token}`,
+        url: `${origin}/checkout/${token}?sig=${signCheckoutToken(token)}`,
         amountMinor: Number(row.amount_minor),
         currency: String(row.currency),
         customerName: String(row.customer_name || ""),
@@ -167,7 +167,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({
       link: {
-        id, orderRef, url: `${appOrigin(request)}/checkout/${token}`,
+        id, orderRef, url: `${appOrigin(request)}/checkout/${token}?sig=${signCheckoutToken(token)}`,
         amountMinor: body.amountMinor, currency: "INR", customerName, description,
         status: "active", paymentStatus: "pending", expiresAt: expiresAt.toISOString()
       },
