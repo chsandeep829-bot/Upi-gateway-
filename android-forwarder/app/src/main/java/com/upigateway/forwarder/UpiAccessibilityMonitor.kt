@@ -45,11 +45,12 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         val pendingAmount = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
             .getString("pending_amount", "").orEmpty()
         val utr = extractUtr(screenText)
-        val amountMatchesPending = pendingAmount.isNotBlank() &&
-            extractAmount(screenText).isNotBlank() &&
-            extractAmount(screenText) == pendingAmount
+        val amountMatchesPending = pendingAmount.isNotBlank() && containsPendingAmount(screenText, pendingAmount)
+        val pendingRecentContext = amountMatchesPending &&
+            Regex("""\\b(today|just now|\\d{1,2}\\s*(?:min|mins|minute|minutes)\\s*ago)\\b""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(screenText)
         if (!looksLikeTransactionScreen(screenText) ||
-            (!isRecentTransaction(screenText) && !(utr.isNotBlank() && amountMatchesPending))) return
+            (!isRecentTransaction(screenText) && !(utr.isNotBlank() && amountMatchesPending) && !pendingRecentContext)) return
 
         if (utr.isBlank()) {
             val prefs = getSharedPreferences("upi_history_navigation", MODE_PRIVATE)
@@ -211,6 +212,14 @@ class UpiAccessibilityMonitor : AccessibilityService() {
         return false
     }
 
+
+
+    private fun containsPendingAmount(screenText: String, amount: String): Boolean {
+        val normalized = amount.replace(",", "")
+        if (normalized.isBlank()) return false
+        val pattern = Regex("""(?:₹|INR\\s*|Rs\\.?\\s*)\\s*${Regex.escape(normalized)}(?:\\.\\d{1,2})?""", RegexOption.IGNORE_CASE)
+        return pattern.containsMatchIn(screenText)
+    }
 
     private fun clickRecentMatchingAmountRow(node: AccessibilityNodeInfo, amount: String, depth: Int): Boolean {
         if (depth > 12 || node.isPassword) return false
