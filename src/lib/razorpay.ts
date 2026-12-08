@@ -22,13 +22,12 @@ function basicAuthorization(config: RazorpayConfig) {
 
 export async function razorpayRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const config = getRazorpayConfig();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", basicAuthorization(config));
+  headers.set("Content-Type", "application/json");
   const response = await fetch("https://api.razorpay.com/v1" + path, {
     ...init,
-    headers: {
-      Authorization: basicAuthorization(config),
-      "Content-Type": "application/json",
-      ...(init.headers || {})
-    },
+    headers,
     cache: "no-store"
   });
   const payload = await response.json().catch(() => ({})) as T & { error?: { description?: string; reason?: string } };
