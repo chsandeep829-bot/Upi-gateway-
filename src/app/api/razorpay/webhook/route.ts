@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { getTurso } from "@/lib/turso";
 import { fetchRazorpayPayment, verifyWebhookSignature } from "@/lib/razorpay";
 
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
       await tx.execute({ sql: "UPDATE payment_orders SET status='paid',updated_at=? WHERE id=? AND merchant_uid=?", args: [now, String(order.id), String(order.merchant_uid)] });
       await tx.execute({
         sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,?,'succeeded',?)",
-        args: [crypto.randomUUID(), String(order.merchant_uid), String(order.id), paymentId, Number(order.amount_minor), String(order.currency), JSON.stringify({ provider: "razorpay_test", orderId, paymentId, source: "webhook" })]
+        args: [randomUUID(), String(order.merchant_uid), String(order.id), paymentId, Number(order.amount_minor), String(order.currency), JSON.stringify({ provider: "razorpay_test", orderId, paymentId, source: "webhook" })]
       });
       await tx.commit();
     } catch (error) {
