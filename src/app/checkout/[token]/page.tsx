@@ -3,6 +3,7 @@ import { verifyCheckoutTokenSignature } from "@/lib/crypto";
 import { notFound } from "next/navigation";
 import { getTurso } from "@/lib/turso";
 import SandboxUpiButton from "./SandboxUpiButton";
+import RazorpayCheckoutButton from "@/components/razorpay-checkout-button";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export default async function CheckoutPage({
   // Put the unique order reference first: UPI apps may truncate transaction notes.
   // Do not put internal PREMIUM_SUBSCRIPTION metadata or the merchant UID in the note.
   const shortDescription = String(link.description || "").trim()
-    .replace(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=[A-Za-z0-9_-]+$/, "Premium subscription");
+    .replace(/^PREMIUM_SUBSCRIPTION\\|plan=(starter|growth|business)\\|cycle=(monthly|yearly)\\|uid=[A-Za-z0-9_-]+$/, "Premium subscription");
   const transactionNote = [`Order ${orderRef}`, shortDescription]
     .filter(Boolean).join(" · ").slice(0, 80);
   const upiUri = "upi://pay?" + new URLSearchParams({
@@ -86,6 +87,8 @@ export default async function CheckoutPage({
     tr: orderRef,
     tn: transactionNote
   }).toString();
+
+  const razorpayKeyId = process.env.RAZORPAY_KEY_ID || "";
 
   return (
     <main className={`premium-checkout-page theme-${theme}`}>
@@ -103,6 +106,15 @@ export default async function CheckoutPage({
         isPremium={String(link.description || "").startsWith("PREMIUM_SUBSCRIPTION|")}
         googlePayMcc={process.env.GOOGLE_PAY_MCC || ""}
       />
+      {razorpayKeyId.startsWith("rzp_live_") && (
+        <RazorpayCheckoutButton
+          token={token}
+          keyId={razorpayKeyId}
+          amountMinor={amountMinor}
+          merchantName={merchantName}
+          customerName={String(link.customer_name || "")}
+        />
+      )}
     </main>
   );
 }
