@@ -1,0 +1,57 @@
+# Razorpay Standard Checkout (test mode)
+
+This integration adds Razorpay Standard Checkout to existing UPI Gateway payment-link checkout pages.
+
+## Scope and safety
+
+- This branch intentionally supports **Razorpay test credentials only**. The server rejects keys that do not start with `rzp_test_`.
+- The Razorpay Key Secret and webhook secret are server-only. Never use a `NEXT_PUBLIC_` prefix for either.
+- Standard Checkout processes the payment against the Razorpay account whose credentials create the order. It does not automatically route funds to the UPI ID saved on a merchant profile or settle to individual sub-merchants. Do not enable live keys until Razorpay has approved the intended platform/merchant and settlement model.
+- No new database table is required. Existing `payment_links`, `payment_orders` and `transactions` records are reused.
+- The integration calls the Razorpay REST API with server-side `fetch`; an SDK dependency is not required and this keeps the Cloudflare OpenNext runtime compatible.
+
+## Environment variables
+
+For local development, put these in an ignored `.env.local` file (do not commit it):
+
+```dotenv
+RAZORPAY_KEY_ID=rzp_test_your_key_id
+RAZORPAY_KEY_SECRET=your_rotated_test_key_secret
+RAZORPAY_WEBHOOK_SECRET=your_separate_webhook_signing_secret
+```
+
+For Cloudflare Workers, add them as secrets:
+
+```sh
+npx wrangler secret put RAZORPAY_KEY_ID
+npx wrangler secret put RAZORPAY_KEY_SECRET
+npx wrangler secret put RAZORPAY_WEBHOOK_SECRET
+```
+
+Set each value interactively when prompted. The example values in `.env.example` are placeholders only.
+
+## Endpoints
+
+- `POST /api/razorpay/create-order` — body: `{ "token": "<checkout-link-token>" }`. The server loads the amount from Turso; it never trusts an amount supplied by the browser. Minimum amount is 100 paise.
+- `POST /api/razorpay/verify-payment` — body contains `token`, `razorpay_payment_id`, `razorpay_order_id` and `razorpay_signature`. The server verifies HMAC-SHA256 and independently fetches the payment from Razorpay. It marks an order paid only when the payment is captured and order, amount and currency match.
+- `POST /api/razorpay/webhook` — verifies the raw request body using `X-Razorpay-Signature` and the separate `RAZORPAY_WEBHOOK_SECRET`; it handles `payment.captured` and independently confirms the payment through the API.
+
+## Razorpay dashboard setup
+
+1. Use Test Mode and copy the test Key ID and Key Secret.
+2. Add a webhook URL: `https://YOUR-DOMAIN/api/razorpay/webhook`.
+3. Subscribe to the `payment.captured` event.
+4. Set a separate webhook signing secret and store the same value as `RAZORPAY_WEBHOOK_SECRET`.
+5. Deploy the branch to a test environment with Turso configured.
+
+## Test
+
+1. Install project dependencies using the existing lockfile/package manager.
+2. Set the three environment variables above.
+3. Start locally with `npm run dev` or deploy a preview using `npm run preview`.
+4. Create a payment link in the dashboard and open its checkout URL.
+5. Click **Pay with Razorpay (Test)** and complete a Razorpay test payment.
+6. Confirm the browser callback succeeds and the checkout status changes to paid.
+7. In Razorpay Test Mode, trigger/replay a `payment.captured` webhook and confirm the endpoint acknowledges the event without creating a duplicate transaction.
+
+The existing UPI QR/app flow remains in place. This Razorpay button is an additional test integration; it does not disable the notification forwarder or make the UPI QR path Razorpay-verified.
