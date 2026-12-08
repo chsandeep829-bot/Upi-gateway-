@@ -11,7 +11,7 @@ Standard Checkout charges the Razorpay account whose credentials create the orde
 - This branch accepts **Razorpay live credentials only**. The server rejects keys that do not start with `rzp_live_`.
 - The Razorpay Key Secret and webhook secret are server-only. Never use a `NEXT_PUBLIC_` prefix for either.
 - Standard Checkout processes the payment against the Razorpay account whose credentials create the order. It does not automatically route funds to the UPI ID saved on a merchant profile or settle to individual sub-merchants. Do not enable live keys until Razorpay has approved the intended platform/merchant and settlement model.
-- No new database table is required. Existing `payment_links`, `payment_orders` and `transactions` records are reused.
+- Migration `0027_payment_provider_attempts.sql` adds `payment_provider_attempts`. Razorpay order IDs remain separate from the canonical Gateway UPI order so choosing Razorpay cannot overwrite the merchant's UPI order reference. `payment_links`, `payment_orders` and `transactions` remain the shared merchant-facing payment records.
 - The integration calls the Razorpay REST API with server-side `fetch`; an SDK dependency is not required and this keeps the Cloudflare OpenNext runtime compatible.
 
 ## Environment variables
@@ -58,4 +58,4 @@ Set each value interactively when prompted. The example values in `.env.example`
 6. Confirm the browser callback succeeds and the checkout status changes to paid.
 7. For automated functional tests, use a separate Razorpay test environment and its matching test webhook secret and confirm the endpoint acknowledges the event without creating a duplicate transaction.
 
-The existing UPI QR/app flow remains in place. This Razorpay button is an additional live checkout option; it does not disable the notification forwarder or make the UPI QR path Razorpay-verified.
+The existing UPI QR/app flow remains in place. This Razorpay button is an additional checkout option; it does not disable the notification forwarder or make the UPI QR path Razorpay-verified. Only the method that successfully verifies first can mark the shared payment link paid; a later confirmation from the other method is rejected rather than double-crediting the order.
