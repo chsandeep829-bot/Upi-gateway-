@@ -57,14 +57,14 @@ export async function POST(request: Request) {
     // Reuse the existing payment_orders record for this checkout link; no new
     // database table or client-supplied amount is needed.
     const update = await db.execute({
-      sql: `UPDATE payment_orders SET provider_code='razorpay_test',provider_order_id=?,status='pending',
+      sql: `UPDATE payment_orders SET provider_code='razorpay_live',provider_order_id=?,status='pending',
             updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND merchant_uid=?`,
       args: [order.id, String(link.id), String(link.merchant_uid)]
     });
     if (Number(update.rowsAffected) === 0) {
       await db.execute({
         sql: `INSERT INTO payment_orders (id,merchant_uid,provider_code,provider_order_id,amount_minor,currency,status)
-              VALUES (?,?, 'razorpay_test', ?, ?, 'INR', 'pending')`,
+              VALUES (?,?, 'razorpay_live', ?, ?, 'INR', 'pending')`,
         args: [String(link.id), String(link.merchant_uid), order.id, amount]
       });
     }
@@ -74,16 +74,16 @@ export async function POST(request: Request) {
       order_id: order.id,
       amount: order.amount,
       currency: order.currency,
-      mode: "test"
+      mode: "live"
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = Number((error as { status?: number })?.status || 0);
-    if (error instanceof Error && error.message === "RAZORPAY_TEST_CREDENTIALS_NOT_CONFIGURED") {
-      return NextResponse.json({ error: "Razorpay test credentials are not configured on the server." }, { status: 503 });
+    if (error instanceof Error && error.message === "RAZORPAY_LIVE_CREDENTIALS_NOT_CONFIGURED") {
+      return NextResponse.json({ error: "Razorpay live credentials are not configured on the server." }, { status: 503 });
     }
     console.error("Razorpay order creation failed:", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json(
-      { error: status === 401 ? "Razorpay authentication failed. Check the server-side test credentials." : "Could not create the Razorpay order." },
+      { error: status === 401 ? "Razorpay authentication failed. Check the server-side live credentials." : "Could not create the Razorpay order." },
       { status: status === 401 ? 401 : 500 }
     );
   }
