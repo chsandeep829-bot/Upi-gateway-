@@ -7,11 +7,9 @@ export type RazorpayConfig = { keyId: string; keySecret: string };
 export function getRazorpayConfig(): RazorpayConfig {
   const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
   const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
-  // This first integration is deliberately test-mode only. Do not route live
-  // customer funds to a platform account until the merchant/settlement model
-  // and Razorpay approval have been confirmed.
-  if (!keyId.startsWith("rzp_test_") || !keySecret) {
-    throw new Error("RAZORPAY_TEST_CREDENTIALS_NOT_CONFIGURED");
+  // Fail closed: only live Razorpay credentials are accepted by this branch.
+  if (!keyId.startsWith("rzp_live_") || !keySecret) {
+    throw new Error("RAZORPAY_LIVE_CREDENTIALS_NOT_CONFIGURED");
   }
   return { keyId, keySecret };
 }
