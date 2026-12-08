@@ -1,10 +1,14 @@
-# Razorpay Standard Checkout (test mode)
+# Razorpay Standard Checkout (live credentials)
 
 This integration adds Razorpay Standard Checkout to existing UPI Gateway payment-link checkout pages.
 
+## Scope and settlement limitation
+
+Standard Checkout charges the Razorpay account whose credentials create the order. It does not automatically split or settle funds to each merchant's bank account or UPI ID. A multi-merchant platform needs the appropriate Razorpay product and written approval for the platform/merchant and settlement model before collecting payments on behalf of merchants. Do not describe this integration as merchant-wise settlement.
+
 ## Scope and safety
 
-- This branch intentionally supports **Razorpay test credentials only**. The server rejects keys that do not start with `rzp_test_`.
+- This branch accepts **Razorpay live credentials only**. The server rejects keys that do not start with `rzp_live_`.
 - The Razorpay Key Secret and webhook secret are server-only. Never use a `NEXT_PUBLIC_` prefix for either.
 - Standard Checkout processes the payment against the Razorpay account whose credentials create the order. It does not automatically route funds to the UPI ID saved on a merchant profile or settle to individual sub-merchants. Do not enable live keys until Razorpay has approved the intended platform/merchant and settlement model.
 - No new database table is required. Existing `payment_links`, `payment_orders` and `transactions` records are reused.
@@ -15,7 +19,7 @@ This integration adds Razorpay Standard Checkout to existing UPI Gateway payment
 For local development, put these in an ignored `.env.local` file (do not commit it):
 
 ```dotenv
-RAZORPAY_KEY_ID=rzp_test_your_key_id
+RAZORPAY_KEY_ID=rzp_live_your_key_id
 RAZORPAY_KEY_SECRET=your_rotated_test_key_secret
 RAZORPAY_WEBHOOK_SECRET=your_separate_webhook_signing_secret
 ```
@@ -38,7 +42,7 @@ Set each value interactively when prompted. The example values in `.env.example`
 
 ## Razorpay dashboard setup
 
-1. Use Test Mode and copy the test Key ID and Key Secret.
+1. Use Test Mode and copy the live Key ID and Key Secret.
 2. Add a webhook URL: `https://YOUR-DOMAIN/api/razorpay/webhook`.
 3. Subscribe to the `payment.captured` event.
 4. Set a separate webhook signing secret and store the same value as `RAZORPAY_WEBHOOK_SECRET`.
@@ -50,7 +54,7 @@ Set each value interactively when prompted. The example values in `.env.example`
 2. Set the three environment variables above.
 3. Start locally with `npm run dev` or deploy a preview using `npm run preview`.
 4. Create a payment link in the dashboard and open its checkout URL.
-5. Click **Pay with Razorpay (Test)** and complete a Razorpay test payment.
+5. Click **Pay with Razorpay** and do not run a live payment as a functional test; validate in a separate Razorpay test environment before production.
 6. Confirm the browser callback succeeds and the checkout status changes to paid.
 7. In Razorpay Test Mode, trigger/replay a `payment.captured` webhook and confirm the endpoint acknowledges the event without creating a duplicate transaction.
 
