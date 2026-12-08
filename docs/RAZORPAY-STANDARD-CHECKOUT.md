@@ -46,7 +46,7 @@ Set each value interactively when prompted. The example values in `.env.example`
 2. Add a webhook URL: `https://YOUR-DOMAIN/api/razorpay/webhook`.
 3. Subscribe to the `payment.captured` event.
 4. Set a separate webhook signing secret and store the same value as `RAZORPAY_WEBHOOK_SECRET`.
-5. Deploy the branch to a test environment with Turso configured.
+5. Keep production checkout disabled until the PR checks and settlement approval are complete.
 
 ## Test
 
