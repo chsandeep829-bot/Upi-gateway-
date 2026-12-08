@@ -28,8 +28,8 @@ export async function POST(request: Request) {
     if (String(link.status) !== "active" || Date.parse(String(link.expires_at)) <= Date.now()) {
       return NextResponse.json({ error: "This checkout link has expired or is inactive." }, { status: 409 });
     }
-    if (String(link.payment_status) === "paid") {
-      return NextResponse.json({ error: "This order is already paid." }, { status: 409 });
+    if (String(link.payment_status) !== "pending") {
+      return NextResponse.json({ error: "This order is not awaiting payment." }, { status: 409 });
     }
     const amount = Number(link.amount_minor);
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100000000) {
