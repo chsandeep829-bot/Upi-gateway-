@@ -20,7 +20,7 @@ For local development, put these in an ignored `.env.local` file (do not commit 
 
 ```dotenv
 RAZORPAY_KEY_ID=rzp_live_your_key_id
-RAZORPAY_KEY_SECRET=your_rotated_test_key_secret
+RAZORPAY_KEY_SECRET=your_live_key_secret
 RAZORPAY_WEBHOOK_SECRET=your_separate_webhook_signing_secret
 ```
 
@@ -42,7 +42,7 @@ Set each value interactively when prompted. The example values in `.env.example`
 
 ## Razorpay dashboard setup
 
-1. Use Test Mode and copy the live Key ID and Key Secret.
+1. Use Live Mode and copy the live Key ID and Key Secret.
 2. Add a webhook URL: `https://YOUR-DOMAIN/api/razorpay/webhook`.
 3. Subscribe to the `payment.captured` event.
 4. Set a separate webhook signing secret and store the same value as `RAZORPAY_WEBHOOK_SECRET`.
@@ -56,6 +56,6 @@ Set each value interactively when prompted. The example values in `.env.example`
 4. Create a payment link in the dashboard and open its checkout URL.
 5. Click **Pay with Razorpay** and do not run a live payment as a functional test; validate in a separate Razorpay test environment before production.
 6. Confirm the browser callback succeeds and the checkout status changes to paid.
-7. In Razorpay Test Mode, trigger/replay a `payment.captured` webhook and confirm the endpoint acknowledges the event without creating a duplicate transaction.
+7. For automated functional tests, use a separate Razorpay test environment and its matching test webhook secret and confirm the endpoint acknowledges the event without creating a duplicate transaction.
 
-The existing UPI QR/app flow remains in place. This Razorpay button is an additional test integration; it does not disable the notification forwarder or make the UPI QR path Razorpay-verified.
+The existing UPI QR/app flow remains in place. This Razorpay button is an additional live checkout option; it does not disable the notification forwarder or make the UPI QR path Razorpay-verified.
