@@ -20,7 +20,7 @@ type Props = {
 };
 
 export default function RazorpayCheckoutButton({ token, keyId, amountMinor, merchantName, customerName }: Props) {
-  const isTestKey = keyId.startsWith("rzp_test_");
+  const isLiveKey = keyId.startsWith("rzp_live_");
   const [scriptReady, setScriptReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -48,7 +48,7 @@ export default function RazorpayCheckoutButton({ token, keyId, amountMinor, merc
   }, []);
 
   async function startCheckout() {
-    if (busy || !scriptReady || !window.Razorpay || !isTestKey) return;
+    if (busy || !scriptReady || !window.Razorpay || !isLiveKey) return;
     setBusy(true);
     setMessage("");
     try {
@@ -118,11 +118,11 @@ export default function RazorpayCheckoutButton({ token, keyId, amountMinor, merc
     <section style={{ margin: "18px auto", width: "min(100% - 28px, 520px)", padding: 16, border: "1px solid #d7deeb", borderRadius: 16, background: "#fff", color: "#172033" }}>
       <div style={{ fontWeight: 800, marginBottom: 6 }}>Razorpay Standard Checkout</div>
       <p style={{ fontSize: 12, color: "#5b6475", margin: "0 0 12px" }}>
-        Test mode only. This button is for integration testing; it does not enable live merchant settlements.
+        Live payments are processed on the configured Razorpay platform account. Standard Checkout alone does not provide merchant-wise settlements.
       </p>
-      <button type="button" onClick={() => void startCheckout()} disabled={!scriptReady || busy || !isTestKey}
+      <button type="button" onClick={() => void startCheckout()} disabled={!scriptReady || busy || !isLiveKey}
         style={{ width: "100%", minHeight: 46, border: 0, borderRadius: 10, background: "#2457d6", color: "#fff", fontWeight: 800, opacity: !scriptReady || busy ? .6 : 1 }}>
-        {!isTestKey ? "Test key required" : busy ? "Processing…" : scriptReady ? "Pay with Razorpay (Test)" : "Loading secure checkout…"}
+        {!isLiveKey ? "Live key required" : busy ? "Processing…" : scriptReady ? "Pay with Razorpay" : "Loading secure checkout…"}
       </button>
       {message && <p role="status" aria-live="polite" style={{ margin: "10px 0 0", fontSize: 12, color: "#344054" }}>{message}</p>}
     </section>
