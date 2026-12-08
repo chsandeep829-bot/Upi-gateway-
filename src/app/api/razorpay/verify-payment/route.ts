@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       sql: `SELECT p.id,p.merchant_uid,p.amount_minor,p.currency,p.payment_status,p.status,p.expires_at,
                    o.provider_order_id
             FROM payment_links p JOIN payment_orders o ON o.id=p.id AND o.merchant_uid=p.merchant_uid
-            WHERE p.token_hash=? AND o.provider_code='razorpay_test' AND o.provider_order_id=? LIMIT 1`,
+            WHERE p.token_hash=? AND o.provider_code='razorpay_live' AND o.provider_order_id=? LIMIT 1`,
       args: [tokenHash, orderId]
     });
     const link = lookup.rows[0];
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       });
       await tx.execute({
         sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,?,'succeeded',?)",
-        args: [randomUUID(), String(link.merchant_uid), String(link.id), paymentId, Number(link.amount_minor), String(link.currency), JSON.stringify({ provider: "razorpay_test", orderId, paymentId, status: payment.status })]
+        args: [randomUUID(), String(link.merchant_uid), String(link.id), paymentId, Number(link.amount_minor), String(link.currency), JSON.stringify({ provider: "razorpay_live", orderId, paymentId, status: payment.status })]
       });
       await tx.commit();
     } catch (error) {
