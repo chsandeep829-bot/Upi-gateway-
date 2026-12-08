@@ -46,10 +46,14 @@ export async function POST(request: Request) {
         await tx.rollback();
         return NextResponse.json({ received: true, duplicate: true });
       }
-      await tx.execute({
-        sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=?,paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND payment_status='pending'",
+      const linkUpdate = await tx.execute({
+        sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=?,paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status='pending'",
         args: [paymentId, now, now, now, String(order.id), String(order.merchant_uid)]
       });
+      if (Number(linkUpdate.rowsAffected) !== 1) {
+        await tx.rollback();
+        return NextResponse.json({ error: "The checkout link is no longer awaiting payment." }, { status: 409 });
+      }
       await tx.execute({ sql: "UPDATE payment_orders SET status='paid',updated_at=? WHERE id=? AND merchant_uid=?", args: [now, String(order.id), String(order.merchant_uid)] });
       await tx.execute({
         sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,?,'succeeded',?)",
