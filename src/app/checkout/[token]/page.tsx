@@ -106,7 +106,7 @@ export default async function CheckoutPage({
         isPremium={String(link.description || "").startsWith("PREMIUM_SUBSCRIPTION|")}
         googlePayMcc={process.env.GOOGLE_PAY_MCC || ""}
       />
-      {razorpayKeyId.startsWith("rzp_test_") && (
+      {razorpayKeyId.startsWith("rzp_live_") && (
         <RazorpayCheckoutButton
           token={token}
           keyId={razorpayKeyId}
