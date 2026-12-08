@@ -25,39 +25,54 @@ export async function POST(request: Request) {
     if (!paymentId || !orderId) {
       return NextResponse.json({ error: "Webhook payment details are incomplete." }, { status: 400 });
     }
+
     const db = getTurso();
     const lookup = await db.execute({
-      sql: "SELECT id,merchant_uid,amount_minor,currency FROM payment_orders WHERE provider_code='razorpay_live' AND provider_order_id=? LIMIT 1",
+      sql: `SELECT a.id AS attempt_id,a.payment_link_id,a.merchant_uid,a.amount_minor,a.currency
+            FROM payment_provider_attempts a
+            WHERE a.provider_code='razorpay_live' AND a.provider_order_id=? LIMIT 1`,
       args: [orderId]
     });
-    const order = lookup.rows[0];
-    if (!order) return NextResponse.json({ received: true, unmatched: true });
+    const attempt = lookup.rows[0];
+    if (!attempt) return NextResponse.json({ received: true, unmatched: true });
+
     const payment = await fetchRazorpayPayment(paymentId);
     if (payment.order_id !== orderId || payment.status !== "captured" || payment.captured !== true ||
-        Number(payment.amount) !== Number(order.amount_minor) ||
-        String(payment.currency).toUpperCase() !== String(order.currency).toUpperCase()) {
+        Number(payment.amount) !== Number(attempt.amount_minor) ||
+        String(payment.currency).toUpperCase() !== String(attempt.currency).toUpperCase()) {
       return NextResponse.json({ error: "Captured payment does not match the stored order." }, { status: 409 });
     }
+
     const now = new Date().toISOString();
     const tx = await db.transaction("write");
     try {
-      const duplicate = await tx.execute({ sql: "SELECT id FROM transactions WHERE provider_transaction_id=? LIMIT 1", args: [paymentId] });
+      const duplicate = await tx.execute({
+        sql: "SELECT id FROM transactions WHERE provider_transaction_id=? LIMIT 1",
+        args: [paymentId]
+      });
       if (duplicate.rows.length) {
         await tx.rollback();
         return NextResponse.json({ received: true, duplicate: true });
       }
       const linkUpdate = await tx.execute({
         sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=?,paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status='pending'",
-        args: [paymentId, now, now, now, String(order.id), String(order.merchant_uid)]
+        args: [paymentId, now, now, now, String(attempt.payment_link_id), String(attempt.merchant_uid)]
       });
       if (Number(linkUpdate.rowsAffected) !== 1) {
         await tx.rollback();
-        return NextResponse.json({ error: "The checkout link is no longer awaiting payment." }, { status: 409 });
+        return NextResponse.json({ error: "The checkout link is no longer awaiting payment through this method." }, { status: 409 });
       }
-      await tx.execute({ sql: "UPDATE payment_orders SET status='paid',updated_at=? WHERE id=? AND merchant_uid=?", args: [now, String(order.id), String(order.merchant_uid)] });
+      await tx.execute({
+        sql: "UPDATE payment_orders SET provider_code='razorpay_live',provider_order_id=?,provider_transaction_id=?,status='paid',updated_at=? WHERE id=? AND merchant_uid=?",
+        args: [orderId, paymentId, now, String(attempt.payment_link_id), String(attempt.merchant_uid)]
+      });
+      await tx.execute({
+        sql: "UPDATE payment_provider_attempts SET status='captured',provider_transaction_id=?,updated_at=? WHERE id=? AND provider_order_id=?",
+        args: [paymentId, now, String(attempt.attempt_id), orderId]
+      });
       await tx.execute({
         sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,?,'succeeded',?)",
-        args: [randomUUID(), String(order.merchant_uid), String(order.id), paymentId, Number(order.amount_minor), String(order.currency), JSON.stringify({ provider: "razorpay_live", orderId, paymentId, source: "webhook" })]
+        args: [randomUUID(), String(attempt.merchant_uid), String(attempt.payment_link_id), paymentId, Number(attempt.amount_minor), String(attempt.currency), JSON.stringify({ provider: "razorpay_live", orderId, paymentId, source: "webhook" })]
       });
       await tx.commit();
     } catch (error) {
