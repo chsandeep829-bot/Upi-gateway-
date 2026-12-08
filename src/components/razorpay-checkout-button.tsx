@@ -20,6 +20,7 @@ type Props = {
 };
 
 export default function RazorpayCheckoutButton({ token, keyId, amountMinor, merchantName, customerName }: Props) {
+  const isTestKey = keyId.startsWith("rzp_test_");
   const [scriptReady, setScriptReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -47,7 +48,7 @@ export default function RazorpayCheckoutButton({ token, keyId, amountMinor, merc
   }, []);
 
   async function startCheckout() {
-    if (busy || !scriptReady || !window.Razorpay) return;
+    if (busy || !scriptReady || !window.Razorpay || !isTestKey) return;
     setBusy(true);
     setMessage("");
     try {
@@ -119,9 +120,9 @@ export default function RazorpayCheckoutButton({ token, keyId, amountMinor, merc
       <p style={{ fontSize: 12, color: "#5b6475", margin: "0 0 12px" }}>
         Test mode only. This button is for integration testing; it does not enable live merchant settlements.
       </p>
-      <button type="button" onClick={() => void startCheckout()} disabled={!scriptReady || busy}
+      <button type="button" onClick={() => void startCheckout()} disabled={!scriptReady || busy || !isTestKey}
         style={{ width: "100%", minHeight: 46, border: 0, borderRadius: 10, background: "#2457d6", color: "#fff", fontWeight: 800, opacity: !scriptReady || busy ? .6 : 1 }}>
-        {busy ? "Processing…" : scriptReady ? "Pay with Razorpay (Test)" : "Loading secure checkout…"}
+        {!isTestKey ? "Test key required" : busy ? "Processing…" : scriptReady ? "Pay with Razorpay (Test)" : "Loading secure checkout…"}
       </button>
       {message && <p role="status" aria-live="polite" style={{ margin: "10px 0 0", fontSize: 12, color: "#344054" }}>{message}</p>}
     </section>
