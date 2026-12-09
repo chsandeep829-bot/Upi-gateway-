@@ -51,3 +51,10 @@ export function verifyCheckoutTokenSignature(token: string, signature: string) {
   const actual = Buffer.from(signature, "base64url");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+/** Internal cron authentication token; derived from the existing application key. */
+export function createWebhookDispatcherToken() {
+  return createHmac("sha256", encryptionKey())
+    .update("upi-gateway:webhook-delivery-cron:v1")
+    .digest("hex");
+}
