@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createCipheriv, randomBytes } from "node:crypto";
+import { encryptSecret } from "@/lib/crypto";
 import { getTurso } from "@/lib/turso";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 
@@ -20,18 +20,6 @@ function errorResponse(error: unknown) {
     { error: status === 401 ? "Please sign in again." : message },
     { status, headers: { "Cache-Control": "no-store" } }
   );
-}
-
-function encryptAccountNumber(accountNumber: string) {
-  const configured = process.env.BANK_ACCOUNT_ENCRYPTION_KEY;
-  if (!configured) throw new Error("Bank account encryption is not configured.");
-  const key = Buffer.from(configured, "base64");
-  if (key.length !== 32) throw new Error("BANK_ACCOUNT_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const ciphertext = Buffer.concat([cipher.update(accountNumber, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return [iv.toString("base64"), tag.toString("base64"), ciphertext.toString("base64")].join(".");
 }
 
 async function lookupIFSC(ifsc: string) {
@@ -113,7 +101,7 @@ export async function PUT(request: Request) {
     if (!branch) throw new Error("IFSC code was not found. Check the code and try again.");
     if (!branch.bankName || !branch.branchName) throw new Error("The IFSC lookup did not return complete bank and branch details.");
 
-    const encrypted = encryptAccountNumber(accountNumber);
+    const encrypted = encryptSecret(accountNumber);
     const now = new Date().toISOString();
     await getTurso().execute({
       sql: `INSERT INTO merchant_bank_accounts (
