@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { getTurso } from "@/lib/turso";
 import { decryptSecret } from "@/lib/crypto";
+import { validatePublicWebhookUrl } from "@/lib/webhook-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,10 +23,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Save and enable your webhook URL and signing secret before sending a test." }, { status: 409 });
     }
 
-    const url = new URL(endpoint);
-    if (url.protocol !== "https:" || url.username || url.password || url.hash) {
-      return NextResponse.json({ error: "The saved webhook URL is invalid. Update it and try again." }, { status: 400 });
-    }
+    let url: URL;
+    try { url = new URL(validatePublicWebhookUrl(endpoint)); }
+    catch { return NextResponse.json({ error: "The saved webhook URL is no longer allowed. Update it to a public HTTPS hostname." }, { status: 400 }); }
 
     const secret = decryptSecret(encryptedSecret);
     const payload = {

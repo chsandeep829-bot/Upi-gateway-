@@ -2,25 +2,10 @@ import { NextResponse } from "next/server";
 import { verifyFirebaseBearer } from "@/lib/firebase-admin";
 import { getTurso } from "@/lib/turso";
 import { encryptSecret } from "@/lib/crypto";
+import { validatePublicWebhookUrl } from "@/lib/webhook-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function validateEndpoint(value: unknown) {
-  if (typeof value !== "string" || !value.trim()) return "";
-  if (value.length > 2048) throw new Error("Webhook URL is too long.");
-  let url: URL;
-  try { url = new URL(value.trim()); } catch { throw new Error("Enter a valid webhook URL."); }
-  if (url.protocol !== "https:") throw new Error("Webhook endpoints must use HTTPS.");
-  if (url.username || url.password || url.hash) throw new Error("Webhook URL cannot contain credentials or a fragment.");
-  const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      host === "127.0.0.1" || host === "::1" || /^10\./.test(host) ||
-      /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
-    throw new Error("Use a public HTTPS endpoint, not a local or private network address.");
-  }
-  return url.toString();
-}
 
 function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : "Unexpected server error.";
@@ -48,8 +33,10 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     const identity = await verifyFirebaseBearer(request);
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 8192) return NextResponse.json({ error: "Webhook settings payload is too large." }, { status: 413 });
     const body = await request.json() as { webhookUrl?: unknown; secret?: unknown; enabled?: unknown };
-    const webhookUrl = validateEndpoint(body.webhookUrl);
+    const webhookUrl = validatePublicWebhookUrl(body.webhookUrl);
     const secret = typeof body.secret === "string" ? body.secret.trim() : "";
     if (secret && (secret.length < 24 || secret.length > 512)) {
       throw new Error("Signing secret must contain 24–512 characters.");
