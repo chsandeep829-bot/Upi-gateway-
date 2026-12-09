@@ -48,6 +48,7 @@ test("valid payment.succeeded is accepted for review and never paid", async () =
   assert.deepEqual(await response.json(), { accepted: true, paid: false, status: "needs_review", eventId: payload.eventId, orderRef: payload.orderRef });
   assert.ok(db.calls.some(call => call.sql.includes("reconciliation_status='needs_review'")));
   assert.ok(db.calls.some(call => call.sql.includes("INSERT INTO audit_events")));
+  assert.ok(db.calls.some(call => call.sql.includes("INSERT OR IGNORE INTO webhook_deliveries") && call.sql.includes("enabled = 1")), "enabled merchant destinations receive a durable queue record");
 });
 
 test("missing server configuration returns 503", async () => {
