@@ -835,3 +835,34 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Merchant bank account onboarding */
+.bank-account-page{display:flex;flex-direction:column;gap:18px}
+.bank-account-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:4px}
+.bank-account-heading h1{font:700 34px 'Space Grotesk',sans-serif;letter-spacing:-1px;margin:10px 0 5px}
+.bank-account-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.7}
+.bank-account-icon{width:54px;height:54px;display:grid;place-items:center;border:1px solid #3a5680;border-radius:16px;background:#1b3154;color:#9dc2ff}
+.bank-form-card,.bank-saved-card{padding:22px;background:linear-gradient(145deg,#151f33ed,#0f1728ed);border:1px solid var(--line);border-radius:17px}
+.bank-form-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+.bank-form-title>div{display:flex;align-items:center;gap:9px;color:#dce8fa;font-size:14px}
+.bank-form-title svg{color:#8db5ff}
+.bank-form-title>span{font-size:11px;color:var(--muted)}
+.bank-form-card .profile-form{max-width:620px}
+.bank-form-card .field-label input[readonly]{color:#9eb5d6;background:#111c30;cursor:default}
+.ifsc-lookup-result{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #5c4b2c;border-radius:10px;background:#292317;color:#f1cd82;font-size:12px}
+.ifsc-lookup-result.success{border-color:#28674e;background:#142c27;color:#9ce8c6}
+.ifsc-lookup-result>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ifsc-lookup-result span{color:#a9b9ce;line-height:1.5}
+.bank-validation-note{display:flex;gap:10px;padding:12px;border:1px solid #34435e;border-radius:10px;background:#0b1424;color:#9dbef0}
+.bank-validation-note svg{flex-shrink:0;margin-top:2px}
+.bank-validation-note p{margin:0;color:#aebdd2;font-size:11px;line-height:1.65}
+.bank-saved-card{display:flex;align-items:center;gap:12px;border-color:#28674e;background:linear-gradient(110deg,#132d29,#101d2b)}
+.bank-saved-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#1c493b;color:#8ce0b7;flex-shrink:0}
+.bank-saved-main{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.bank-saved-main strong{font-size:13px;color:#b5f0d5}
+.bank-saved-main span{font-size:12px;color:#d0dced}
+.bank-saved-main small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.bank-verified-pill{font-size:9px;letter-spacing:1px;font-weight:800;padding:6px 8px;border-radius:99px;background:#205640;color:#b7f3d5;white-space:nowrap}
+.bank-account-footnote{margin:0;color:var(--muted);font-size:11px;line-height:1.7}
+@media(max-width:600px){.bank-form-card,.bank-saved-card{padding:16px}.bank-account-heading h1{font-size:29px}.bank-saved-card{align-items:flex-start;flex-wrap:wrap}.bank-verified-pill{margin-left:50px}}
