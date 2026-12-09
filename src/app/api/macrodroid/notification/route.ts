@@ -217,7 +217,6 @@ export async function POST(request: Request) {
                   args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
                 });
                 if (duplicate.rows.length) {
-                  await tx.rollback();
                   mismatch = "transaction_reference_already_used";
                 } else {
                   await tx.execute({
