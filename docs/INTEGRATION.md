@@ -92,9 +92,7 @@ screen=<accessibility screen text>
 
 The `screen` field may contain multiple lines. The server combines notification and screen text before parsing. It extracts the UPI order reference and amount for strict matching, stores the PhonePe Transaction ID separately in transaction metadata, and uses UTR/RRN as the transaction reference when present. The PhonePe Transaction ID is not treated as a UTR.
 
-A matching exact order reference and amount is automatically accepted by the server: the order is marked `paid`, and the transaction and audit records are written. This is automatic notification-based payment reconciliation. It is not cryptographic proof from the bank and must not be called bank-verified. Do not treat notification text as an authoritative provider webhook, and do not expose the device token.
-
-The merchant reconciliation view polls for recent forwarded events. The current matching logic is useful for operator-assisted reconciliation, but must not be treated as independent settlement verification.
+A matching exact order reference and amount is recorded as a reconciliation candidate with `pending_verification`. Notification text is not cryptographic proof from the bank and cannot mark an order paid or activate a subscription. Only an authoritative provider/bank confirmation may transition an order to paid. The merchant reconciliation view polls for recent forwarded events. The current matching logic is useful for operator-assisted reconciliation, but must not be treated as independent settlement verification.
 
 ## 5. Generic signed webhook intake
 
@@ -250,8 +248,6 @@ Do not claim RBI authorisation, bank verification or guaranteed settlement unles
 
 The Premium page now creates a subscription checkout using the same merchant UPI checkout flow. Select Starter, Growth or Business and monthly/yearly billing; the server calculates the configured plan price, creates a unique MBG order reference and hosted checkout link, and redirects the user to checkout.
 
-The selected plan remains pending until the Android Notification Forwarder sends an eligible incoming notification whose MBG order reference and exact INR amount match the pending subscription order. The notification handler then activates the matching plan and billing cycle and records an audit event. The period is set to 30 days for monthly or 365 days for yearly.
-
-This is the configured notification-based server matching workflow. It is not independent bank verification; notifications can be delayed, duplicated or spoofed. Do not represent the result as bank-confirmed settlement. Keep the device connected and reconcile receipts/transactions through the bank app as part of normal operations.
+The selected plan remains pending until an independently authoritative provider/bank settlement confirmation is received and reconciled to the subscription order. Android notifications may create a review candidate but do not activate the plan or mark the payment paid.
 
 Before enabling customer purchases, confirm the merchant UPI ID and display name are configured, the notification forwarder is connected and tested, and the Premium checkout completes end-to-end in a low-value controlled test.
