@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck, Landmark } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
@@ -14,9 +14,10 @@ import OrderReconciliation from "@/components/order-reconciliation";
 import CheckoutDesignStudio from "@/components/checkout-design-studio";
 import AdminDashboard from "@/components/admin-dashboard";
 import WebhookSettings from "@/components/webhook-settings";
+import BankAccountTab from "@/components/bank-account-tab";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "admin" | "premium" | "api-docs" | "payment-links" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks";
+type View = "overview" | "admin" | "premium" | "api-docs" | "payment-links" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks" | "bank-account";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -96,6 +97,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("api-docs")}><Code2 size={17}/> API & Docs</button>
           <button type="button" onClick={() => navigate("webhooks")}><Link2 size={17}/> Webhooks</button>
           <button type="button" onClick={() => navigate("connect-merchant")}><CreditCard size={17}/> Connect Merchant</button>
+          <button type="button" onClick={() => navigate("bank-account")}><Landmark size={17}/> Bank Account</button>
           <button type="button" onClick={() => navigate("payment-verification")}><ClipboardCheck size={17}/> Payment Verification</button>
           <button type="button" onClick={() => navigate("premium")}><ShieldCheck size={17}/> Premium</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
@@ -161,6 +163,7 @@ export default function Home() {
           {view === "payment-links" && <><div className="welcome-row"><div><div className="eyebrow">SHAREABLE CHECKOUT</div><h1>Create payment link</h1><p>Generate and manage customer-specific payment instruction links.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><PaymentLinks /></>}
           {view === "webhooks" && <><div className="welcome-row"><div><div className="eyebrow">DEVELOPER INTEGRATIONS</div><h1>Webhooks</h1><p>Configure the URL and signing secret for your payment event receiver.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><WebhookSettings /></>}
           {view === "connect-merchant" && <ConnectMerchant />}
+          {view === "bank-account" && <BankAccountTab />}
           {view === "payment-verification" && <PaymentVerification />}
           {view === "checkout-designs" && <><div className="welcome-row"><div><div className="eyebrow">CHECKOUT DESIGN STUDIO</div><h1>Checkout Designs</h1><p>Explore and select from 10 premium customer checkout themes.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><CheckoutDesignStudio /></>}
 
