@@ -48,7 +48,8 @@ try {
     "0025_macrodroid_phonepe_source.sql",
     "0026_forwarder_payment_sources.sql",
     "0027_admin_contributions.sql",
-    "0028_webhook_delivery_queue.sql"
+    "0028_webhook_delivery_queue.sql",
+    "0029_merchant_bank_accounts.sql"
   ];
 
   for (const filename of migrations) {
