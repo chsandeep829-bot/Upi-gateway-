@@ -8,8 +8,8 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "UPI Gateway | Merchant Console",
-  description: "Merchant payment integration and transaction management"
+  title: "UPI Gateway — Orbit Merchant Console",
+  description: "A focused UPI merchant workspace for payment links, transaction operations, API integrations and reconciliation."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
