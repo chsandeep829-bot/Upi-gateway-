@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
+import WebhookDeliveryHistory from "@/components/webhook-delivery-history";
 import { CheckCircle2, Copy, Eye, EyeOff, RefreshCw, Save, Webhook } from "lucide-react";
 
 type Settings = { webhookUrl: string; secretConfigured: boolean; enabled: boolean; updatedAt: string | null };
@@ -95,9 +96,10 @@ export default function WebhookSettings() {
     </div>
     <div className="asset-section">
       <div className="asset-heading"><strong>Webhook delivery contract</strong><button type="button" className="overview-text-button" onClick={() => navigator.clipboard.writeText("X-Webhook-Signature: sha256=<hex HMAC-SHA256 of the exact raw request body>")}><Copy size={14}/> Copy signature header</button></div>
-      <p className="tool-help">For signed delivery, your receiver should validate an HMAC-SHA256 signature over the exact raw JSON body using your signing secret. The signature header format is <code>X-Webhook-Signature: sha256=&lt;hex&gt;</code>.</p>
-      <p className="tool-help">Use “Test webhook” after saving and enabling the destination to send a signed `webhook.test` event. A successful HTTP response confirms that the receiver accepted the test request; it does not confirm a payment. Test events never create orders or change payment status. Automatic delivery of real payment lifecycle events is a separate integration.</p>
+      <p className="tool-help">For signed delivery, your receiver should validate an HMAC-SHA256 signature over the exact raw JSON body using your signing secret. The signature header format is X-Webhook-Signature: sha256=&lt;hex&gt;.</p>
+      <p className="tool-help">The Test webhook action sends a signed webhook.test event and never changes payment status. Provider events are delivered with reviewStatus: needs_review and paymentConfirmed: false; a delivery receipt means your server accepted the event, not that funds have settled.</p>
     </div>
+    <WebhookDeliveryHistory />
     {error && <p className="tool-error" role="alert">{error}</p>}
     {notice && <p className="tool-notice" role="status">{notice}</p>}
   </section>;
