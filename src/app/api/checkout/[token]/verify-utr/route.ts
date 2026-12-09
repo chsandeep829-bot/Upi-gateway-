@@ -98,13 +98,15 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       }, { status: 409 });
     }
 
+    // A device notification plus a customer-entered UTR is a reconciliation
+    // signal, not authoritative settlement evidence. Keep the order pending
+    // review; only a trusted provider/bank confirmation may mark it paid.
     const transactionRef = exactAmountEvent.phonepeTransactionId || utr;
     const nowIso = new Date().toISOString();
     const tx = await db.transaction("write");
-    let premiumActivated = false;
     try {
       const currentResult = await tx.execute({
-        sql: "SELECT id, merchant_uid, amount_minor, description, status, payment_status FROM payment_links WHERE id = ? AND merchant_uid = ? LIMIT 1",
+        sql: "SELECT id, merchant_uid, amount_minor, status, payment_status FROM payment_links WHERE id = ? AND merchant_uid = ? LIMIT 1",
         args: [String(order.id), String(order.merchant_uid)]
       });
       const current = currentResult.rows[0];
@@ -112,10 +114,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
           !["pending", "pending_verification"].includes(String(current.payment_status || "pending")) ||
           Number(current.amount_minor) !== Number(order.amount_minor)) {
         await tx.rollback();
-        if (String(current?.payment_status) === "paid") {
-          return NextResponse.json({ verified: true, status: "paid", message: "This order is already marked as paid." });
-        }
-        return NextResponse.json({ verified: false, message: "The order changed while verification was running. Refresh the checkout and try again." }, { status: 409 });
+        return NextResponse.json({ verified: false, status: "needs_review", message: "The order changed while the payment claim was being checked. Contact the merchant for a review." }, { status: 409 });
       }
 
       const duplicate = await tx.execute({
@@ -124,52 +123,21 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       });
       if (duplicate.rows.length) {
         await tx.rollback();
-        return NextResponse.json({ verified: false, message: "This UTR has already been used for another order. Contact the merchant if you believe this is an error." }, { status: 409 });
+        return NextResponse.json({ verified: false, message: "This UTR has already been submitted for another order. Contact the merchant if you believe this is an error." }, { status: 409 });
       }
 
       await tx.execute({
-        sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=COALESCE(provider_transaction_id,?),utr=COALESCE(utr,?),paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
-        args: [transactionRef, utr, nowIso, nowIso, nowIso, String(order.id), String(order.merchant_uid)]
+        sql: "UPDATE payment_links SET payment_status='pending_verification',provider_transaction_id=COALESCE(provider_transaction_id,?),utr=COALESCE(utr,?),last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification')",
+        args: [transactionRef, utr, nowIso, nowIso, String(order.id), String(order.merchant_uid)]
       });
-      const refreshed = await tx.execute({
-        sql: "SELECT payment_status,description FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
-        args: [String(order.id), String(order.merchant_uid)]
-      });
-      const paidRow = refreshed.rows[0];
-      if (String(paidRow?.payment_status) !== "paid") {
-        await tx.rollback();
-        return NextResponse.json({ verified: false, message: "The payment could not be attached to this order. Please contact the merchant." }, { status: 409 });
-      }
-
       await tx.execute({
-        sql: "UPDATE payment_orders SET status='paid',reconciliation_status='utr_verified',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),updated_at=? WHERE id=? AND merchant_uid=?",
+        sql: "UPDATE payment_orders SET status='pending_verification',reconciliation_status='utr_claim_needs_review',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),updated_at=? WHERE id=? AND merchant_uid=? AND status IN ('created','pending','pending_verification')",
         args: [transactionRef, utr, nowIso, String(order.id), String(order.merchant_uid)]
       });
       await tx.execute({
-        sql: "INSERT INTO transactions (id,merchant_uid,order_id,provider_transaction_id,amount_minor,currency,status,provider_payload_json) VALUES (?,?,?,?,?,'INR','succeeded',?)",
-        args: [randomUUID(), String(order.merchant_uid), String(order.id), transactionRef, Number(order.amount_minor),
-          JSON.stringify({ source: "phonepe_macro_captured_utr_claim", orderRef: String(order.order_ref || ""), utr, phonepeTransactionId: exactAmountEvent.phonepeTransactionId || null, customerSubmittedUtr: true })]
-      });
-
-      const premium = String(paidRow.description || "").match(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=(.+)$/);
-      if (premium && premium[3] === String(order.merchant_uid)) {
-        const planCode = premium[1];
-        const cycle = premium[2];
-        await tx.execute({
-          sql: "INSERT OR IGNORE INTO merchant_subscriptions (merchant_uid,plan_code,billing_cycle,status) VALUES (?,'free','monthly','active')",
-          args: [String(order.merchant_uid)]
-        });
-        await tx.execute({
-          sql: "UPDATE merchant_subscriptions SET plan_code=?,billing_cycle=?,status='active',pending_plan_code=NULL,pending_billing_cycle=NULL,current_period_end=?,updated_at=? WHERE merchant_uid=?",
-          args: [planCode, cycle, addPeriod(new Date(), cycle), nowIso, String(order.merchant_uid)]
-        });
-        premiumActivated = true;
-      }
-
-      await tx.execute({
         sql: "INSERT INTO audit_events (id,merchant_uid,event_type,actor_uid,metadata_json,created_at) VALUES (?,?,?,?,?,?)",
-        args: [randomUUID(), String(order.merchant_uid), "payment.customer_utr_verified", String(order.merchant_uid),
-          JSON.stringify({ orderRef: String(order.order_ref || ""), amountMinor: Number(order.amount_minor), utr, source: "phonepe_macro_captured_event", premiumActivated }), nowIso]
+        args: [randomUUID(), String(order.merchant_uid), "payment.customer_utr_submitted", String(order.merchant_uid),
+          JSON.stringify({ orderRef: String(order.order_ref || ""), amountMinor: Number(order.amount_minor), utr, source: "phonepe_macro_captured_event", transactionRef, requiresIndependentSettlementConfirmation: true }), nowIso]
       });
       await tx.commit();
     } catch (error) {
@@ -178,10 +146,9 @@ export async function POST(request: Request, context: { params: Promise<{ token:
     }
 
     return NextResponse.json({
-      verified: true,
-      status: "paid",
-      premiumActivated,
-      message: "UTR matched a successful PhonePe transaction captured by the merchant's connected device, and the exact order amount matched."
+      verified: false,
+      status: "pending_verification",
+      message: "The UTR matched a successful PhonePe notification and the order amount. It has been submitted for merchant reconciliation; payment is not confirmed yet."
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     console.error("Checkout UTR verification failed:", error instanceof Error ? error.message : "Unknown error");

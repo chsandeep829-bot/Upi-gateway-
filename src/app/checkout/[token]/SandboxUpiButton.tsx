@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
-type PaymentStatus = "pending" | "paid" | "failed";
+type PaymentStatus = "pending" | "pending_verification" | "needs_review" | "paid" | "failed" | "expired";
 type Theme = "cricket" | "purple-bloom" | "royal-gold" | "neon-shield" | "forest" | "heritage" | "cosmic" | "black-gold" | "aurora" | "festive";
 
 const UPI_APPS = [
@@ -86,7 +86,7 @@ export default function SandboxUpiButton({
       const response = await fetch(statusUrl, { cache: "no-store" });
       if (!response.ok) throw new Error("status unavailable");
       const data = await response.json() as { status?: PaymentStatus; providerTransactionId?: string | null };
-      if (data.status === "paid" || data.status === "failed" || data.status === "pending") {
+      if (data.status && ["paid", "failed", "pending", "pending_verification", "needs_review", "expired"].includes(data.status)) {
         setStatus(data.status);
         setProviderTransactionId(data.providerTransactionId || null);
         setStatusError("");
@@ -318,9 +318,11 @@ export default function SandboxUpiButton({
   const statusPanel = () => (
     <section className={`pc-status status-${status}`} aria-live="polite">
       <div className="pc-status-title">Payment status · {status.toUpperCase()}</div>
-      <p>{status === "paid" ? "Payment confirmation has been received by the gateway." :
+      <p>{status === "paid" ? "A trusted payment confirmation has been received by the gateway." :
         status === "failed" ? "This checkout has a failed status. If money was debited, check your bank or UPI app and contact the merchant." :
-        "Payment is pending. The gateway is checking incoming payment notifications. This page updates automatically when a trusted payment confirmation matches this order and amount."}</p>
+        status === "pending_verification" || status === "needs_review" ? "Your payment details are being reconciled. A UPI notification or submitted UTR is not final settlement proof. The merchant must confirm the payment through an authoritative provider or bank record." :
+        status === "expired" ? "This payment link has expired. If you already paid, contact the merchant and share your transaction reference." :
+        "Payment is pending. Opening a UPI app or scanning the QR does not confirm payment. This page updates when a trusted payment confirmation matches this order and amount."}</p>
       {providerTransactionId && <small>Provider transaction: {providerTransactionId}</small>}
       {statusError && <small>{statusError}</small>}
       <button type="button" onClick={() => void refreshStatus()}>Check status now</button>
