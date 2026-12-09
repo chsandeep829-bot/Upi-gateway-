@@ -1,0 +1,36 @@
+name: Dispatch merchant webhooks
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merchant-webhook-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch due webhook deliveries
+        env:
+          APP_ENCRYPTION_KEY: ${{ secrets.APP_ENCRYPTION_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "${APP_ENCRYPTION_KEY:-}" =~ ^[A-Fa-f0-9]{64}$ ]]; then
+            echo "APP_ENCRYPTION_KEY is missing or invalid."
+            exit 1
+          fi
+          TOKEN="$(node -e 'const {createHmac}=require("node:crypto");process.stdout.write(createHmac("sha256",Buffer.from(process.env.APP_ENCRYPTION_KEY,"hex")).update("upi-gateway:webhook-delivery-cron:v1").digest("hex"))')"
+          curl --fail-with-body --silent --show-error \
+            --max-time 30 \
+            --request POST \
+            --header "Authorization: Bearer ${TOKEN}" \
+            --header "Content-Type: application/json" \
+            "https://upi-gateway.fancy-sunset-3893.workers.dev/api/internal/webhook-delivery/dispatch"

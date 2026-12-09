@@ -112,6 +112,16 @@ export async function handlePaymentWebhook(request: Request, deps: Dependencies)
       args: [crypto.randomUUID(), String(order.merchant_uid), "payment.webhook_received", "provider-webhook",
         JSON.stringify({ eventId, eventType, orderRef, transactionId, providerCode, amountMinor: Number(amountMinor), paid: false }), now]
     });
+    // Queue a merchant-facing event only when a destination is enabled at intake time.
+    // The outgoing event explicitly reports that settlement is still under review.
+    await tx.execute({
+      sql: `INSERT OR IGNORE INTO webhook_deliveries
+        (id,event_id,merchant_uid,status,attempts,next_attempt_at,created_at,updated_at)
+        SELECT ?, ?, ?, 'pending', 0, ?, ?, ?
+        FROM merchant_webhook_destinations
+        WHERE merchant_uid = ? AND enabled = 1 AND endpoint_url <> '' AND secret_ciphertext IS NOT NULL`,
+      args: [crypto.randomUUID(), eventId, String(order.merchant_uid), now, now, now, String(order.merchant_uid)]
+    });
     await tx.commit();
   } catch (error) {
     await tx.rollback().catch(() => undefined);

@@ -47,7 +47,8 @@ try {
     "0024_merchant_webhook_destinations.sql",
     "0025_macrodroid_phonepe_source.sql",
     "0026_forwarder_payment_sources.sql",
-    "0027_admin_contributions.sql"
+    "0027_admin_contributions.sql",
+    "0028_webhook_delivery_queue.sql"
   ];
 
   for (const filename of migrations) {
