@@ -86,7 +86,7 @@ export default function SandboxUpiButton({
       const response = await fetch(statusUrl, { cache: "no-store" });
       if (!response.ok) throw new Error("status unavailable");
       const data = await response.json() as { status?: PaymentStatus; providerTransactionId?: string | null };
-      if (["paid", "failed", "pending", "pending_verification", "needs_review", "expired"].includes(String(data.status))) {
+      if (data.status && ["paid", "failed", "pending", "pending_verification", "needs_review", "expired"].includes(data.status)) {
         setStatus(data.status);
         setProviderTransactionId(data.providerTransactionId || null);
         setStatusError("");
