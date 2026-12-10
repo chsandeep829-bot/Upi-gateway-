@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 type PaymentStatus = "pending" | "pending_verification" | "needs_review" | "paid" | "failed" | "expired";
