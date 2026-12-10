@@ -1,6 +1,6 @@
 # UPI Gateway — live UPI checkout, API and webhook guide
 
-This guide describes what is actually implemented in the current repository. The application creates merchant-owned UPI checkout links and can automatically reconcile incoming authenticated Android notification events against strict order-reference and exact-amount matches. A successful match is automatically recorded as paid by the server. This is **notification-based automatic payment matching**, not independent bank-settlement verification. The application is **not a bank, UPI switch, or licensed payment aggregator**. Do not describe a notification match or generic webhook event as bank-verified.
+This guide describes what is actually implemented in the current repository. The application creates merchant-owned UPI checkout links and can match incoming authenticated Android/SMS notification events against a merchant's unique pending exact-amount candidate. A notification match is recorded as `pending_verification`; it is not automatically recorded as paid. This is notification-based reconciliation assistance, not independent bank-settlement verification. The application is **not a bank, UPI switch, or licensed payment aggregator**. Do not describe a notification match or generic webhook event as bank-verified.
 
 ## 1. Environments and base URL
 
@@ -22,7 +22,7 @@ This is a **live UPI app handoff**, not a server-side collect API. The server ca
 
 ### Android notification matching
 
-The Android Notification Forwarder can forward selected app notifications to the authenticated notification endpoint. The backend automatically checks the **exact unique order reference**, the **exact INR amount in paise**, the merchant account, active/pending order state and (when supplied) transaction-reference uniqueness. If all checks pass, the server changes the order payment status to `paid`, records the transaction and audit event, and can activate a matching pending subscription. A wrong order reference, wrong amount, expired/inactive order or reused transaction reference is not accepted. The result means `notification_auto_accepted` / `notification_matched`; it does **not** mean `bank_verified`. Notifications can be delayed, duplicated, edited or spoofed, so this is automatic server-side reconciliation from the configured notification source, not independent bank-settlement proof.
+The Android/SMS Notification Forwarder can forward selected app notifications or SMS messages to the authenticated endpoint. The backend parses the incoming amount and checks for exactly one active pending link belonging to that merchant with the same INR amount in paise; an order reference or UTR is not required for this candidate match. A unique match changes the link to `pending_verification` and records an audit event. It does not set the order to `paid` or activate a subscription. Notifications can be delayed, duplicated, edited or spoofed, so merchant/provider/bank confirmation is still required.
 
 The native Google Pay reader source is now included in [`android/gpay-reader`](../android/gpay-reader). Open that folder in Android Studio, build the APK, install it on the merchant's Android phone, enter the device token generated in Connect Merchant, and enable its notification access. The app forwards only notifications from the official Google Pay package. The repository currently contains source code, not a prebuilt signed APK; build and sign a release before distributing it.
 
@@ -48,7 +48,7 @@ curl -X POST "$GATEWAY_URL/api/v1/live/orders" \
 
 The response includes a hosted `checkoutUrl`, unique `orderRef`, and `status: pending`. It creates a real UPI intent checkout handoff to the merchant's configured VPA. `paymentInitiated: false` means the server has created the checkout but has not initiated or verified a transfer. Customer completes payment in their UPI app.
 
-**GET** `/api/v1/live/orders?id=ORDER_ID` returns only the authenticated merchant's order status. When the Android notification matcher has accepted a strict order-reference and exact-amount match, the returned status is `paid` and the verification label is `notification_matched_not_bank_verified`. This indicates automatic server-side order matching, not independent bank confirmation.
+**GET** `/api/v1/live/orders?id=ORDER_ID` returns only the authenticated merchant's order status. When an incoming notification amount matches one unique pending link, the returned status is `pending_verification`. This is a reconciliation candidate only; it is not a paid or bank-verified status.
 
 Use integer paise: `12500` means ₹125.00. The same idempotency key and same amount/currency return the existing checkout; different amount/currency returns HTTP 409. Live API rate limit: 60 requests per API key per UTC minute.
 
