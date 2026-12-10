@@ -28,7 +28,7 @@ const THEME_COPY: Record<Theme, { name: string; eyebrow: string; mark: string }>
 
 export default function SandboxUpiButton({
   theme, merchantName, description, customerName, expires,
-  upiUri, upiId, amount, orderRef, token, isPremium, googlePayMcc
+  upiUri, qrUpiUri, upiId, amount, orderRef, token, isPremium, googlePayMcc
 }: {
   theme: Theme;
   merchantName: string;
@@ -36,6 +36,7 @@ export default function SandboxUpiButton({
   customerName: string;
   expires: string;
   upiUri: string;
+  qrUpiUri: string;
   upiId: string;
   amount: string;
   orderRef: string;
@@ -211,7 +212,7 @@ export default function SandboxUpiButton({
   const qrPanel = (shape: "square" | "orb" | "ticket" = "square") => (
     <section className={`pc-qr pc-qr-${shape}`}>
       <div className="pc-section-label">SCAN & PAY WITH ANY UPI APP</div>
-      <div className="pc-qr-frame"><QRCodeSVG value={upiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
+      <div className="pc-qr-frame"><QRCodeSVG value={qrUpiUri} size={256} level="Q" boostLevel includeMargin title={`UPI payment QR for ₹${amount}`} /></div>
       <strong>Scan to pay ₹{amount}</strong>
       <button type="button" className="pc-qr-download" onClick={() => void downloadQrCode()}>
         <span aria-hidden="true">↓</span> Download QR Code (PNG)
