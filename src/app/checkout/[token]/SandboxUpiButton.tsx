@@ -276,13 +276,10 @@ export default function SandboxUpiButton({
   );
 
   function launchPreferredPayment() {
-    // Android opens the system chooser; iOS and other mobile browsers use the
-    // standard UPI URI. Both paths preserve the server-generated payment data.
-    if (/Android/i.test(navigator.userAgent)) {
-      launchUpiIntent(androidChooserUri);
-      return;
-    }
-
+    // Use the standard UPI deep link for the system-level Android app handoff.
+    // Android can resolve this URI to an installed UPI app or show its chooser.
+    // Avoid wrapping the payment URI in a generic intent:// URL: some UPI
+    // handlers interpret that form as an unsupported QR/deep-link request.
     window.location.href = upiUri;
   }
 
