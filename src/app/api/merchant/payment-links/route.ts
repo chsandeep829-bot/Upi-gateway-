@@ -129,8 +129,9 @@ export async function POST(request: Request) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const id = randomUUID();
     const orderRef = `MBG-${randomBytes(5).toString("hex").toUpperCase()}`;
-    // Random order-specific adjustment: ₹0.01–₹0.10 (1–10 paise) above the merchant-entered base.
-    const payableAmountMinor = body.amountMinor + randomInt(1, 11);
+    // Select a randomized 1–10 paise adjustment inside the write transaction,
+    // checking active pending links to avoid duplicate payable amounts.
+    let payableAmountMinor = body.amountMinor + randomInt(1, 11);
     if (payableAmountMinor > 100000000) {
       return NextResponse.json({ error: "The amount plus the random paise adjustment exceeds the ₹10,00,000 limit." }, { status: 400 });
     }
@@ -152,6 +153,28 @@ export async function POST(request: Request) {
           error: `${SUBSCRIPTION_PLANS[planCode]?.name || "Current"} plan limit reached: ${monthlyLimit} payment links per calendar month. Your allowance resets next month.`
         }, { status: 429 });
       }
+      const activeAmounts = await tx.execute({
+        sql: "SELECT amount_minor FROM payment_links WHERE merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification','needs_review') AND expires_at>? AND amount_minor BETWEEN ? AND ?",
+        args: [identity.uid, new Date().toISOString(), body.amountMinor + 1, body.amountMinor + 10]
+      });
+      const occupiedAmounts = new Set(activeAmounts.rows.map(row => Number(row.amount_minor)));
+      const firstAdjustment = randomInt(1, 11);
+      let selectedAmount = 0;
+      for (let offset = 0; offset < 10; offset++) {
+        const adjustment = ((firstAdjustment - 1 + offset) % 10) + 1;
+        const candidate = body.amountMinor + adjustment;
+        if (!occupiedAmounts.has(candidate)) {
+          selectedAmount = candidate;
+          break;
+        }
+      }
+      if (!selectedAmount) {
+        await tx.rollback();
+        return NextResponse.json({
+          error: "All 10 unique paise adjustments are currently in use for this amount. Try again after an existing payment link is paid, cancelled or expired."
+        }, { status: 409 });
+      }
+      payableAmountMinor = selectedAmount;
       await tx.execute({
         sql: `INSERT INTO payment_links
           (id, merchant_uid, token_hash, token_ciphertext, order_ref, amount_minor, currency, customer_name, description, status, expires_at)
