@@ -179,71 +179,63 @@ export async function POST(request: Request) {
         }
       }
 
-      // Notification text is not an authoritative bank/provider settlement signal.
-      // It may be used to find a likely order, but it must never mark an order paid
-      // or activate a subscription. A trusted provider/bank confirmation is required.
-      if (parsed.orderRef && parsed.normalizedRef && Number.isSafeInteger(parsed.amountMinor) &&
-          parsed.amountMinor > 0 && parsed.incoming) {
+      // Unique-amount reconciliation: the gateway has already assigned each
+      // active order a randomized payable amount. Match the incoming credit by
+      // exact INR paise only; do not require an order reference or UTR.
+      if (parsed.incoming && Number.isSafeInteger(parsed.amountMinor) && parsed.amountMinor > 0) {
         const candidates = await db.execute({
-          sql: "SELECT id, order_ref, amount_minor, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND order_ref IS NOT NULL AND created_at >= datetime('now', '-30 days') ORDER BY created_at DESC LIMIT 1000",
-          args: [String(connection.merchant_uid)]
+          sql: "SELECT id, order_ref, amount_minor, expires_at, payment_status FROM payment_links WHERE merchant_uid = ? AND status = 'active' AND payment_status IN ('pending','pending_verification','needs_review') AND expires_at > ? ORDER BY created_at DESC LIMIT 1000",
+          args: [String(connection.merchant_uid), new Date().toISOString()]
         });
-        const order = candidates.rows.find(row => normalizeOrderRef(String(row.order_ref || "")) === parsed.normalizedRef);
-        if (order && Number(order.amount_minor) !== parsed.amountMinor) {
-          mismatch = "amount_mismatch";
-          matchedOrderRef = String(order.order_ref);
-        } else if (order && String(order.payment_status) === "paid") {
-          matchedOrderRef = String(order.order_ref);
-          paymentStatus = "paid";
-        } else if (order && ["pending", "pending_verification", "needs_review"].includes(String(order.payment_status || "pending")) &&
-                   Date.parse(String(order.expires_at)) > Date.now()) {
+        const amountMatches = candidates.rows.filter(row => Number(row.amount_minor) === parsed.amountMinor);
+        if (amountMatches.length > 1) {
+          mismatch = "ambiguous_amount_match";
+        } else if (amountMatches.length === 1) {
+          const order = amountMatches[0];
           const nowIso = new Date().toISOString();
           const tx = await db.transaction("write");
           try {
             const current = await tx.execute({
-              sql: "SELECT id, merchant_uid, amount_minor, currency, payment_status, status FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
+              sql: "SELECT id, order_ref, amount_minor, payment_status, status, expires_at FROM payment_links WHERE id=? AND merchant_uid=? LIMIT 1",
               args: [String(order.id), String(connection.merchant_uid)]
             });
             const currentOrder = current.rows[0];
             if (!currentOrder || String(currentOrder.status) !== "active" ||
                 !["pending", "pending_verification", "needs_review"].includes(String(currentOrder.payment_status)) ||
+                Date.parse(String(currentOrder.expires_at)) <= Date.now() ||
                 Number(currentOrder.amount_minor) !== parsed.amountMinor) {
               await tx.rollback();
               paymentStatus = String(currentOrder?.payment_status || "pending");
             } else {
+              let duplicate = false;
               if (parsed.transactionRef) {
-                const duplicate = await tx.execute({
+                const duplicateResult = await tx.execute({
                   sql: "SELECT id FROM payment_links WHERE id<>? AND (provider_transaction_id=? OR utr=?) LIMIT 1",
                   args: [String(order.id), parsed.transactionRef, parsed.utr || parsed.transactionRef]
                 });
-                if (duplicate.rows.length) {
-                  mismatch = "transaction_reference_already_used";
-                } else {
-                  await tx.execute({
-                    sql: "UPDATE payment_links SET payment_status='pending_verification',provider_transaction_id=COALESCE(provider_transaction_id,?),utr=COALESCE(utr,?),last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification','needs_review')",
-                    args: [parsed.transactionRef, parsed.utr || null, nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
-                  });
-                }
+                duplicate = duplicateResult.rows.length > 0;
+              }
+              if (duplicate) {
+                mismatch = "transaction_reference_already_used";
+                await tx.rollback();
               } else {
                 await tx.execute({
-                  sql: "UPDATE payment_links SET payment_status='pending_verification',last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification','needs_review')",
-                  args: [nowIso, nowIso, String(order.id), String(connection.merchant_uid)]
+                  sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification','needs_review') AND amount_minor=?",
+                  args: [parsed.transactionRef || null, parsed.utr || null, nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid), parsed.amountMinor]
                 });
-              }
-              if (!mismatch) {
                 await tx.execute({
-                  sql: "UPDATE payment_orders SET status='pending_verification',reconciliation_status='notification_match_needs_review',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),updated_at=? WHERE id=? AND merchant_uid=? AND status NOT IN ('paid','refunded')",
+                  sql: "UPDATE payment_orders SET status='paid',reconciliation_status='notification_exact_amount_match',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),updated_at=? WHERE id=? AND merchant_uid=? AND status NOT IN ('paid','refunded')",
                   args: [parsed.transactionRef || null, parsed.utr || null, nowIso, String(order.id), String(connection.merchant_uid)]
                 });
                 await tx.execute({
                   sql: "INSERT INTO audit_events (id,merchant_uid,event_type,actor_uid,metadata_json,created_at) VALUES (?,?,?,?,?,?)",
-                  args: [randomUUID(), String(connection.merchant_uid), "payment.notification_match_needs_review", String(connection.merchant_uid),
-                    JSON.stringify({ orderRef: String(order.order_ref), amountMinor: parsed.amountMinor, source, transactionReferencePresent: !!parsed.transactionRef, requiresIndependentSettlementConfirmation: true }), nowIso]
+                  args: [randomUUID(), String(connection.merchant_uid), "payment.notification_exact_amount_matched", String(connection.merchant_uid),
+                    JSON.stringify({ orderRef: String(order.order_ref || ""), amountMinor: parsed.amountMinor, source, transactionReferencePresent: !!parsed.transactionRef, verificationMethod: "unique_exact_amount_notification", bankSettlementIndependentlyConfirmed: false }), nowIso]
                 });
-                matchedOrderRef = String(order.order_ref);
-                paymentStatus = "pending_verification";
+                matchedOrderRef = String(order.order_ref || "");
+                paymentStatus = "paid";
+                await tx.commit();
               }
-              await tx.commit();
             }
           } catch (error) {
             await tx.rollback().catch(() => undefined);
@@ -253,7 +245,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const autoAccepted = false;
+    const autoAccepted = paymentStatus === "paid";
     return NextResponse.json({
       ok: true,
       accepted: true,
@@ -266,14 +258,14 @@ export async function POST(request: Request) {
       paymentStatus,
       premiumActivated,
       mismatch,
-      verification: paymentStatus === "pending_verification" ? "notification_match_requires_independent_settlement_confirmation" : "pending_notification_match",
-      message: paymentStatus === "pending_verification"
-        ? "The notification matched the order reference and amount. The order is awaiting independent settlement confirmation; it has not been marked paid."
-        : mismatch === "amount_mismatch"
-          ? "The order reference matched, but the amount did not. The order remains pending."
+      verification: paymentStatus === "paid" ? "unique_exact_amount_notification_match" : mismatch === "ambiguous_amount_match" ? "ambiguous_amount_match" : "pending_exact_amount_match",
+      message: paymentStatus === "paid"
+        ? "The incoming notification amount exactly matched one unique pending order. The order was marked paid using notification-based verification."
+        : mismatch === "ambiguous_amount_match"
+          ? "More than one pending order has this exact amount. No order was marked paid."
           : mismatch === "transaction_reference_already_used"
             ? "This transaction reference was already associated with another order. The order remains pending."
-            : "Notification stored. No exact pending order-and-amount match was accepted."
+            : "Notification stored. No unique pending order with this exact amount was found."
     });
   } catch (error) {
     console.error("Android notification webhook failed:", error instanceof Error ? error.message : "Unknown error");
