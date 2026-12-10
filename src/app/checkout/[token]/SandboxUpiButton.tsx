@@ -95,17 +95,30 @@ export default function SandboxUpiButton({
     return () => window.clearTimeout(timer);
   }, [isPremium, status]);
 
+  function launchUpiIntent(intentUrl: string) {
+    // Launching a UPI app is only a handoff. The existing server-side status
+    // check remains the only source used by this page to show a paid order.
+    window.location.href = intentUrl;
+
+    // If Android/browser cannot resolve the intent, keep this checkout usable
+    // by falling back to the original UPI URI. If the app opened, the page is
+    // normally backgrounded and this fallback is skipped.
+    window.setTimeout(() => {
+      if (document.visibilityState === "visible") {
+        window.location.href = upiUri;
+      }
+    }, 1200);
+  }
+
   function launchApp(packageName: string) {
-    // iOS does not support Android package-targeted intent URLs. Use the
-    // standard UPI URI there so the browser can hand off to a compatible app.
+    // Android package targeting is best-effort; unsupported apps/browsers use
+    // the same server-generated UPI URI as the universal fallback.
     if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       window.location.href = upiUri;
       return;
     }
-    window.location.href = `intent://pay?${query}#Intent;scheme=upi;package=${packageName};end`;
-    window.setTimeout(() => {
-      if (document.visibilityState === "visible") window.location.href = upiUri;
-    }, 1100);
+
+    launchUpiIntent(`intent://pay?${query}#Intent;scheme=upi;package=${packageName};end`);
   }
 
   const orderCard = (className = "") => (
@@ -262,22 +275,13 @@ export default function SandboxUpiButton({
   );
 
   function launchPreferredPayment() {
-    // Hand off the server-generated UPI payment to Android's app chooser.
-    // The chooser URI preserves the payee, amount and order reference already
-    // embedded in upiUri. Opening an app is never treated as proof of payment.
+    // Android opens the system chooser; iOS and other mobile browsers use the
+    // standard UPI URI. Both paths preserve the server-generated payment data.
     if (/Android/i.test(navigator.userAgent)) {
-      window.location.href = androidChooserUri;
-      // Some browsers cannot resolve intent:// links. Fall back to the
-      // standard UPI URI while the checkout is still visible.
-      window.setTimeout(() => {
-        if (document.visibilityState === "visible") {
-          window.location.href = upiUri;
-        }
-      }, 1200);
+      launchUpiIntent(androidChooserUri);
       return;
     }
 
-    // iOS and other mobile browsers receive the standard UPI URI.
     window.location.href = upiUri;
   }
 
