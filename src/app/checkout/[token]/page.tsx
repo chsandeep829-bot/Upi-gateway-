@@ -78,7 +78,7 @@ export default async function CheckoutPage({
     .replace(/^PREMIUM_SUBSCRIPTION\|plan=(starter|growth|business)\|cycle=(monthly|yearly)\|uid=[A-Za-z0-9_-]+$/, "Premium subscription");
   const transactionNote = [`Order ${orderRef}`, shortDescription]
     .filter(Boolean).join(" · ").slice(0, 80);
-  const upiUri = "upi://pay?" + new URLSearchParams({
+  const upiQuery = new URLSearchParams({
     pa: upiId,
     pn: merchantName,
     am: (amountMinor / 100).toFixed(2),
@@ -86,6 +86,12 @@ export default async function CheckoutPage({
     tr: orderRef,
     tn: transactionNote
   }).toString();
+  // Keep the UPI VPA separator literal. Some UPI app handoff parsers display
+  // an encoded "%40" as part of the payee ID instead of decoding it.
+  const upiUri = "upi://pay?" + upiQuery.replace(
+    /([?&]pa=[^&]*)/,
+    (parameter) => parameter.replace(/%40/gi, "@")
+  );
 
   return (
     <main className={`premium-checkout-page theme-${theme}`}>
