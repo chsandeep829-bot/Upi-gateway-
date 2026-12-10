@@ -1,6 +1,6 @@
 # UPI Gateway — live UPI checkout, API and webhook guide
 
-This guide describes what is actually implemented in the current repository. The application creates merchant-owned UPI checkout links and can match incoming authenticated Android/SMS notification events against a merchant's unique pending exact-amount candidate. A notification match is recorded as `pending_verification`; it is not automatically recorded as paid. This is notification-based reconciliation assistance, not independent bank-settlement verification. The application is **not a bank, UPI switch, or licensed payment aggregator**. Do not describe a notification match or generic webhook event as bank-verified.
+This guide describes what is actually implemented in the current repository. The application creates merchant-owned UPI checkout links and can accept an incoming authenticated Android/SMS notification as a payment when both the exact order reference and exact INR amount match one active pending order. This is notification-based acceptance, not independent bank-settlement verification. The application is **not a bank, UPI switch, or licensed payment aggregator**. Do not describe a notification match or generic webhook event as bank-verified.
 
 ## 1. Environments and base URL
 
@@ -22,7 +22,7 @@ This is a **live UPI app handoff**, not a server-side collect API. The server ca
 
 ### Android notification matching
 
-The Android/SMS Notification Forwarder can forward selected app notifications or SMS messages to the authenticated endpoint. The backend parses the incoming amount and checks for exactly one active pending link belonging to that merchant with the same INR amount in paise; an order reference or UTR is not required for this candidate match. A unique match changes the link to `pending_verification` and records an audit event. It does not set the order to `paid` or activate a subscription. Notifications can be delayed, duplicated, edited or spoofed, so merchant/provider/bank confirmation is still required.
+The Android/SMS Notification Forwarder can forward selected app notifications or SMS messages to the authenticated endpoint. The backend requires BOTH the exact order reference and exact INR amount in paise to match one active pending link belonging to that merchant. On a unique match, it changes the payment link and payment order to `paid`, records the transaction reference when present, and writes an audit event identifying `notification_exact_order_id_and_amount_match`. Duplicate transaction references, missing order IDs, amount mismatches, expired orders and ambiguous matches are rejected. This is notification-based acceptance; it is not independent bank-settlement verification. Notifications can be delayed, duplicated, edited or spoofed.
 
 The native Google Pay reader source is now included in [`android/gpay-reader`](../android/gpay-reader). Open that folder in Android Studio, build the APK, install it on the merchant's Android phone, enter the device token generated in Connect Merchant, and enable its notification access. The app forwards only notifications from the official Google Pay package. The repository currently contains source code, not a prebuilt signed APK; build and sign a release before distributing it.
 
@@ -48,7 +48,7 @@ curl -X POST "$GATEWAY_URL/api/v1/live/orders" \
 
 The response includes a hosted `checkoutUrl`, unique `orderRef`, and `status: pending`. It creates a real UPI intent checkout handoff to the merchant's configured VPA. `paymentInitiated: false` means the server has created the checkout but has not initiated or verified a transfer. Customer completes payment in their UPI app.
 
-**GET** `/api/v1/live/orders?id=ORDER_ID` returns only the authenticated merchant's order status. When an incoming notification amount matches one unique pending link, the returned status is `pending_verification`. This is a reconciliation candidate only; it is not a paid or bank-verified status.
+**GET** `/api/v1/live/orders?id=ORDER_ID` returns only the authenticated merchant's order status. When an incoming notification contains an exact order ID and exact amount matching one unique active pending link, the returned status is `paid` with verification method `notification_exact_order_id_and_amount_match`. This is notification-based acceptance, not independent bank verification.
 
 Use integer paise: `12500` means ₹125.00. The same idempotency key and same amount/currency return the existing checkout; different amount/currency returns HTTP 409. Live API rate limit: 60 requests per API key per UTC minute.
 
@@ -92,7 +92,7 @@ For JSON payloads, notification text can be supplied as `message`, `notification
 
 The gateway assigns a randomized 1–10 paise adjustment and checks, inside the payment-link creation transaction, that the payable amount is not already assigned to another active pending link for that merchant. If all ten adjustment values are occupied, creation returns HTTP 409 rather than reusing an amount.
 
-An exact-amount notification match is recorded as a reconciliation candidate with `pending_verification`; it does not mark the payment paid. Notification text is not cryptographic proof from the bank and can be spoofed. Only an authoritative provider/bank confirmation may transition an order to paid or activate a subscription.
+An exact order-ID plus exact-amount notification match changes both `payment_links.payment_status` and `payment_orders.status` to `paid`. The receiver rejects missing/mismatched order IDs, amount mismatches, expired orders, ambiguous matches and reused transaction references. This is notification-based acceptance, not cryptographic proof from a bank; forwarded notification text can be spoofed. Premium subscription activation remains separate and is not performed by this notification route.
 
 ## 5. Generic signed webhook intake
 
@@ -248,6 +248,6 @@ Do not claim RBI authorisation, bank verification or guaranteed settlement unles
 
 The Premium page now creates a subscription checkout using the same merchant UPI checkout flow. Select Starter, Growth or Business and monthly/yearly billing; the server calculates the configured plan price, creates a unique MBG order reference and hosted checkout link, and redirects the user to checkout.
 
-The selected plan remains pending until an independently authoritative provider/bank settlement confirmation is received and reconciled to the subscription order. Android notifications may create a review candidate but do not activate the plan or mark the payment paid.
+The selected plan remains pending until the subscription activation flow is explicitly completed. The Android notification route can mark a matching payment order paid using exact order-ID and amount matching, but it does not activate a merchant subscription.
 
 Before enabling customer purchases, confirm the merchant UPI ID and display name are configured, the notification forwarder is connected and tested, and the Premium checkout completes end-to-end in a low-value controlled test.
