@@ -135,7 +135,23 @@ export default function Home() {
           </div>
         </section>
       ) : (
-        <section className="dashboard">
+        <section className="dashboard app-dashboard">
+          <aside className="app-primary-nav" aria-label="Workspace navigation">
+            <div className="app-nav-brand"><span className="app-nav-logo">U</span><span>UPI Gateway<small>MERCHANT CONSOLE</small></span></div>
+            <div className="app-nav-label">WORKSPACE</div>
+            <button type="button" className={view === "overview" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("overview")}><LayoutDashboard size={18}/> <span>Home</span></button>
+            <button type="button" className={view === "payment-links" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("payment-links")}><Link2 size={18}/> <span>Payment links</span></button>
+            <button type="button" className={view === "payment-verification" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("payment-verification")}><ClipboardCheck size={18}/> <span>Verification</span></button>
+            <button type="button" className={view === "api-docs" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("api-docs")}><Code2 size={18}/> <span>API & Docs</span></button>
+            <button type="button" className={view === "webhooks" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("webhooks")}><Activity size={18}/> <span>Webhooks</span></button>
+            <div className="app-nav-label app-nav-label-spaced">ACCOUNT</div>
+            <button type="button" className={view === "bank-account" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("bank-account")}><Landmark size={18}/> <span>Business profile</span></button>
+            <button type="button" className={view === "premium" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("premium")}><ShieldCheck size={18}/> <span>Plans</span></button>
+            <div className="app-nav-bottom"><span className="app-nav-secure"><ShieldCheck size={15}/> Secure workspace</span><button type="button" onClick={() => signOutUser()}><LogOut size={16}/> Sign out</button></div>
+          </aside>
+          <div className="app-main-column">
+            <div className="app-mobile-heading"><div><span className="eyebrow">UPI GATEWAY</span><strong>{view === "overview" ? "Home" : view === "payment-links" ? "Payment links" : view === "payment-verification" ? "Verification" : view === "api-docs" ? "API & Docs" : view === "webhooks" ? "Webhooks" : view === "bank-account" ? "Business profile" : view === "premium" ? "Plans" : "Workspace"}</strong></div><span className="app-avatar">{(user.displayName || user.email || "M").slice(0,1).toUpperCase()}</span></div>
+            <div className="app-main-content">
           {view === "admin" && user.email?.trim().toLowerCase() === "chsandeep829@gmail.com" && <AdminDashboard />}
           {view === "overview" && <>
             <div className="overview-header">
@@ -167,6 +183,15 @@ export default function Home() {
           {view === "payment-verification" && <PaymentVerification />}
           {view === "checkout-designs" && <><div className="welcome-row"><div><div className="eyebrow">CHECKOUT DESIGN STUDIO</div><h1>Checkout Designs</h1><p>Explore and select from 10 premium customer checkout themes.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><CheckoutDesignStudio /></>}
 
+            </div>
+          </div>
+          <nav className="app-bottom-nav" aria-label="Mobile navigation">
+            <button type="button" className={view === "overview" ? "active" : ""} onClick={() => navigate("overview")}><LayoutDashboard size={19}/><span>Home</span></button>
+            <button type="button" className={view === "payment-links" ? "active" : ""} onClick={() => navigate("payment-links")}><Link2 size={19}/><span>Links</span></button>
+            <button type="button" className={view === "payment-verification" ? "active" : ""} onClick={() => navigate("payment-verification")}><ClipboardCheck size={19}/><span>Verify</span></button>
+            <button type="button" className={view === "api-docs" ? "active" : ""} onClick={() => navigate("api-docs")}><Code2 size={19}/><span>API</span></button>
+            <button type="button" className={view === "bank-account" ? "active" : ""} onClick={() => navigate("bank-account")}><Landmark size={19}/><span>Profile</span></button>
+          </nav>
         </section>
       )}
       <footer className="site-footer">
