@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./premium-theme.css";
+import "./app-redesign.css";
 
 export const viewport = {
   width: "device-width",
