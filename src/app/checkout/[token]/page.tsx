@@ -89,8 +89,8 @@ export default async function CheckoutPage({
   // Keep the UPI VPA separator literal. Some UPI app handoff parsers display
   // an encoded "%40" as part of the payee ID instead of decoding it.
   const upiUri = "upi://pay?" + upiQuery.replace(
-    /([?&]pa=[^&]*)/,
-    (parameter) => parameter.replace(/%40/gi, "@")
+    /(^|&)pa=([^&]*)/,
+    (_match, prefix, value) => prefix + value.replace(/%40/gi, "@")
   );
 
   return (
