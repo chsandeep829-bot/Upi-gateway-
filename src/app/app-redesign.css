@@ -1,0 +1,64 @@
+/* MOBILE-FIRST MERCHANT APP REDESIGN */
+.app-dashboard{display:grid;grid-template-columns:244px minmax(0,1fr);gap:26px;align-items:start;max-width:100%;padding-top:20px}
+.app-primary-nav{position:sticky;top:18px;min-height:calc(100vh - 150px);padding:20px 14px 14px;border:1px solid #d9c9a6;border-radius:23px;background:linear-gradient(165deg,#211c14,#14110d 78%);box-shadow:0 20px 48px #49361920;color:#f7efd9;display:flex;flex-direction:column;gap:7px}
+.app-nav-brand{display:flex;align-items:center;gap:11px;padding:3px 7px 24px;font-weight:800;letter-spacing:-.3px}
+.app-nav-brand>span:last-child{display:flex;flex-direction:column;gap:3px}
+.app-nav-brand small{font-size:8px;letter-spacing:1.7px;color:#c9ad70;font-weight:800}
+.app-nav-logo{width:37px;height:37px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#f6dfaa,#b58a3b 62%,#78531f);color:#241a0b;font-size:22px;box-shadow:0 8px 20px #c79a4633}
+.app-nav-label{padding:8px 10px 4px;color:#bba477;font-size:9px;font-weight:850;letter-spacing:1.6px}
+.app-nav-label-spaced{margin-top:15px}
+.app-nav-item{display:flex;align-items:center;gap:12px;width:100%;min-height:45px;padding:0 12px;border:1px solid transparent;border-radius:12px;background:transparent;color:#e7dcc5;text-align:left;font-size:12px;font-weight:650;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.app-nav-item svg{color:#c6a15c;flex-shrink:0}
+.app-nav-item:hover{background:#ffffff0d;border-color:#796039;transform:translateX(2px)}
+.app-nav-item.active{background:linear-gradient(110deg,#e7cf96,#bd9347);border-color:#e9d39f;color:#241a0b;box-shadow:0 8px 22px #b58a3b25}
+.app-nav-item.active svg{color:#4a3515}
+.app-nav-bottom{margin-top:auto;padding:18px 6px 3px;border-top:1px solid #ffffff1b;display:flex;flex-direction:column;gap:13px}
+.app-nav-secure{display:flex;align-items:center;gap:8px;color:#d5c394;font-size:10px}
+.app-nav-bottom>button{display:flex;align-items:center;gap:9px;padding:9px 8px;border:0;background:transparent;color:#e7dcc5;font-size:11px;cursor:pointer}
+.app-main-column{min-width:0}
+.app-main-content{min-width:0}
+.app-mobile-heading,.app-bottom-nav{display:none}
+.app-dashboard .overview-header{margin-top:6px}
+.app-dashboard .welcome-row{margin-top:6px}
+.app-dashboard .overview-hero{min-height:330px}
+.app-dashboard .dashboard-snapshot{margin-top:20px}
+.app-dashboard .site-footer{margin-top:18px}
+@media(max-width:900px){
+ .app-dashboard{grid-template-columns:205px minmax(0,1fr);gap:17px}
+ .app-primary-nav{padding:16px 10px}
+ .app-nav-item{font-size:11px;padding:0 9px}
+}
+@media(max-width:680px){
+ .app-dashboard{display:block;padding:0 0 94px;margin-top:4px}
+ .app-primary-nav{display:none}
+ .app-mobile-heading{display:flex;align-items:center;justify-content:space-between;margin:8px 0 21px;padding:0 3px}
+ .app-mobile-heading>div{display:flex;flex-direction:column;gap:4px}
+ .app-mobile-heading .eyebrow{font-size:9px;letter-spacing:1.7px}
+ .app-mobile-heading strong{font:700 25px 'Space Grotesk',sans-serif;color:#292319;letter-spacing:-.8px}
+ .app-avatar{width:39px;height:39px;display:grid;place-items:center;border:1px solid #d4bd8b;border-radius:50%;background:linear-gradient(145deg,#fff9e9,#d9c18e);color:#6d4d1d;font-weight:850;box-shadow:0 7px 18px #6b51201c}
+ .app-bottom-nav{position:fixed;z-index:30;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px 5px;border:1px solid #cbb27c;border-radius:19px;background:#17140ff2;box-shadow:0 12px 38px #1c160d35;backdrop-filter:blur(18px)}
+ .app-bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:48px;padding:4px 1px;border:0;border-radius:12px;background:transparent;color:#d4c7ad;font-size:9px;font-weight:650;cursor:pointer}
+ .app-bottom-nav button svg{color:#c9a45e}
+ .app-bottom-nav button.active{background:linear-gradient(145deg,#e7cf96,#bd9347);color:#241a0b}
+ .app-bottom-nav button.active svg{color:#4a3515}
+ .app-dashboard .overview-header{align-items:flex-start;gap:12px}
+ .app-dashboard .overview-header h1{font-size:28px}
+ .app-dashboard .overview-hero{min-height:0;padding:23px 18px}
+ .app-dashboard .overview-hero-copy{max-width:100%}
+ .app-dashboard .overview-hero-copy h2{font-size:35px}
+ .app-dashboard .overview-hero-art{min-height:205px}
+ .app-dashboard .dashboard-snapshot{padding:15px;border-radius:18px}
+ .app-dashboard .snapshot-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-dashboard .snapshot-metric>strong{font-size:25px}
+ .app-dashboard .home-shortcuts{grid-template-columns:1fr}
+ .app-dashboard .home-shortcut{min-height:96px}
+ .app-dashboard .welcome-row{align-items:flex-start;gap:10px}
+ .app-dashboard .welcome-row h1{font-size:27px}
+ .app-dashboard .signout{font-size:0;padding:10px}
+ .app-dashboard .signout svg{margin:0}
+}
+@media(max-width:380px){
+ .app-bottom-nav{left:6px;right:6px;padding:6px 3px}
+ .app-bottom-nav button{font-size:8px}
+ .app-dashboard .snapshot-metrics{grid-template-columns:1fr}
+}
