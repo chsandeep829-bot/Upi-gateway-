@@ -44,25 +44,6 @@ export default function SandboxUpiButton({
   googlePayMcc: string;
 }) {
   const [copied, setCopied] = useState("");
-  const checkoutVisitHandled = useRef(false);
-
-  // Allow the first checkout visit. If this same payment link is opened again
-  // or refreshed in this browser, return the customer to the Overview page.
-  useEffect(() => {
-    if (checkoutVisitHandled.current) return;
-    checkoutVisitHandled.current = true;
-    try {
-      const visitKey = `upi-gateway:checkout-visited:${token}`;
-      if (window.localStorage.getItem(visitKey) === "1") {
-        window.location.replace("/?view=overview");
-        return;
-      }
-      window.localStorage.setItem(visitKey, "1");
-    } catch {
-      // If browser storage is unavailable, keep checkout usable rather than
-      // blocking payment access.
-    }
-  }, [token]);
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
   const [status, setStatus] = useState<PaymentStatus>("pending");
   const [providerTransactionId, setProviderTransactionId] = useState<string | null>(null);
@@ -300,9 +281,9 @@ export default function SandboxUpiButton({
     window.location.href = upiUri;
   }
 
-  const payButton = (_label = "Pay securely with UPI") => (
-    isMobile === false ? null : <button className="pc-pay-button" type="button" disabled aria-label="UPI payment button coming soon">
-      <span aria-hidden="true">↗</span>Coming soon
+  const payButton = (label = "Pay securely with UPI") => (
+    isMobile === false ? null : <button className="pc-pay-button" type="button" onClick={launchPreferredPayment} disabled={status !== "pending"} aria-label={label}>
+      <span aria-hidden="true">↗</span>{label}
     </button>
   );
 
