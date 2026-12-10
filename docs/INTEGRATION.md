@@ -77,22 +77,22 @@ curl -X POST "$GATEWAY_URL/api/v1/orders" \
 
 **POST** `/api/macrodroid/notification`
 
-The native Android Google Pay reader (source: [`android/gpay-reader`](../android/gpay-reader)) sends a bearer device token generated in the merchant dashboard. The token is hashed in the database. Supported event source values are `google_pay`, `bank_sms`, `phonepe` and `test`; Google Pay events must identify the official Android package `com.google.android.apps.nbu.paisa.user`. The receiver filters likely OTP content and stores eligible notification events.
+The notification receiver accepts events from the native Android reader, MacroDroid and third-party SMS-forwarding apps. Send the device token as `Authorization: Bearer <device-token>`. Supported source values include `google_pay`, `bank_sms`, `phonepe`, `paytm`, `bhim`, `upi_notification`, `other` and `test`. SMS forwarder aliases `sms`, `sms_forwarder` and `smsforwarder` are normalized to `bank_sms`.
 
-For MacroDroid PhonePe forwarding, the receiver accepts either JSON or the MacroDroid text format below. The device token must be sent as `Authorization: Bearer <device-token>`.
+The endpoint accepts JSON or the MacroDroid text format below:
 
 ```text
-source=phonepe
-package=com.phonepe.app
+source=bank_sms
 title=<notification title>
-notification=<notification text>
+body=<full SMS text>
 received_at=<timestamp>
-screen=<accessibility screen text>
 ```
 
-The `screen` field may contain multiple lines. The server combines notification and screen text before parsing. It extracts the UPI order reference and amount for strict matching, stores the PhonePe Transaction ID separately in transaction metadata, and uses UTR/RRN as the transaction reference when present. The PhonePe Transaction ID is not treated as a UTR.
+For JSON payloads, notification text can be supplied as `message`, `notification`, `text`, `body`, `sms`, `sms_body`, `notification_body`, `message_body` or `content`. A nested `data.message`, `data.body` or `data.text` is also accepted. The receiver filters likely OTP content, stores eligible events and parses incoming credit amounts.
 
-A matching exact order reference and amount is recorded as a reconciliation candidate with `pending_verification`. Notification text is not cryptographic proof from the bank and cannot mark an order paid or activate a subscription. Only an authoritative provider/bank confirmation may transition an order to paid. The merchant reconciliation view polls for recent forwarded events. The current matching logic is useful for operator-assisted reconciliation, but must not be treated as independent settlement verification.
+The gateway assigns a randomized 1–10 paise adjustment and checks, inside the payment-link creation transaction, that the payable amount is not already assigned to another active pending link for that merchant. If all ten adjustment values are occupied, creation returns HTTP 409 rather than reusing an amount.
+
+An exact-amount notification match is recorded as a reconciliation candidate with `pending_verification`; it does not mark the payment paid. Notification text is not cryptographic proof from the bank and can be spoofed. Only an authoritative provider/bank confirmation may transition an order to paid or activate a subscription.
 
 ## 5. Generic signed webhook intake
 
