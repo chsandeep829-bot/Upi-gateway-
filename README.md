@@ -26,6 +26,14 @@ Business name, merchant ID/business ID and UPI ID are required for each saved bu
 
 Saving these details only stores the merchant profile in this application. It does not log in to the provider's app, link the provider account, create a payment-gateway integration, or verify incoming payments. No API keys, API secrets, cookies, tokens, UPI PINs, OTPs, banking passwords or consumer-app passwords are requested.
 
+## Bank Account
+
+The merchant dashboard includes a dedicated **Bank Account** tab with account number, confirmation, IFSC and account-holder name fields. The bank name, branch, city and state are populated from Razorpay's public IFSC lookup. No UPI ID or penny-drop payment is requested in this tab.
+
+The account number is encrypted at rest using the existing `APP_ENCRYPTION_KEY`; only its last four digits are returned to the browser. Ensure `APP_ENCRYPTION_KEY` is configured as a server-side secret before using this feature. Migration `0029_merchant_bank_accounts.sql` is applied by `npm run db:migrate`.
+
+The tab's **Verified** status means the account-number format and IFSC/branch lookup checks passed. It does **not** prove that the account exists or that the entered account-holder name matches the bank's records. This status must not be used as proof of bank-account ownership or eligibility for settlements.
+
 ## Checkout behaviour
 
 A payment link builds a standard `upi://pay` URI from the merchant's saved UPI ID, display name, fixed INR amount and order reference. The checkout displays a QR code and an **Open UPI app** action.
