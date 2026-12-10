@@ -25,7 +25,7 @@ export default async function CheckoutPage({
 
   const theme: CheckoutTheme = CHECKOUT_THEMES.includes(query.theme as CheckoutTheme)
     ? query.theme as CheckoutTheme
-    : "cricket";
+    : "royal-gold";
 
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) notFound();
 
