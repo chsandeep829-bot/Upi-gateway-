@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck, Landmark } from "lucide-react";
+import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck, Landmark, Sparkles } from "lucide-react";
 import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
@@ -15,9 +15,10 @@ import CheckoutDesignStudio from "@/components/checkout-design-studio";
 import AdminDashboard from "@/components/admin-dashboard";
 import WebhookSettings from "@/components/webhook-settings";
 import BankAccountTab from "@/components/bank-account-tab";
+import WorkspaceUpgrades from "@/components/workspace-upgrades";
 
 type AuthMode = "login" | "register";
-type View = "overview" | "admin" | "premium" | "api-docs" | "payment-links" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks" | "bank-account";
+type View = "overview" | "admin" | "premium" | "api-docs" | "payment-links" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks" | "bank-account" | "workspace-tools";
 
 function friendlyAuthError(error: unknown) {
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
@@ -98,6 +99,7 @@ export default function Home() {
           <button type="button" onClick={() => navigate("webhooks")}><Link2 size={17}/> Webhooks</button>
           <button type="button" onClick={() => navigate("connect-merchant")}><CreditCard size={17}/> Connect Merchant</button>
           <button type="button" onClick={() => navigate("bank-account")}><Landmark size={17}/> Bank Account</button>
+          <button type="button" onClick={() => navigate("workspace-tools")}><Sparkles size={17}/> Workspace Tools</button>
           <button type="button" onClick={() => navigate("payment-verification")}><ClipboardCheck size={17}/> Payment Verification</button>
           <button type="button" onClick={() => navigate("premium")}><ShieldCheck size={17}/> Premium</button>
           <div className="drawer-footer"><ShieldCheck size={15}/> Secure merchant workspace</div>
@@ -146,11 +148,12 @@ export default function Home() {
             <button type="button" className={view === "webhooks" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("webhooks")}><Activity size={18}/> <span>Webhooks</span></button>
             <div className="app-nav-label app-nav-label-spaced">ACCOUNT</div>
             <button type="button" className={view === "bank-account" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("bank-account")}><Landmark size={18}/> <span>Business profile</span></button>
+            <button type="button" className={view === "workspace-tools" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("workspace-tools")}><Sparkles size={18}/> <span>Workspace tools</span></button>
             <button type="button" className={view === "premium" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("premium")}><ShieldCheck size={18}/> <span>Plans</span></button>
             <div className="app-nav-bottom"><span className="app-nav-secure"><ShieldCheck size={15}/> Secure workspace</span><button type="button" onClick={() => signOutUser()}><LogOut size={16}/> Sign out</button></div>
           </aside>
           <div className="app-main-column">
-            <div className="app-mobile-heading"><div><span className="eyebrow">UPI GATEWAY</span><strong>{view === "overview" ? "Home" : view === "payment-links" ? "Payment links" : view === "payment-verification" ? "Verification" : view === "api-docs" ? "API & Docs" : view === "webhooks" ? "Webhooks" : view === "bank-account" ? "Business profile" : view === "premium" ? "Plans" : "Workspace"}</strong></div><span className="app-avatar">{(user.displayName || user.email || "M").slice(0,1).toUpperCase()}</span></div>
+            <div className="app-mobile-heading"><div><span className="eyebrow">UPI GATEWAY</span><strong>{view === "overview" ? "Home" : view === "payment-links" ? "Payment links" : view === "payment-verification" ? "Verification" : view === "api-docs" ? "API & Docs" : view === "webhooks" ? "Webhooks" : view === "bank-account" ? "Business profile" : view === "premium" ? "Plans" : view === "workspace-tools" ? "Workspace tools" : "Workspace"}</strong></div><span className="app-avatar">{(user.displayName || user.email || "M").slice(0,1).toUpperCase()}</span></div>
             <div className="app-main-content">
           {view === "admin" && user.email?.trim().toLowerCase() === "chsandeep829@gmail.com" && <AdminDashboard />}
           {view === "overview" && <>
@@ -181,6 +184,7 @@ export default function Home() {
           {view === "connect-merchant" && <ConnectMerchant />}
           {view === "bank-account" && <BankAccountTab />}
           {view === "payment-verification" && <PaymentVerification />}
+          {view === "workspace-tools" && <WorkspaceUpgrades userName={user.displayName || ""} userEmail={user.email || ""} onOpenApiDocs={() => navigate("api-docs")} />}
           {view === "checkout-designs" && <><div className="welcome-row"><div><div className="eyebrow">CHECKOUT DESIGN STUDIO</div><h1>Checkout Designs</h1><p>Explore and select from 10 premium customer checkout themes.</p></div><button className="signout" onClick={() => navigate("overview")}><LayoutDashboard size={16}/> Overview</button></div><CheckoutDesignStudio /></>}
 
             </div>
