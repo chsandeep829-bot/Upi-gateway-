@@ -90,11 +90,30 @@ export async function POST(request: Request) {
       }
     }
     if (!body || typeof body !== "object") return NextResponse.json({ error: "A JSON or supported text/plain event body is required." }, { status: 400 });
-    const source = body.source === "bank_sms" ? "bank_sms" : body.source === "google_pay" ? "google_pay" : body.source === "phonepe" ? "phonepe" : body.source === "paytm" ? "paytm" : body.source === "bhim" ? "bhim" : body.source === "other" ? "other" : body.source === "upi_notification" ? "upi_notification" : body.source === "test" ? "test" : "";
+    const sourceValue = safeText(body.source ?? body.app ?? body.app_name, 40).toLowerCase().replace(/[\s-]+/g, "_");
+    const source = ["bank_sms", "sms", "sms_forwarder", "smsforwarder"].includes(sourceValue) ? "bank_sms"
+      : sourceValue === "google_pay" || sourceValue === "gpay" ? "google_pay"
+      : sourceValue === "phonepe" ? "phonepe"
+      : sourceValue === "paytm" ? "paytm"
+      : sourceValue === "bhim" ? "bhim"
+      : sourceValue === "other" ? "other"
+      : sourceValue === "upi_notification" ? "upi_notification"
+      : sourceValue === "test" ? "test" : "";
     if (!source) return NextResponse.json({ error: "Unsupported event source." }, { status: 400 });
     const isTest = body.test === true || source === "test";
     const screenText = safeText(body.screen, 12000);
-    const rawNotificationText = safeText(body.message ?? body.notification ?? body.text, 12000);
+    // Support common SMS-forwarder payload keys. Forwarder products use
+    // different names for the same SMS body (body, sms, content, etc.).
+    const rawNotificationText = safeText(
+      body.message ?? body.notification ?? body.text ?? body.body ?? body.sms ??
+      body.sms_body ?? body.notification_body ?? body.message_body ?? body.content ??
+      (body.data && typeof body.data === "object"
+        ? (body.data as Record<string, unknown>).message ??
+          (body.data as Record<string, unknown>).body ??
+          (body.data as Record<string, unknown>).text
+        : undefined),
+      12000
+    );
     // Android forwarder sends extracted fields as a JSON string inside message.
     let notificationDetails: Record<string, unknown> = {};
     if (rawNotificationText.startsWith("{")) {
@@ -220,20 +239,20 @@ export async function POST(request: Request) {
                 await tx.rollback();
               } else {
                 await tx.execute({
-                  sql: "UPDATE payment_links SET payment_status='paid',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),paid_at=?,last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification','needs_review') AND amount_minor=?",
-                  args: [parsed.transactionRef || null, parsed.utr || null, nowIso, nowIso, nowIso, String(order.id), String(connection.merchant_uid), parsed.amountMinor]
+                  sql: "UPDATE payment_links SET payment_status='pending_verification',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),last_reconciled_at=?,updated_at=? WHERE id=? AND merchant_uid=? AND status='active' AND payment_status IN ('pending','pending_verification','needs_review') AND amount_minor=?",
+                  args: [parsed.transactionRef || null, parsed.utr || null, nowIso, nowIso, String(order.id), String(connection.merchant_uid), parsed.amountMinor]
                 });
                 await tx.execute({
-                  sql: "UPDATE payment_orders SET status='paid',reconciliation_status='notification_exact_amount_match',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),updated_at=? WHERE id=? AND merchant_uid=? AND status NOT IN ('paid','refunded')",
+                  sql: "UPDATE payment_orders SET reconciliation_status='notification_exact_amount_candidate',provider_transaction_id=COALESCE(?,provider_transaction_id),utr=COALESCE(?,utr),updated_at=? WHERE id=? AND merchant_uid=? AND status NOT IN ('paid','refunded')",
                   args: [parsed.transactionRef || null, parsed.utr || null, nowIso, String(order.id), String(connection.merchant_uid)]
                 });
                 await tx.execute({
                   sql: "INSERT INTO audit_events (id,merchant_uid,event_type,actor_uid,metadata_json,created_at) VALUES (?,?,?,?,?,?)",
-                  args: [randomUUID(), String(connection.merchant_uid), "payment.notification_exact_amount_matched", String(connection.merchant_uid),
-                    JSON.stringify({ orderRef: String(order.order_ref || ""), amountMinor: parsed.amountMinor, source, transactionReferencePresent: !!parsed.transactionRef, verificationMethod: "unique_exact_amount_notification", bankSettlementIndependentlyConfirmed: false }), nowIso]
+                  args: [randomUUID(), String(connection.merchant_uid), "payment.notification_exact_amount_candidate", String(connection.merchant_uid),
+                    JSON.stringify({ orderRef: String(order.order_ref || ""), amountMinor: parsed.amountMinor, source, transactionReferencePresent: !!parsed.transactionRef, verificationMethod: "unique_exact_amount_notification_candidate", bankSettlementIndependentlyConfirmed: false }), nowIso]
                 });
                 matchedOrderRef = String(order.order_ref || "");
-                paymentStatus = "paid";
+                paymentStatus = "pending_verification";
                 await tx.commit();
               }
             }
@@ -245,7 +264,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const autoAccepted = paymentStatus === "paid";
+    const autoAccepted = false;
     return NextResponse.json({
       ok: true,
       accepted: true,
@@ -258,9 +277,9 @@ export async function POST(request: Request) {
       paymentStatus,
       premiumActivated,
       mismatch,
-      verification: paymentStatus === "paid" ? "unique_exact_amount_notification_match" : mismatch === "ambiguous_amount_match" ? "ambiguous_amount_match" : "pending_exact_amount_match",
-      message: paymentStatus === "paid"
-        ? "The incoming notification amount exactly matched one unique pending order. The order was marked paid using notification-based verification."
+      verification: paymentStatus === "pending_verification" ? "unique_exact_amount_notification_candidate" : mismatch === "ambiguous_amount_match" ? "ambiguous_amount_match" : "pending_exact_amount_match",
+      message: paymentStatus === "pending_verification"
+        ? "The notification amount matched one unique pending order. It is awaiting merchant or authoritative provider/bank confirmation; it has not been marked paid."
         : mismatch === "ambiguous_amount_match"
           ? "More than one pending order has this exact amount. No order was marked paid."
           : mismatch === "transaction_reference_already_used"
