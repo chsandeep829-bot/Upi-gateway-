@@ -430,4 +430,65 @@ const styles = `
 .pc-google-pay-web{display:flex;flex-direction:column;gap:8px;margin:14px 17px 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:#ffffff0c;color:var(--text)}.pc-google-pay-web button{min-height:46px;padding:10px 14px;border:0;border-radius:10px;background:linear-gradient(100deg,#4285f4,#34a853);color:#fff;font-size:12px;font-weight:900;cursor:pointer}.pc-google-pay-web button:disabled{opacity:.55;cursor:not-allowed}.pc-google-pay-web small{color:var(--muted);font-size:9px;line-height:1.5}
 .pc-root{padding:10px 8px 22px}.pc-card{border-radius:19px}.pc-hero{padding:21px 17px 23px}.pc-hero h1{font-size:24px}.pc-layout-grid{grid-template-columns:1fr;padding:12px}.pc-layout-grid .pc-order-score{order:0}.pc-layout-grid .pc-pay-column{order:1}.pc-apps-pills .pc-app-list,.pc-apps-compact .pc-app-list{grid-template-columns:repeat(4,minmax(0,1fr))}.pc-aurora-top{grid-template-columns:1fr}.pc-aurora-top .pc-qr-frame svg{width:160px;height:160px}.pc-safe-note{margin:12px}.pc-status{margin:12px}}
 @media(prefers-reduced-motion:reduce){.pc-pay-button{transition:none}}
+/* ROYAL GOLD — premium light checkout */
+.pc-root{
+ --bg:#f4efe4;--surface:#fffdf8;--surface2:#f8f3e9;--text:#30291f;
+ --muted:#7d7363;--accent:#b58a3b;--accent2:#ead8ad;--line:#e5dac7;
+ background:
+  radial-gradient(ellipse at 10% 0%,#ead9b766,transparent 38%),
+  radial-gradient(ellipse at 95% 65%,#e7ddca88,transparent 36%),
+  linear-gradient(145deg,#faf7f0,#eee7d9);
+ color:var(--text);padding:clamp(14px,4vw,42px) 12px 34px;
+}
+.pc-card{
+ border:1px solid #ddcfb3;border-radius:28px;
+ background:linear-gradient(145deg,#fffefa,#f7f1e5);
+ box-shadow:0 28px 80px #6a51201c,inset 0 1px #fff;
+}
+.pc-hero{
+ background:
+  radial-gradient(circle at 90% 5%,#fff9e4 0,transparent 30%),
+  linear-gradient(125deg,#f5e8cb 0%,#e7d3a9 55%,#d6bd88 100%);
+ color:#302719;border-bottom:1px solid #d9c394;
+}
+.pc-hero:after{border-color:#9b762e35;box-shadow:0 0 0 25px #fff5,0 0 0 50px #fff3}
+.pc-brand{color:#5e4825}.pc-brand b{border-color:#b99b62;color:#725726;background:#fff8e8}
+.pc-hero h1{color:#302719}.pc-hero p{color:#746347}
+.pc-hero-copy small{color:#80632e}
+.pc-score-strip{border-color:#c6a76b;background:#fff9e9;color:#5d4825}
+.pc-score-strip span{color:#806a43}.pc-score-strip strong{color:#916b27}
+.pc-layout-grid{background:linear-gradient(145deg,#fffdf8,#f3ecdf)}
+.pc-order,.pc-qr,.pc-apps{
+ background:linear-gradient(145deg,#fffefa,#f7f1e6);border-color:#e4d8c3;color:#30291f;
+ box-shadow:0 10px 28px #6a51200b,inset 0 1px #fff;
+}
+.pc-order-kicker,.pc-section-label{color:#96702e}
+.pc-merchant{color:#30291f}.pc-amount{color:#9a702b}
+.pc-detail{border-color:#e9e0d1}.pc-detail span,.pc-qr small{color:#817666}
+.pc-detail strong{color:#413729}
+.pc-qr-frame{box-shadow:0 8px 24px #49371918;border:1px solid #eee4d3}
+.pc-qr-download,.pc-copy-details button,.pc-status button{
+ border-color:#d4c19a;background:#f5ecd9;color:#725522;
+}
+.pc-app{background:#fffdf8;border-color:#e3d7c2;color:#413729}
+.pc-app-mark{background:linear-gradient(145deg,#f1dfb8,#bd9347);color:#342716}
+.pc-pay-button{
+ background:linear-gradient(110deg,#ead7ad,#bd9347 60%,#a77a2e);
+ color:#2e2414;border:1px solid #a9823e;
+ box-shadow:0 10px 25px #9b762e25;
+}
+.pc-copy-details,.pc-google-pay-web{
+ background:#f7f1e6;border-color:#e4d8c3;color:#403729;
+}
+.pc-google-pay-web button{background:linear-gradient(110deg,#e6d3a7,#bd9347);color:#302719}
+.pc-google-pay-web small{color:#7d7363}
+.pc-status{border-color:#e1d5c0!important;background:#f8f3e9!important;color:#493d2b!important}
+.pc-status p{color:#756b5b!important}
+.pc-paid-confirmation{background:linear-gradient(145deg,#f5f0e3,#e7efdf);color:#2e3d2a}
+.pc-paid-confirmation p{color:#61715a}
+.pc-paid-reference{border-color:#d5dfca}.pc-paid-reference span{color:#6d7c64}
+.pc-footer{color:#766b5a}
+.pc-return-premium button{color:#80602b}
+.pc-powered{color:#887d6c}
+@media(max-width:600px){.pc-root{padding:10px 8px 24px}.pc-card{border-radius:21px}.pc-hero{padding:23px 18px}}
 `;
