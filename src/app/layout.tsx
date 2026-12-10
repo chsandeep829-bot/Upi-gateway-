@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./premium-theme.css";
 
 export const viewport = {
   width: "device-width",
@@ -8,8 +9,8 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "UPI Gateway — Orbit Merchant Console",
-  description: "A focused UPI merchant workspace for payment links, transaction operations, API integrations and reconciliation."
+  title: "UPI Gateway — Premium Merchant Console",
+  description: "A premium UPI merchant workspace for payment links, transaction operations, API integrations and reconciliation."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
