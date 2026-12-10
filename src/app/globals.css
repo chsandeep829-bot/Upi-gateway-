@@ -866,3 +866,120 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .bank-verified-pill{font-size:9px;letter-spacing:1px;font-weight:800;padding:6px 8px;border-radius:99px;background:#205640;color:#b7f3d5;white-space:nowrap}
 .bank-account-footnote{margin:0;color:var(--muted);font-size:11px;line-height:1.7}
 @media(max-width:600px){.bank-form-card,.bank-saved-card{padding:16px}.bank-account-heading h1{font-size:29px}.bank-saved-card{align-items:flex-start;flex-wrap:wrap}.bank-verified-pill{margin-left:50px}}
+
+
+/* PREMIUM CHAMPAGNE + GOLD LIGHT THEME */
+:root{
+ color-scheme:light;
+ --bg:#f5f1e8;--panel:#fffdf8;--line:#e6dcc8;--text:#28251f;--muted:#81796c;
+ --blue:#b58a3b;--purple:#8b6b35;--signal:#a47b2c;
+}
+body{
+ color:var(--text);
+ background:
+  radial-gradient(ellipse at 8% 0%,#eadbbd88 0,transparent 35%),
+  radial-gradient(ellipse at 96% 40%,#e9e1d180 0,transparent 34%),
+  linear-gradient(145deg,#f8f5ee 0%,#f1ecdf 55%,#f8f5ed 100%);
+ background-attachment:fixed;
+}
+::selection{background:#c6a15c55;color:#302719}
+.topbar{background:#f8f5eef0;border-color:#e4d9c5}
+.brand,.brand .muted{color:#302b22}
+.brand-mark{color:#2e2413;background:linear-gradient(145deg,#f5e6bf,#c9a45e 58%,#9a702b);box-shadow:0 5px 18px #a47b2c30}
+.status,.connected{background:#fffdf8;border-color:#e3d7c2;color:#77664a}
+.status i{background:#b18a42;box-shadow:0 0 8px #b18a4244}
+.menu-trigger{background:#fffdf8;border-color:#e2d6c1;color:#574629}
+.eyebrow{color:#9a742f}
+.intro h1,.welcome-row h1,.overview-header h1{color:#29251e}
+.intro h1 span,.overview-hero-copy h2 span{background:linear-gradient(95deg,#9a702b,#c6a15c 55%,#80602b);background-clip:text;-webkit-background-clip:text;color:transparent}
+.intro>p,.welcome-row p,.overview-header p{color:#756e62}
+.feature-line{color:#554c3e}.feature-line svg{color:#a47b2c}
+.login-card,.profile-card,.metric-card,.notice,.tools-panel,.profile-setup,
+.bank-form-card,.bank-saved-card{
+ border:1px solid #e6dcc8;
+ background:linear-gradient(145deg,#fffefa,#f8f3e9);
+ color:#302b23;
+ box-shadow:0 18px 48px #6c542015,inset 0 1px #ffffff;
+}
+.login-card h2,.metric-card h3,.tools-heading h2,.bank-form-title>div{color:#302b23}
+.login-card>p,.profile-setup>div>p,.tools-heading p,.tool-help{color:#81796c}
+.login-icon,.card-icon,.bank-account-icon{
+ background:linear-gradient(145deg,#f3e8cf,#e8d6ad);border:1px solid #d9c394;color:#8b6728
+}
+.auth-tabs{background:#f0eadd;border-color:#e2d6c1}
+.auth-tab{color:#81796c}
+.auth-tab.active{background:linear-gradient(120deg,#e6d3a8,#c5a15c);color:#332716;box-shadow:0 2px 8px #9a742f20}
+.field-label,.tool-form label{color:#625846}
+.field-label input,.inline-create input,.tool-form input,.tool-form textarea,
+.transaction-filters select{
+ background:#fffefa;border-color:#dfd4c0;color:#302b23
+}
+.field-label input:focus,.inline-create input:focus,.tool-form input:focus,.tool-form textarea:focus{
+ border-color:#bd984f;box-shadow:0 0 0 3px #c6a15c25
+}
+.submit-button,.inline-create button,.tool-form button,.hero-action,.premium-plan-button:not(.muted),.api-doc-copy-button{
+ background:linear-gradient(110deg,#e4cf9d,#bd9347 58%,#a77a2e);color:#2e2414;
+ box-shadow:0 8px 22px #9a742f22
+}
+.google-button{background:#fff;border-color:#e1d8ca;color:#302b23}
+.separator{color:#988d7b}
+.secure-note{border-color:#e4dac8;color:#81796c}
+.signout,.refresh-button,.transaction-filters button,.load-more-button{
+ background:#fffdf8;border-color:#e0d4bf;color:#5b4930
+}
+.signout:hover,.refresh-button:hover{background:#f4ead7;border-color:#c6a15c}
+.overview-hero,.home-hero{
+ border:1px solid #d6c29a;
+ background:radial-gradient(ellipse at 85% 18%,#e7d4ad 0,transparent 38%),linear-gradient(120deg,#fffaf0,#f0e5ce 58%,#e9dfcc);
+ box-shadow:0 22px 55px #70572a18
+}
+.overview-hero-copy h2,.home-hero-copy h2{color:#302719}
+.overview-hero-copy p,.home-hero-copy p{color:#6f6555}
+.overview-chip,.overview-secondary,.overview-art-card,.overview-art-float,
+.home-shortcut,.tool-row,.forwarded-event,.snapshot-metric,.snapshot-activity-row,
+.premium-card,.premium-limit,.policy-page,.policy-index-item{
+ background:linear-gradient(145deg,#fffefa,#f6f0e4)!important;
+ border-color:#e4d7bf!important;color:#393226!important
+}
+.overview-art-top,.overview-art-card strong,.home-shortcut strong,
+.premium-card h3,.premium-price strong,.policy-page h1,.policy-section h2{color:#302b23!important}
+.overview-art-top span,.overview-art-card span,.home-shortcut p,
+.premium-description,.premium-card li,.policy-section p,.policy-intro{color:#746b5d!important}
+.overview-art-icon,.shortcut-icon,.premium-plan-icon{background:#f0e4ca!important;border-color:#dfc99d!important;color:#98702c!important}
+.overview-plan-teaser,.premium-footnote{background:#f4ead5!important;border-color:#dfc99d!important;color:#66502c!important}
+.app-drawer{background:linear-gradient(180deg,#fffdf8,#f2ecdf);border-color:#e1d5c0}
+.drawer-title,.app-drawer>button{color:#393226}
+.drawer-title span,.app-drawer>button svg,.drawer-footer{color:#9a742f}
+.app-drawer>button:hover{background:#efe4ce;border-color:#d9c394}
+.tools-tabs{border-color:#e4d9c6}
+.tools-tabs button,.row-actions button,.secret-once button,.danger-button{
+ background:#fffdf8;border-color:#e0d4bf;color:#5e503a
+}
+.tools-tabs button.active{background:#ead9b5;border-color:#c6a15c;color:#4a3618}
+.tool-row:hover,.asset-item:hover,.policy-index-item:hover{background:#f1e7d4!important;border-color:#c9aa6d!important}
+.tool-row p,.asset-item small,.empty-state,.refresh-meta{color:#81796c}
+.tool-row code,.secret-once code,.api-doc-card a{color:#8b6728}
+.notice{color:#72572a}
+.notice p{color:#766d5f}
+.site-footer{color:#81796c}
+.site-footer a,.policy-back,.support-email{color:#96702d}
+.policy-section{border-color:#e5dac7}
+.policy-contact{background:#f2e7d1;border-color:#dfc99d;color:#554326}
+.bank-form-title svg,.asset-heading svg{color:#a47b2c}
+.bank-form-card .field-label input[readonly]{background:#f1ecdf;color:#746b5d}
+.bank-validation-note{background:#f5efdf;border-color:#e2d3b5;color:#80632d}
+.bank-validation-note p{color:#756b5c}
+.bank-saved-card{background:linear-gradient(110deg,#f0eadb,#fffdf8);border-color:#d8c69e}
+.bank-saved-main strong,.bank-saved-main span{color:#51442e}
+.bank-saved-main small{color:#81796c}
+.bank-verified-pill{background:#e8ddc4;color:#715626}
+.app-dashboard .app-mobile-heading strong{color:#302b23}
+.app-dashboard .app-avatar{background:linear-gradient(145deg,#fffdf7,#e8d7b4);border-color:#d9c394;color:#80602b}
+.app-bottom-nav{background:#fffdf4f5;border-color:#d9c394;box-shadow:0 12px 35px #65502a20}
+.app-bottom-nav button{color:#77694f}
+.app-bottom-nav button svg{color:#a47b2c}
+.app-bottom-nav button.active{background:linear-gradient(145deg,#f0dfb8,#c6a15c);color:#342715}
+.app-bottom-nav button.active svg{color:#4a3515}
+.app-nav-item.active{background:linear-gradient(110deg,#f0dfb8,#c6a15c);border-color:#d2b77d;color:#352817}
+.app-nav-item.active svg{color:#59431d}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
