@@ -9,19 +9,14 @@ import android.os.Bundle
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 
-/**
- * Native Android shell for the existing gateway website.
- *
- * The website remains the source of truth. This activity only hosts its UI and
- * forwards UPI deep links to installed payment apps. It never marks an order
- * paid or interprets the result returned by a UPI app.
- */
+/** Native Android container for the existing gateway. Payment state stays server-authoritative. */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
@@ -30,8 +25,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(246, 240, 226)
         window.navigationBarColor = Color.rgb(246, 240, 226)
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -39,31 +34,33 @@ class MainActivity : Activity() {
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            progress = 0
             visibility = View.GONE
         }
         webView = WebView(this).apply {
             setBackgroundColor(Color.rgb(246, 240, 226))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.setSupportMultipleWindows(false)
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                loadsImagesAutomatically = true
+                javaScriptCanOpenWindowsAutomatically = true
+                setSupportMultipleWindows(false)
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                cacheMode = WebSettings.LOAD_DEFAULT
+            }
             webViewClient = GatewayWebViewClient()
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     progress.progress = newProgress
                     progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
                 }
-
                 override fun onReceivedTitle(view: WebView?, title: String?) {
-                    this@MainActivity.title = title?.takeIf { it.isNotBlank() } ?: "Sandeep UPI Gateway"
+                    this@MainActivity.title =
+                        title?.takeIf { it.isNotBlank() } ?: "Sandeep UPI Gateway"
                 }
             }
         }
@@ -76,10 +73,73 @@ class MainActivity : Activity() {
         ))
         setContentView(root)
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
-            webView.loadUrl(GATEWAY_URL)
+        if (savedInstanceState != null) webView.restoreState(savedInstanceState)
+        else webView.loadUrl(GATEWAY_URL)
+    }
+
+    private inner class GatewayWebViewClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+            handleNavigation(request.url)
+
+        @Suppress("DEPRECATION")
+        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+            handleNavigation(Uri.parse(url))
+
+        private fun handleNavigation(uri: Uri): Boolean {
+            return when (uri.scheme?.lowercase()) {
+                "http", "https", "about", "blob", "data" -> false
+                "upi" -> { openUpi(uri); true }
+                "intent" -> { openIntent(uri.toString()); true }
+                "tel", "mailto", "market" -> { openExternal(Intent(Intent.ACTION_VIEW, uri)); true }
+                else -> {
+                    Toast.makeText(this@MainActivity, "This link type is not supported.", Toast.LENGTH_SHORT).show()
+                    true
+                }
+            }
+        }
+    }
+
+    private fun openUpi(uri: Uri) {
+        val paymentIntent = Intent(Intent.ACTION_VIEW, uri)
+        val handlers = packageManager.queryIntentActivities(paymentIntent, 0)
+        if (handlers.isEmpty()) {
+            Toast.makeText(this, "No compatible UPI app found. Please scan the QR code instead.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            startActivity(Intent.createChooser(paymentIntent, "Choose a UPI app"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Could not open a UPI app. Please scan the QR code.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openIntent(raw: String) {
+        try {
+            val parsed = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                component = null
+                selector = null
+            }
+            try {
+                startActivity(parsed)
+            } catch (_: ActivityNotFoundException) {
+                val fallback = parsed.data
+                if (fallback?.scheme.equals("upi", ignoreCase = true) && fallback != null) {
+                    openUpi(fallback)
+                } else {
+                    Toast.makeText(this, "That UPI app is unavailable. Choose another app or scan the QR code.", Toast.LENGTH_LONG).show()
+                }
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Could not open the UPI app. Please use the QR code.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openExternal(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "No compatible app is installed.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -88,13 +148,10 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
-    @Deprecated("Deprecated in Android API; retained for devices below Android 13")
+    @Deprecated("Deprecated in Android API; retained for older devices")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
     }
 
     override fun onDestroy() {
@@ -106,67 +163,6 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private inner class GatewayWebViewClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            return handleNavigation(request.url)
-        }
-
-        @Suppress("DEPRECATION")
-        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-            return handleNavigation(Uri.parse(url))
-        }
-
-        private fun handleNavigation(uri: Uri): Boolean {
-            val scheme = uri.scheme?.lowercase() ?: return false
-            if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "blob") {
-                return false
-            }
-            if (scheme == "upi") {
-                openUpiUri(uri)
-                return true
-            }
-            if (scheme == "intent") {
-                openIntentUri(uri.toString())
-                return true
-            }
-            // Do not silently send unknown schemes to a browser.
-            Toast.makeText(this@MainActivity, "This link type is not supported on this device.", Toast.LENGTH_SHORT).show()
-            return true
-        }
-    }
-
-    private fun openUpiUri(uri: Uri) {
-        val intent = Intent(Intent.ACTION_VIEW, uri)
-        try {
-            startActivity(Intent.createChooser(intent, "Pay with UPI"))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "No UPI app is installed. You can scan the QR code instead.", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun openIntentUri(value: String) {
-        try {
-            val targeted = Intent.parseUri(value, Intent.URI_INTENT_SCHEME).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-            }
-            try {
-                startActivity(targeted)
-                return
-            } catch (_: ActivityNotFoundException) {
-                // If the selected app is unavailable, retry the same UPI data
-                // through Android's chooser without the package restriction.
-                val data = targeted.data
-                if (data != null && data.scheme.equals("upi", ignoreCase = true)) {
-                    openUpiUri(data)
-                    return
-                }
-                Toast.makeText(this, "The selected UPI app is not available. Choose another UPI app or scan the QR code.", Toast.LENGTH_LONG).show()
-            }
-        } catch (_: Exception) {
-            Toast.makeText(this, "Could not open the UPI app. Please use the QR code.", Toast.LENGTH_LONG).show()
-        }
-    }
 
     companion object {
         private const val GATEWAY_URL =
