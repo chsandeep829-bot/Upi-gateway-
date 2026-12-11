@@ -76,7 +76,7 @@ export default function Home() {
     setError(""); setNotice("");
     if (!email.trim()) { setError("Enter your email address first, then choose Forgot password."); return; }
     setBusy(true);
-    try { await sendPasswordReset(email); setNotice("Password reset email sent. Check your inbox and spam folder."); }
+    try { await sendPasswordReset(email); setNotice("If an account exists for this email, Firebase will send a password-reset link. Check Inbox, Spam and Promotions. If nothing arrives, verify the email address and Firebase Authentication email settings."); }
     catch (err) { setError(friendlyAuthError(err)); }
     finally { setBusy(false); }
   }
