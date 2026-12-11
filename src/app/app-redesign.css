@@ -62,3 +62,14 @@
  .app-bottom-nav button{font-size:8px}
  .app-dashboard .snapshot-metrics{grid-template-columns:1fr}
 }
+
+/* Sandeep UPI Gateway brand and password recovery */
+.brand-mark-image{width:38px;height:38px;object-fit:contain;border-radius:11px;filter:drop-shadow(0 5px 12px #b58a3b40)}
+.login-brand-logo{display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 12px;filter:drop-shadow(0 8px 18px #b58a3b35)}
+.auth-brand-art{display:block;width:min(100%,290px);height:auto;max-height:260px;object-fit:contain;margin:30px auto 0;filter:drop-shadow(0 15px 28px #8d672d22)}
+.forgot-password{display:block;margin:-3px 0 14px auto;padding:4px 0;border:0;background:transparent;color:#956b29;font-size:12px;font-weight:750;cursor:pointer}
+.forgot-password:hover{text-decoration:underline}
+.forgot-password:disabled{opacity:.55;cursor:not-allowed}
+.auth-success{margin:12px 0;padding:11px 13px;border:1px solid #a8c9a4;border-radius:11px;background:#edf8eb;color:#27643a;font-size:12px;line-height:1.5}
+.app-nav-logo-image{width:40px;height:40px;object-fit:contain;border-radius:12px;box-shadow:0 8px 20px #c79a4633}
+@media(max-width:680px){.auth-brand-art{width:190px;max-height:190px;margin:22px auto 0}.login-brand-logo{width:64px;height:64px}}
