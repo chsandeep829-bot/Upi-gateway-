@@ -256,10 +256,24 @@ export default function SandboxUpiButton({
   );
 
   function launchPreferredPayment() {
-    // Use the standard UPI deep link for the system-level Android app handoff.
-    // Android can resolve this URI to an installed UPI app or show its chooser.
-    // Avoid wrapping the payment URI in a generic intent:// URL: some UPI
-    // handlers interpret that form as an unsupported QR/deep-link request.
+    // In the Android APK, call the native bridge directly. WebView does not
+    // consistently route JavaScript-triggered custom-scheme navigations through
+    // shouldOverrideUrlLoading on every Android/WebView version.
+    const nativeBridge = (window as Window & {
+      AndroidAuthBridge?: {
+        launchUpiPayment?: (uri: string) => void;
+      };
+    }).AndroidAuthBridge;
+    if (nativeBridge?.launchUpiPayment) {
+      try {
+        nativeBridge.launchUpiPayment(upiUri);
+      } catch {
+        setGooglePayMessage("Android could not open the UPI app chooser. Please scan the QR code.");
+      }
+      return;
+    }
+
+    // Browser fallback outside the native Android app.
     window.location.href = upiUri;
   }
 
