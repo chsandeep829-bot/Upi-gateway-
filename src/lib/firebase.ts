@@ -6,7 +6,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
-  signInWithPopup,\n  signInWithCredential,
+  signInWithPopup,
+  signInWithCredential,
   sendPasswordResetEmail,
   signOut,
   updateProfile
@@ -45,7 +46,12 @@ export async function sendPasswordReset(email: string) {
   await sendPasswordResetEmail(requireAuth(), email.trim());
 }
 
-export async function signInWithNativeGoogleIdToken(idToken: string) {\n  const credential = GoogleAuthProvider.credential(idToken);\n  return (await signInWithCredential(requireAuth(), credential)).user;\n}\n\nexport async function signInWithGoogle() {
+export async function signInWithNativeGoogleIdToken(idToken: string) {
+  const credential = GoogleAuthProvider.credential(idToken);
+  return (await signInWithCredential(requireAuth(), credential)).user;
+}
+
+export async function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   return (await signInWithPopup(requireAuth(), provider)).user;
