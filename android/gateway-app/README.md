@@ -1,20 +1,20 @@
 # Sandeep UPI Gateway Android app
 
-This Android launcher opens the existing production website in an Android Custom Tab:
+This is a native Android application shell using Android WebView to display the existing production gateway inside the app:
 
 `https://upi-gateway.fancy-sunset-3893.workers.dev/?view=overview`
 
-## Why Custom Tabs
+The app no longer launches the dashboard in a Chrome Custom Tab. Navigation, page rendering, JavaScript, local storage and the existing website UI run inside the Android app. The web application remains the source of truth for account data, API requests and payment status.
 
-The existing website uses Firebase Authentication with Google sign-in via `signInWithPopup`. Keeping the web application in the user's trusted Chrome browser context avoids embedding the authentication flow in an Android WebView, where Google sign-in may be blocked. The website remains the source of truth for dashboard features, authentication, API requests and payment state.
+## Native UPI app handoff
 
-## UPI handoff
+The Android layer intercepts the existing checkout's `upi://pay` links and `intent://pay` app-specific links, then asks Android to open an installed UPI app. It also provides a chooser fallback when a selected app is not installed. This is only an app handoff: returning from Google Pay, PhonePe, Paytm or BHIM does not confirm payment.
 
-The existing checkout continues to create its current merchant UPI URI. Chrome/Android handles the UPI URI and offers compatible installed payment apps. This app does not treat an app-return value, screenshot, QR scan or customer statement as proof of payment.
+The existing checkout code and payment verification/matching, webhooks, payment statuses and payment database are not changed by this Android project.
 
-## About drenther/upi_pay
+## Authentication note
 
-The upstream `upi_pay` Flutter plugin documents that its current discovery and transaction APIs support non-merchant payments only; merchant payment support is not implemented. It is therefore not used to initiate merchant checkout payments. Using it for that purpose could produce unsupported or misleading checkout behavior. The Android app instead relies on the website's existing merchant UPI intent and Android's standard external-app handoff.
+The website currently uses Firebase web Google sign-in popups. Google sign-in is restricted inside embedded WebViews by Google's OAuth security rules. The app shell does not bypass those rules. If Google sign-in is needed inside this native app, the next step is a proper Android Firebase Authentication integration (native Google credential flow), not weakening WebView security or scraping browser sessions. Existing website login flows should be tested on-device before production rollout.
 
 ## Build locally
 
@@ -30,11 +30,11 @@ APK output:
 
 ## GitHub Actions signing
 
-The workflow always builds an installable debug APK for testing. For a stable, signed release APK, add these repository Actions secrets:
+The workflow always builds an installable debug APK. For a signed release APK, add these repository Actions secrets:
 
 - `ANDROID_KEYSTORE_BASE64`: base64-encoded upload keystore
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-The release build is signed only when all four secrets are configured. Keep the keystore and passwords private; do not commit them.
+Keep the keystore and passwords private; do not commit them.
