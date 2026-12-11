@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck, Landmark, Sparkles } from "lucide-react";
-import { auth, firebaseReady, loginWithEmail, registerWithEmail, signInWithGoogle, signOutUser } from "@/lib/firebase";
+import { auth, firebaseReady, loginWithEmail, registerWithEmail, sendPasswordReset, signInWithGoogle, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
 import DashboardSnapshot from "@/components/dashboard-snapshot";
@@ -46,7 +46,7 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState("");\n  const [notice, setNotice] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<View>("overview");
 
@@ -59,7 +59,7 @@ export default function Home() {
     });
   }, []);
 
-  function changeMode(next: AuthMode) { setMode(next); setError(""); }
+  function changeMode(next: AuthMode) { setMode(next); setError(""); setNotice(""); }
 
   async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setBusy(true);
@@ -70,7 +70,7 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
-  async function handleGoogleSignIn() {
+  async function handleForgotPassword() {\n    setError(""); setNotice("");\n    if (!email.trim()) { setError("Enter your email address first, then choose Forgot password."); return; }\n    setBusy(true);\n    try { await sendPasswordReset(email); setNotice("Password reset email sent. Check your inbox and spam folder."); }\n    catch (err) { setError(friendlyAuthError(err)); }\n    finally { setBusy(false); }\n  }\n\n  async function handleGoogleSignIn() {
     setError(""); setBusy(true);
     try { await signInWithGoogle(); }
     catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
@@ -84,7 +84,7 @@ export default function Home() {
     <main className="shell">
       <header className="topbar">
         {user && <button className="menu-trigger" type="button" aria-label="Open navigation menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={19} /></button>}
-        <a className="brand" href="#"><span className="brand-mark">U</span><span>UPI<span className="muted"> Gateway</span></span></a>
+        <a className="brand" href="#"><img className="brand-mark-image" src="/brand/sandeep-upi-logo.svg" alt="" /><span>UPI<span className="muted"> Gateway</span></span></a>
         <span className="status"><i /> {user ? "Merchant workspace" : "Developer preview"}</span>
       </header>
       {user && <>
@@ -113,10 +113,10 @@ export default function Home() {
             <h1>UPI activity,<br /><span>all in one place.</span></h1>
             <p>Manage your payment API, connect merchant providers and review transaction records.</p>
             <div className="feature-line"><Code2 size={18} /> Merchant API tools</div>
-            <div className="feature-line"><CreditCard size={18} /> Merchant provider connections</div>
+            <div className="feature-line"><CreditCard size={18} /> Merchant provider connections</div>\n            <img className="auth-brand-art" src="/brand/sandeep-upi-logo.svg" alt="Sandeep UPI Gateway logo" />
           </div>
           <div className="login-card">
-            <div className="login-icon"><KeyRound size={23} /></div>
+            <img className="login-brand-logo" src="/brand/sandeep-upi-logo.svg" alt="Sandeep UPI Gateway" />
             <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
             <p>{mode === "login" ? "Sign in to open your payment operations dashboard." : "Register to create your workspace."}</p>
             <div className="auth-tabs">
@@ -132,14 +132,14 @@ export default function Home() {
             <div className="separator"><span>OR</span></div>
             <button className="google-button" onClick={handleGoogleSignIn} disabled={!firebaseReady || busy}><span className="google-g">G</span> Continue with Google <ArrowUpRight size={16} /></button>
             {!firebaseReady && <p className="hint">Firebase configuration is missing. Add the NEXT_PUBLIC_FIREBASE values to your deployment environment.</p>}
-            {error && <p className="error" role="alert">{error}</p>}
+            {notice && <p className="auth-success" role="status">{notice}</p>}\n            {error && <p className="error" role="alert">{error}</p>}
             <div className="secure-note"><ShieldCheck size={14} /> Authentication powered by Firebase</div>
           </div>
         </section>
       ) : (
         <section className="dashboard app-dashboard">
           <aside className="app-primary-nav" aria-label="Workspace navigation">
-            <div className="app-nav-brand"><span className="app-nav-logo">U</span><span>UPI Gateway<small>MERCHANT CONSOLE</small></span></div>
+            <div className="app-nav-brand"><img className="app-nav-logo-image" src="/brand/sandeep-upi-logo.svg" alt="" /><span>UPI Gateway<small>MERCHANT CONSOLE</small></span></div>
             <div className="app-nav-label">WORKSPACE</div>
             <button type="button" className={view === "overview" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("overview")}><LayoutDashboard size={18}/> <span>Home</span></button>
             <button type="button" className={view === "payment-links" ? "app-nav-item active" : "app-nav-item"} onClick={() => navigate("payment-links")}><Link2 size={18}/> <span>Payment links</span></button>
