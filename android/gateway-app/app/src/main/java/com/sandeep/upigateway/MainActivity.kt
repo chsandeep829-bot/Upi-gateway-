@@ -88,12 +88,15 @@ class MainActivity : Activity() {
     inner class NativeAuthBridge {
         @JavascriptInterface
         fun launchGoogleSignIn() {
-            if (Uri.parse(webView.url ?: "").host != "upi-gateway.fancy-sunset-3893.workers.dev") {
-                runOnUiThread { Toast.makeText(this@MainActivity, "Sign-in is only available on the official gateway page.", Toast.LENGTH_SHORT).show() }
-                return
-            }
+            // JavaScript interfaces run on a WebView background thread. All WebView
+            // access and Android UI/auth operations must be marshalled to the UI thread.
             runOnUiThread {
                 try {
+                    val host = Uri.parse(webView.url ?: "").host
+                    if (host != "upi-gateway.fancy-sunset-3893.workers.dev") {
+                        Toast.makeText(this@MainActivity, "Sign-in is only available on the official gateway page.", Toast.LENGTH_SHORT).show()
+                        return@runOnUiThread
+                    }
                     val webClientId = getString(R.string.default_web_client_id)
                     if (webClientId.isBlank()) {
                         throw IllegalStateException("Firebase Web OAuth client ID is missing. Refresh google-services.json.")
@@ -103,15 +106,27 @@ class MainActivity : Activity() {
                         .requestIdToken(webClientId)
                         .build()
                     val client = GoogleSignIn.getClient(this@MainActivity, options)
-                    client.signOut().addOnCompleteListener {
-                        try {
-                            startActivityForResult(client.signInIntent, googleSignInRequestCode)
-                        } catch (error: Exception) {
-                            dispatchGoogleSignInError(error)
-                        }
-                    }
+                    startActivityForResult(client.signInIntent, googleSignInRequestCode)
                 } catch (error: Exception) {
                     dispatchGoogleSignInError(error)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun launchUpiPayment(uriString: String) {
+            runOnUiThread {
+                try {
+                    val uri = Uri.parse(uriString)
+                    if (!uri.scheme.equals("upi", ignoreCase = true) ||
+                        !uri.host.equals("pay", ignoreCase = true) ||
+                        uri.getQueryParameter("pa").isNullOrBlank() ||
+                        uri.getQueryParameter("am").isNullOrBlank()) {
+                        throw IllegalArgumentException("Invalid UPI payment link.")
+                    }
+                    openUpi(uri)
+                } catch (error: Exception) {
+                    Toast.makeText(this@MainActivity, error.message ?: "Could not open UPI payment.", Toast.LENGTH_LONG).show()
                 }
             }
         }
