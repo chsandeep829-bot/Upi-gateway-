@@ -1,0 +1,217 @@
+package com.sandeep.upigateway
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.Toast
+
+/** Native Android container for the existing gateway. Payment state stays server-authoritative. */
+class MainActivity : Activity() {
+    private val googleSignInRequestCode = 7401
+    private val googleWebClientId = "798171833576-2hkdta3poipiru30tso8m79iapeg4lnh.apps.googleusercontent.com"
+    private lateinit var webView: WebView
+    private lateinit var pageProgress: ProgressBar
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(246, 240, 226)
+        window.navigationBarColor = Color.rgb(246, 240, 226)
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(246, 240, 226))
+        }
+        pageProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+        }
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.rgb(246, 240, 226))
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                loadsImagesAutomatically = true
+                javaScriptCanOpenWindowsAutomatically = true
+                setSupportMultipleWindows(false)
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                cacheMode = WebSettings.LOAD_DEFAULT
+            }
+            addJavascriptInterface(NativeAuthBridge(), "AndroidAuthBridge")
+            webViewClient = GatewayWebViewClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    this@MainActivity.pageProgress.progress = newProgress
+                    this@MainActivity.pageProgress.visibility =
+                        if (newProgress >= 100) View.GONE else View.VISIBLE
+                }
+
+                override fun onReceivedTitle(view: WebView?, title: String?) {
+                    this@MainActivity.title =
+                        title?.takeIf { it.isNotBlank() } ?: "Sandeep UPI Gateway"
+                }
+            }
+        }
+
+        root.addView(pageProgress, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(3)
+        ))
+        root.addView(webView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        setContentView(root)
+
+        if (savedInstanceState != null) webView.restoreState(savedInstanceState)
+        else webView.loadUrl(GATEWAY_URL)
+    }
+
+    inner class NativeAuthBridge {
+        @JavascriptInterface
+        fun launchGoogleSignIn() {
+            if (Uri.parse(webView.url ?: "").host != "upi-gateway.fancy-sunset-3893.workers.dev") {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Sign-in is only available on the official gateway page.", Toast.LENGTH_SHORT).show() }
+                return
+            }
+            runOnUiThread {
+                val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    .requestEmail()
+                    .requestIdToken(googleWebClientId)
+                    .build()
+                val client = GoogleSignIn.getClient(this@MainActivity, options)
+                startActivityForResult(client.signInIntent, googleSignInRequestCode)
+            }
+        }
+    }
+
+    @Deprecated("Use Activity Result APIs in future updates")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != googleSignInRequestCode) return
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException::class.java)
+            val token = account.idToken ?: throw IllegalStateException("Google did not return an ID token.")
+            val safeToken = org.json.JSONObject.quote(token)
+            runOnUiThread {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent(\"native-google-id-token\", { detail: $safeToken }));", null
+                )
+            }
+        } catch (error: Exception) {
+            runOnUiThread {
+                webView.evaluateJavascript("window.dispatchEvent(new Event(\"native-google-sign-in-cancelled\"));", null)
+            }
+            Toast.makeText(this, "Google sign-in was cancelled or failed. Please try again.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private inner class GatewayWebViewClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+            handleNavigation(request.url)
+
+        @Suppress("DEPRECATION")
+        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+            handleNavigation(Uri.parse(url))
+
+        private fun handleNavigation(uri: Uri): Boolean = when (uri.scheme?.lowercase()) {
+            "http", "https", "about", "blob", "data" -> false
+            "upi" -> { openUpi(uri); true }
+            "intent" -> { openIntent(uri.toString()); true }
+            "tel", "mailto", "market" -> { openExternal(Intent(Intent.ACTION_VIEW, uri)); true }
+            else -> {
+                Toast.makeText(this@MainActivity, "This link type is not supported.", Toast.LENGTH_SHORT).show()
+                true
+            }
+        }
+    }
+
+    private fun openUpi(uri: Uri) {
+        val paymentIntent = Intent(Intent.ACTION_VIEW, uri)
+        if (packageManager.queryIntentActivities(paymentIntent, 0).isEmpty()) {
+            Toast.makeText(this, "No compatible UPI app found. Please scan the QR code instead.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            startActivity(Intent.createChooser(paymentIntent, "Choose a UPI app"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Could not open a UPI app. Please scan the QR code.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openIntent(raw: String) {
+        try {
+            val parsed = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                component = null
+                selector = null
+            }
+            try {
+                startActivity(parsed)
+            } catch (_: ActivityNotFoundException) {
+                val fallback = parsed.data
+                if (fallback != null && fallback.scheme.equals("upi", ignoreCase = true)) {
+                    openUpi(fallback)
+                } else {
+                    Toast.makeText(this, "That UPI app is unavailable. Choose another app or scan the QR code.", Toast.LENGTH_LONG).show()
+                }
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Could not open the UPI app. Please use the QR code.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun openExternal(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "No compatible app is installed.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        webView.saveState(outState)
+        super.onSaveInstanceState(outState)
+    }
+
+    @Deprecated("Deprecated for older Android versions")
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val GATEWAY_URL =
+            "https://upi-gateway.fancy-sunset-3893.workers.dev/?view=overview"
+    }
+}

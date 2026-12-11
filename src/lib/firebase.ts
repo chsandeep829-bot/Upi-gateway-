@@ -7,6 +7,8 @@ import {
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithCredential,
+  sendPasswordResetEmail,
   signOut,
   updateProfile
 } from "firebase/auth";
@@ -38,6 +40,15 @@ export async function registerWithEmail(name: string, email: string, password: s
 
 export async function loginWithEmail(email: string, password: string) {
   return (await signInWithEmailAndPassword(requireAuth(), email.trim(), password)).user;
+}
+
+export async function sendPasswordReset(email: string) {
+  await sendPasswordResetEmail(requireAuth(), email.trim());
+}
+
+export async function signInWithNativeGoogleIdToken(idToken: string) {
+  const credential = GoogleAuthProvider.credential(idToken);
+  return (await signInWithCredential(requireAuth(), credential)).user;
 }
 
 export async function signInWithGoogle() {
