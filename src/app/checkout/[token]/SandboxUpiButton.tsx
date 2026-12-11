@@ -6,13 +6,6 @@ import { QRCodeSVG } from "qrcode.react";
 type PaymentStatus = "pending" | "pending_verification" | "needs_review" | "paid" | "failed" | "expired";
 type Theme = "cricket" | "purple-bloom" | "royal-gold" | "neon-shield" | "forest" | "heritage" | "cosmic" | "black-gold" | "aurora" | "festive";
 
-const UPI_APPS = [
-  { label: "Google Pay", short: "G", packageName: "com.google.android.apps.nbu.paisa.user" },
-  { label: "PhonePe", short: "P", packageName: "com.phonepe.app" },
-  { label: "Paytm", short: "pay", packageName: "net.one97.paytm" },
-  { label: "BHIM", short: "B", packageName: "in.org.npci.upiapp" }
-];
-
 const THEME_COPY: Record<Theme, { name: string; eyebrow: string; mark: string }> = {
   cricket: { name: "Stadium Cricket", eyebrow: "MATCH DAY CHECKOUT", mark: "🏏" },
   "purple-bloom": { name: "Purple Bloom", eyebrow: "A BEAUTIFUL WAY TO PAY", mark: "✿" },
@@ -132,19 +125,6 @@ export default function SandboxUpiButton({
       <div className="pc-detail"><span>UPI ID</span><strong>{upiId}</strong><button type="button" onClick={() => void copy("UPI ID", upiId)} aria-label="Copy UPI ID">Copy</button></div>
       <div className="pc-detail"><span>Order ID</span><strong>{orderRef}</strong><button type="button" onClick={() => void copy("Order ID", orderRef)} aria-label="Copy order ID">Copy</button></div>
       <div className="pc-detail"><span>Expires (IST)</span><strong>{expires}</strong></div>
-    </section>
-  );
-
-  const appGrid = (mode: "tiles" | "pills" | "compact" = "tiles") => (
-    isMobile === false ? null : <section className={`pc-apps pc-apps-${mode}`} aria-label="Choose a UPI app">
-      <div className="pc-section-label">CHOOSE YOUR UPI APP</div>
-      <div className="pc-app-list">
-        {UPI_APPS.map(app => (
-          <button key={app.packageName} type="button" onClick={() => launchApp(app.packageName)} className="pc-app">
-            <span className="pc-app-mark">{app.short}</span><span>{app.label}</span>
-          </button>
-        ))}
-      </div>
     </section>
   );
 
@@ -317,25 +297,25 @@ export default function SandboxUpiButton({
   function renderLayout() {
     switch (theme) {
       case "cricket":
-        return <><header className="pc-hero pc-cricket-hero"><div className="pc-brand"><span>🏏</span> UPI GATEWAY <b>SECURE</b></div><div className="pc-hero-copy"><small>LIVE MATCH CHECKOUT</small><h1>Make your payment count.</h1><p>{merchantName}</p></div><div className="pc-score-strip"><span>ORDER VALUE</span><strong>₹{amount}</strong><span>INR · SECURE UPI</span></div></header><div className="pc-layout-grid">{orderCard("pc-order-score")}<div className="pc-pay-column">{qrPanel("square")}{appGrid("compact")}{payButton("Make payment")}</div></div></>;
+        return <><header className="pc-hero pc-cricket-hero"><div className="pc-brand"><span>🏏</span> UPI GATEWAY <b>SECURE</b></div><div className="pc-hero-copy"><small>LIVE MATCH CHECKOUT</small><h1>Make your payment count.</h1><p>{merchantName}</p></div><div className="pc-score-strip"><span>ORDER VALUE</span><strong>₹{amount}</strong><span>INR · SECURE UPI</span></div></header><div className="pc-layout-grid">{orderCard("pc-order-score")}<div className="pc-pay-column">{qrPanel("square")}{payButton("Make payment")}</div></div></>;
       case "purple-bloom":
-        return <><header className="pc-hero pc-purple-hero"><div className="pc-brand">✿ PURPLE BLOOM <b>SECURE CHECKOUT</b></div><div className="pc-flower">✿</div><h1>A graceful way to pay</h1><p>Complete your payment to <strong>{merchantName}</strong></p></header><div className="pc-purple-body">{qrPanel("orb")}{payButton("Make payment")}{orderCard()}{appGrid("tiles")}</div></>;
+        return <><header className="pc-hero pc-purple-hero"><div className="pc-brand">✿ PURPLE BLOOM <b>SECURE CHECKOUT</b></div><div className="pc-flower">✿</div><h1>A graceful way to pay</h1><p>Complete your payment to <strong>{merchantName}</strong></p></header><div className="pc-purple-body">{qrPanel("orb")}{payButton("Make payment")}{orderCard()}</div></>;
       case "royal-gold":
-        return <><header className="pc-hero pc-gold-hero"><div className="pc-brand">♛ THE ROYAL PAYMENT HOUSE <b>PRIVATE & SECURE</b></div><div className="pc-crown">♛</div><h1>Royal Checkout</h1><p>Presented by {merchantName}</p></header><div className="pc-gold-body">{orderCard("pc-gold-receipt")}{appGrid("pills")}{qrPanel("ticket")}{payButton("Make payment")}</div></>;
+        return <><header className="pc-hero pc-gold-hero"><div className="pc-brand">♛ THE ROYAL PAYMENT HOUSE <b>PRIVATE & SECURE</b></div><div className="pc-crown">♛</div><h1>Royal Checkout</h1><p>Presented by {merchantName}</p></header><div className="pc-gold-body">{orderCard("pc-gold-receipt")}{qrPanel("ticket")}{payButton("Make payment")}</div></>;
       case "neon-shield":
-        return <><header className="pc-hero pc-neon-hero"><div className="pc-brand">⬡ NEON SHIELD <b>ENCRYPTED SESSION</b></div><div className="pc-shield">◇<span>✓</span></div><h1>Secure payment terminal</h1><p>Protected UPI handoff for {merchantName}</p></header><div className="pc-neon-body">{qrPanel("orb")}{payButton("Make payment")}{appGrid("tiles")}{orderCard()}{details()}</div></>;
+        return <><header className="pc-hero pc-neon-hero"><div className="pc-brand">⬡ NEON SHIELD <b>ENCRYPTED SESSION</b></div><div className="pc-shield">◇<span>✓</span></div><h1>Secure payment terminal</h1><p>Protected UPI handoff for {merchantName}</p></header><div className="pc-neon-body">{qrPanel("orb")}{payButton("Make payment")}{orderCard()}{details()}</div></>;
       case "forest":
-        return <><header className="pc-hero pc-forest-hero"><div className="pc-brand">❧ FOREST PAY <b>SAFE & SIMPLE</b></div><h1>Rooted in trust.</h1><p>A simple payment to {merchantName}</p></header><div className="pc-forest-body">{orderCard("pc-wood-card")}{qrPanel("square")}{appGrid("pills")}{payButton("Make payment")}{details()}</div></>;
+        return <><header className="pc-hero pc-forest-hero"><div className="pc-brand">❧ FOREST PAY <b>SAFE & SIMPLE</b></div><h1>Rooted in trust.</h1><p>A simple payment to {merchantName}</p></header><div className="pc-forest-body">{orderCard("pc-wood-card")}{qrPanel("square")}{payButton("Make payment")}{details()}</div></>;
       case "heritage":
-        return <><header className="pc-hero pc-heritage-hero"><div className="pc-brand">✺ BHARAT · UPI GATEWAY <b>TRUSTED CHECKOUT</b></div><div className="pc-mandala">✺</div><h1>Indian Heritage</h1><p>Honouring trust with every payment</p></header><div className="pc-heritage-body">{orderCard("pc-heritage-receipt")}<div className="pc-heritage-pay">{appGrid("compact")}{qrPanel("ticket")}{payButton("Make payment")}</div></div></>;
+        return <><header className="pc-hero pc-heritage-hero"><div className="pc-brand">✺ BHARAT · UPI GATEWAY <b>TRUSTED CHECKOUT</b></div><div className="pc-mandala">✺</div><h1>Indian Heritage</h1><p>Honouring trust with every payment</p></header><div className="pc-heritage-body">{orderCard("pc-heritage-receipt")}<div className="pc-heritage-pay">{qrPanel("ticket")}{payButton("Make payment")}</div></div></>;
       case "cosmic":
-        return <><header className="pc-hero pc-cosmic-hero"><div className="pc-brand">✦ COSMIC ORBIT <b>PAYMENT PORTAL</b></div><h1>Your payment, in orbit.</h1><p>{merchantName} · UPI checkout</p><div className="pc-orbit-amount">₹{amount}</div></header><div className="pc-cosmic-body">{qrPanel("orb")}{payButton("Make payment")}{orderCard()}{appGrid("pills")}{details()}</div></>;
+        return <><header className="pc-hero pc-cosmic-hero"><div className="pc-brand">✦ COSMIC ORBIT <b>PAYMENT PORTAL</b></div><h1>Your payment, in orbit.</h1><p>{merchantName} · UPI checkout</p><div className="pc-orbit-amount">₹{amount}</div></header><div className="pc-cosmic-body">{qrPanel("orb")}{payButton("Make payment")}{orderCard()}{details()}</div></>;
       case "black-gold":
-        return <><header className="pc-hero pc-black-hero"><div className="pc-brand">♛ BLACK LABEL <b>EXCLUSIVE CHECKOUT</b></div><div className="pc-luxe-mark">✦</div><h1>Exceptional by design.</h1><p>Private payment request from {merchantName}</p></header><div className="pc-black-body">{orderCard("pc-black-ticket")}{qrPanel("ticket")}{appGrid("compact")}{payButton("Make payment")}{details()}</div></>;
+        return <><header className="pc-hero pc-black-hero"><div className="pc-brand">♛ BLACK LABEL <b>EXCLUSIVE CHECKOUT</b></div><div className="pc-luxe-mark">✦</div><h1>Exceptional by design.</h1><p>Private payment request from {merchantName}</p></header><div className="pc-black-body">{orderCard("pc-black-ticket")}{qrPanel("ticket")}{payButton("Make payment")}{details()}</div></>;
       case "aurora":
-        return <><header className="pc-hero pc-aurora-hero"><div className="pc-brand">〰 AURORA CHECKOUT <b>FAST · SIMPLE · SECURE</b></div><h1>Move money beautifully.</h1><p>Pay {merchantName} with your preferred UPI app</p></header><div className="pc-aurora-body"><div className="pc-aurora-top"><div className="pc-aurora-amount"><small>AMOUNT DUE</small><strong>₹{amount}</strong><span>INR · Order {orderRef}</span></div>{qrPanel("orb")}</div>{payButton("Make payment")}{appGrid("tiles")}{orderCard()}{details()}</div></>;
+        return <><header className="pc-hero pc-aurora-hero"><div className="pc-brand">〰 AURORA CHECKOUT <b>FAST · SIMPLE · SECURE</b></div><h1>Move money beautifully.</h1><p>Pay {merchantName} with your preferred UPI app</p></header><div className="pc-aurora-body"><div className="pc-aurora-top"><div className="pc-aurora-amount"><small>AMOUNT DUE</small><strong>₹{amount}</strong><span>INR · Order {orderRef}</span></div>{qrPanel("orb")}</div>{payButton("Make payment")}{orderCard()}{details()}</div></>;
       case "festive":
-        return <><header className="pc-hero pc-festive-hero"><div className="pc-brand">❋ FESTIVE ROYAL <b>AN EXCLUSIVE CHECKOUT</b></div><div className="pc-lotus">❋</div><h1>A special moment to pay</h1><p>Payment requested by {merchantName}</p></header><div className="pc-festive-body">{orderCard("pc-festive-receipt")}{appGrid("tiles")}{qrPanel("square")}{payButton("Make payment")}{details()}</div></>;
+        return <><header className="pc-hero pc-festive-hero"><div className="pc-brand">❋ FESTIVE ROYAL <b>AN EXCLUSIVE CHECKOUT</b></div><div className="pc-lotus">❋</div><h1>A special moment to pay</h1><p>Payment requested by {merchantName}</p></header><div className="pc-festive-body">{orderCard("pc-festive-receipt")}{qrPanel("square")}{payButton("Make payment")}{details()}</div></>;
     }
   }
 
