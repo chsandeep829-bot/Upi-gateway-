@@ -90,8 +90,13 @@ export default function Home() {
       catch (err) { setError(friendlyAuthError(err)); }
       finally { setBusy(false); }
     };
+    const handleNativeGoogleCancelled = () => setBusy(false);
     window.addEventListener("native-google-id-token", handleNativeGoogleToken);
-    return () => window.removeEventListener("native-google-id-token", handleNativeGoogleToken);
+    window.addEventListener("native-google-sign-in-cancelled", handleNativeGoogleCancelled);
+    return () => {
+      window.removeEventListener("native-google-id-token", handleNativeGoogleToken);
+      window.removeEventListener("native-google-sign-in-cancelled", handleNativeGoogleCancelled);
+    };
   }, []);
 
   async function handleGoogleSignIn() {
