@@ -1,4 +1,4 @@
-name: Build Sandeep UPI Gateway Android APK
+name: Build Sandeep UPI Gateway Android Release APK
 
 on:
   push:
@@ -14,10 +14,8 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
-    env:
-      HAS_RELEASE_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,17 +31,17 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build installable debug APK
-        run: gradle -p android/gateway-app assembleDebug
-
       - name: Configure release signing key
-        if: env.HAS_RELEASE_SIGNING == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD secret"; exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS secret"; exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD secret"; exit 1)
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/gateway-app/upload-keystore.jks
           cat > android/gateway-app/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
@@ -52,23 +50,20 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-      - name: Build signed release APK
-        if: env.HAS_RELEASE_SIGNING == 'true'
+      - name: Build signed release APK only
         run: gradle -p android/gateway-app assembleRelease
 
-      - name: Prepare release assets
+      - name: Verify signed release APK
         run: |
-          mkdir -p release-assets
-          cp android/gateway-app/app/build/outputs/apk/debug/app-debug.apk release-assets/Sandeep-UPI-Gateway-debug.apk
-          if [ -f android/gateway-app/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/gateway-app/app/build/outputs/apk/release/app-release.apk release-assets/Sandeep-UPI-Gateway-release.apk
-          fi
+          APK="android/gateway-app/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
 
-      - name: Upload APK build artifacts
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: sandeep-upi-gateway-android-apk
-          path: release-assets/*.apk
+          name: sandeep-upi-gateway-release-apk
+          path: android/gateway-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       - name: Publish GitHub prerelease
@@ -79,4 +74,4 @@ jobs:
           name: Sandeep UPI Gateway Android v1.0.${{ github.run_number }}
           prerelease: true
           generate_release_notes: true
-          files: release-assets/*.apk
+          files: android/gateway-app/app/build/outputs/apk/release/app-release.apk
