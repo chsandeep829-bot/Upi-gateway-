@@ -23,7 +23,6 @@ import android.widget.Toast
 /** Native Android container for the existing gateway. Payment state stays server-authoritative. */
 class MainActivity : Activity() {
     private val googleSignInRequestCode = 7401
-    private val googleWebClientId = "798171833576-2hkdta3poipiru30tso8m79iapeg4lnh.apps.googleusercontent.com"
     private lateinit var webView: WebView
     private lateinit var pageProgress: ProgressBar
 
@@ -94,13 +93,39 @@ class MainActivity : Activity() {
                 return
             }
             runOnUiThread {
-                val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                    .requestEmail()
-                    .requestIdToken(googleWebClientId)
-                    .build()
-                val client = GoogleSignIn.getClient(this@MainActivity, options)
-                startActivityForResult(client.signInIntent, googleSignInRequestCode)
+                try {
+                    val webClientId = getString(R.string.default_web_client_id)
+                    if (webClientId.isBlank()) {
+                        throw IllegalStateException("Firebase Web OAuth client ID is missing. Refresh google-services.json.")
+                    }
+                    val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                        .requestEmail()
+                        .requestIdToken(webClientId)
+                        .build()
+                    val client = GoogleSignIn.getClient(this@MainActivity, options)
+                    client.signOut().addOnCompleteListener {
+                        try {
+                            startActivityForResult(client.signInIntent, googleSignInRequestCode)
+                        } catch (error: Exception) {
+                            dispatchGoogleSignInError(error)
+                        }
+                    }
+                } catch (error: Exception) {
+                    dispatchGoogleSignInError(error)
+                }
             }
+        }
+    }
+
+    private fun dispatchGoogleSignInError(error: Exception) {
+        val message = error.message ?: error.javaClass.simpleName
+        val safeMessage = org.json.JSONObject.quote(message)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent(\"native-google-sign-in-error\", { detail: $safeMessage }));",
+                null
+            )
+            Toast.makeText(this, "Google sign-in could not start: $message", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -119,10 +144,16 @@ class MainActivity : Activity() {
                 )
             }
         } catch (error: Exception) {
+            val statusCode = (error as? ApiException)?.statusCode
+            val detail = if (statusCode != null) "Google sign-in failed (status $statusCode)." else (error.message ?: "Google sign-in failed.")
+            val safeDetail = org.json.JSONObject.quote(detail)
             runOnUiThread {
-                webView.evaluateJavascript("window.dispatchEvent(new Event(\"native-google-sign-in-cancelled\"));", null)
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent(\"native-google-sign-in-error\", { detail: $safeDetail }));",
+                    null
+                )
             }
-            Toast.makeText(this, "Google sign-in was cancelled or failed. Please try again.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, detail, Toast.LENGTH_LONG).show()
         }
     }
 
