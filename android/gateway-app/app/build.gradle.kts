@@ -33,7 +33,7 @@ android {
                 propsFile.inputStream().use { stream -> props.load(stream) }
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
-                storeFile = props.getProperty("storeFile")?.let { path -> file(path) }
+                storeFile = props.getProperty("storeFile")?.let { path -> rootProject.file(path) }
                 storePassword = props.getProperty("storePassword")
             }
         }
