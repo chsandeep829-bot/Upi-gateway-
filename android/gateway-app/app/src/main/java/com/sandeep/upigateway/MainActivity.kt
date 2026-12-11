@@ -178,15 +178,16 @@ class MainActivity : Activity() {
     }
 
     private fun openUpi(uri: Uri) {
-        val paymentIntent = Intent(Intent.ACTION_VIEW, uri)
-        if (packageManager.queryIntentActivities(paymentIntent, 0).isEmpty()) {
-            Toast.makeText(this, "No compatible UPI app found. Please scan the QR code instead.", Toast.LENGTH_LONG).show()
-            return
+        // Do not pre-query installed apps: Android package-visibility filtering can
+        // return an empty list even when UPI apps are installed. Let Android's
+        // resolver/chooser discover and launch compatible handlers directly.
+        val paymentIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
         }
         try {
             startActivity(Intent.createChooser(paymentIntent, "Choose a UPI app"))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Could not open a UPI app. Please scan the QR code.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "No app can handle this UPI payment link. Please scan the QR code.", Toast.LENGTH_LONG).show()
         }
     }
 
