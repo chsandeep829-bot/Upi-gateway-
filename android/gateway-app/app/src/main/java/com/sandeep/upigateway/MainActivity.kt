@@ -12,12 +12,19 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.tasks.Task
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 
 /** Native Android container for the existing gateway. Payment state stays server-authoritative. */
 class MainActivity : Activity() {
+    private val googleSignInRequestCode = 7401
+    private val googleWebClientId = "798171833576-2hkdta3poipiru30tso8m79iapeg4lnh.apps.googleusercontent.com"
     private lateinit var webView: WebView
     private lateinit var pageProgress: ProgressBar
 
@@ -52,6 +59,7 @@ class MainActivity : Activity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
+            addJavascriptInterface(NativeAuthBridge(), "AndroidAuthBridge")
             webViewClient = GatewayWebViewClient()
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -77,6 +85,39 @@ class MainActivity : Activity() {
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState)
         else webView.loadUrl(GATEWAY_URL)
+    }
+
+    inner class NativeAuthBridge {
+        @JavascriptInterface
+        fun launchGoogleSignIn() {
+            runOnUiThread {
+                val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    .requestEmail()
+                    .requestIdToken(googleWebClientId)
+                    .build()
+                val client = GoogleSignIn.getClient(this@MainActivity, options)
+                startActivityForResult(client.signInIntent, googleSignInRequestCode)
+            }
+        }
+    }
+
+    @Deprecated("Use Activity Result APIs in future updates")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != googleSignInRequestCode) return
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException::class.java)
+            val token = account.idToken ?: throw IllegalStateException("Google did not return an ID token.")
+            val safeToken = org.json.JSONObject.quote(token)
+            runOnUiThread {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent(\"native-google-id-token\", { detail: $safeToken }));", null
+                )
+            }
+        } catch (error: Exception) {
+            Toast.makeText(this, "Google sign-in failed. Please try again.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private inner class GatewayWebViewClient : WebViewClient() {
