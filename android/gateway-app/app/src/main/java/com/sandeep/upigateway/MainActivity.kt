@@ -116,7 +116,10 @@ class MainActivity : Activity() {
                 )
             }
         } catch (error: Exception) {
-            Toast.makeText(this, "Google sign-in failed. Please try again.", Toast.LENGTH_LONG).show()
+            runOnUiThread {
+                webView.evaluateJavascript("window.dispatchEvent(new Event(\"native-google-sign-in-cancelled\"));", null)
+            }
+            Toast.makeText(this, "Google sign-in was cancelled or failed. Please try again.", Toast.LENGTH_LONG).show()
         }
     }
 
