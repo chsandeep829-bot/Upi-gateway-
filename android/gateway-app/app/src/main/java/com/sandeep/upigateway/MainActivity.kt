@@ -117,12 +117,18 @@ class MainActivity : Activity() {
         fun launchUpiPayment(uriString: String) {
             runOnUiThread {
                 try {
-                    val uri = Uri.parse(uriString)
+                    val uri = Uri.parse(uriString.trim())
+                    // UPI clients differ in how they represent the authority/path
+                    // (for example pay, pay/, or an empty authority). Validate the
+                    // payment payload, not the optional URI host field.
+                    val payee = uri.getQueryParameter("pa")?.trim()
+                    val amount = uri.getQueryParameter("am")?.trim()
                     if (!uri.scheme.equals("upi", ignoreCase = true) ||
-                        !uri.host.equals("pay", ignoreCase = true) ||
-                        uri.getQueryParameter("pa").isNullOrBlank() ||
-                        uri.getQueryParameter("am").isNullOrBlank()) {
-                        throw IllegalArgumentException("Invalid UPI payment link.")
+                        payee.isNullOrBlank() ||
+                        amount.isNullOrBlank() ||
+                        amount.toBigDecimalOrNull() == null ||
+                        amount.toBigDecimal() <= java.math.BigDecimal.ZERO) {
+                        throw IllegalArgumentException("Invalid UPI payment link: missing or invalid payee/amount.")
                     }
                     openUpi(uri)
                 } catch (error: Exception) {
