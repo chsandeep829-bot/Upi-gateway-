@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "798171833576",
+    "firebase_url": "https://studio-3607214974-ad41a-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "studio-3607214974-ad41a",
+    "storage_bucket": "studio-3607214974.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:798171833576:android:480f1a701ef6fa484d155d",
+        "android_client_info": {
+          "package_name": "com.sandeep.upigateway"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "798171833576-2hkdta3poipiru30tso8m79iapeg4lnh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDbv9ZPzDzkwKUEP7v_Cm3FzqzsrR69ZbE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "798171833576-2hkdta3poipiru30tso8m79iapeg4lnh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
