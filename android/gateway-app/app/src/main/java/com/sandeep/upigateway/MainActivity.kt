@@ -114,23 +114,36 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun launchUpiPayment(uriString: String) {
+        fun launchUpiPayment(uriString: String, payeeAddress: String, amountValue: String) {
             runOnUiThread {
                 try {
-                    val uri = Uri.parse(uriString.trim())
-                    // UPI clients differ in how they represent the authority/path
-                    // (for example pay, pay/, or an empty authority). Validate the
-                    // payment payload, not the optional URI host field.
-                    val payee = uri.getQueryParameter("pa")?.trim()
-                    val amount = uri.getQueryParameter("am")?.trim()
-                    if (!uri.scheme.equals("upi", ignoreCase = true) ||
-                        payee.isNullOrBlank() ||
-                        amount.isNullOrBlank() ||
-                        amount.toBigDecimalOrNull() == null ||
-                        amount.toBigDecimal() <= java.math.BigDecimal.ZERO) {
-                        throw IllegalArgumentException("Invalid UPI payment link: missing or invalid payee/amount.")
+                    val incoming = Uri.parse(uriString.trim())
+                    if (!incoming.scheme.equals("upi", ignoreCase = true)) {
+                        throw IllegalArgumentException("Unsupported payment URI scheme.")
                     }
-                    openUpi(uri)
+
+                    // Pass the trusted checkout fields separately from JavaScript.
+                    // Some WebView/URI parsers can lose or mis-decode query values;
+                    // rebuild pa/am from the exact checkout values before handoff.
+                    val payee = payeeAddress.trim()
+                    val amount = amountValue.trim().toBigDecimalOrNull()
+                        ?: throw IllegalArgumentException("Checkout amount is invalid.")
+                    if (!payee.matches(Regex("^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$")) ||
+                        amount <= java.math.BigDecimal.ZERO) {
+                        throw IllegalArgumentException("Checkout payee or amount is invalid.")
+                    }
+
+                    val builder = Uri.Builder().scheme("upi").authority("pay")
+                    incoming.queryParameterNames.forEach { key ->
+                        if (!key.equals("pa", ignoreCase = true) && !key.equals("am", ignoreCase = true)) {
+                            incoming.getQueryParameters(key).forEach { value ->
+                                builder.appendQueryParameter(key, value)
+                            }
+                        }
+                    }
+                    builder.appendQueryParameter("pa", payee)
+                    builder.appendQueryParameter("am", amount.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString())
+                    openUpi(builder.build())
                 } catch (error: Exception) {
                     Toast.makeText(this@MainActivity, error.message ?: "Could not open UPI payment.", Toast.LENGTH_LONG).show()
                 }
