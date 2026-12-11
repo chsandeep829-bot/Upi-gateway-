@@ -16,7 +16,6 @@ import android.webkit.JavascriptInterface
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
-import com.google.android.gms.tasks.Task
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
@@ -90,6 +89,10 @@ class MainActivity : Activity() {
     inner class NativeAuthBridge {
         @JavascriptInterface
         fun launchGoogleSignIn() {
+            if (Uri.parse(webView.url ?: "").host != "upi-gateway.fancy-sunset-3893.workers.dev") {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Sign-in is only available on the official gateway page.", Toast.LENGTH_SHORT).show() }
+                return
+            }
             runOnUiThread {
                 val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
                     .requestEmail()
