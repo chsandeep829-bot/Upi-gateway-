@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { Activity, ArrowUpRight, CheckCircle2, Code2, CreditCard, KeyRound, LayoutDashboard, Link2, LogOut, Menu, Palette, ShieldCheck, X, ClipboardCheck, Landmark, Sparkles } from "lucide-react";
-import { auth, firebaseReady, loginWithEmail, registerWithEmail, sendPasswordReset, signInWithGoogle, signOutUser } from "@/lib/firebase";
+import { auth, firebaseReady, loginWithEmail, registerWithEmail, sendPasswordReset, signInWithGoogle, signInWithNativeGoogleIdToken, signOutUser } from "@/lib/firebase";
 import MerchantTools from "@/components/merchant-tools";
 import PaymentLinks from "@/components/payment-links";
 import DashboardSnapshot from "@/components/dashboard-snapshot";
@@ -18,6 +18,7 @@ import BankAccountTab from "@/components/bank-account-tab";
 import WorkspaceUpgrades from "@/components/workspace-upgrades";
 
 type AuthMode = "login" | "register";
+declare global { interface Window { AndroidAuthBridge?: { launchGoogleSignIn: () => void } } }
 type View = "overview" | "admin" | "premium" | "api-docs" | "payment-links" | "connect-merchant" | "checkout-designs" | "payment-verification" | "webhooks" | "bank-account" | "workspace-tools";
 
 function friendlyAuthError(error: unknown) {
@@ -80,8 +81,28 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    const handleNativeGoogleToken = async (event: Event) => {
+      const idToken = (event as CustomEvent<string>).detail;
+      if (!idToken) return;
+      setError(""); setBusy(true);
+      try { await signInWithNativeGoogleIdToken(idToken); }
+      catch (err) { setError(friendlyAuthError(err)); }
+      finally { setBusy(false); }
+    };
+    window.addEventListener("native-google-id-token", handleNativeGoogleToken);
+    return () => window.removeEventListener("native-google-id-token", handleNativeGoogleToken);
+  }, []);
+
   async function handleGoogleSignIn() {
-    setError(""); setBusy(true);
+    setError("");
+    if (window.AndroidAuthBridge?.launchGoogleSignIn) {
+      setBusy(true);
+      try { window.AndroidAuthBridge.launchGoogleSignIn(); }
+      catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
+      return;
+    }
+    setBusy(true);
     try { await signInWithGoogle(); }
     catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
   }
