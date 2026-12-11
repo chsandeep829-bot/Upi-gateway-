@@ -91,11 +91,18 @@ export default function Home() {
       finally { setBusy(false); }
     };
     const handleNativeGoogleCancelled = () => setBusy(false);
+    const handleNativeGoogleError = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      setError(detail || "Google sign-in could not start. Check the Android OAuth configuration.");
+      setBusy(false);
+    };
     window.addEventListener("native-google-id-token", handleNativeGoogleToken);
     window.addEventListener("native-google-sign-in-cancelled", handleNativeGoogleCancelled);
+    window.addEventListener("native-google-sign-in-error", handleNativeGoogleError);
     return () => {
       window.removeEventListener("native-google-id-token", handleNativeGoogleToken);
       window.removeEventListener("native-google-sign-in-cancelled", handleNativeGoogleCancelled);
+      window.removeEventListener("native-google-sign-in-error", handleNativeGoogleError);
     };
   }, []);
 
