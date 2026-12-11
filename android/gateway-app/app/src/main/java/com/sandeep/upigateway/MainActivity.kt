@@ -19,7 +19,7 @@ import android.widget.Toast
 /** Native Android container for the existing gateway. Payment state stays server-authoritative. */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
+    private lateinit var pageProgress: ProgressBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(246, 240, 226))
         }
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        pageProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
         }
@@ -55,9 +55,11 @@ class MainActivity : Activity() {
             webViewClient = GatewayWebViewClient()
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    progress.progress = newProgress
-                    progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+                    this@MainActivity.pageProgress.progress = newProgress
+                    this@MainActivity.pageProgress.visibility =
+                        if (newProgress >= 100) View.GONE else View.VISIBLE
                 }
+
                 override fun onReceivedTitle(view: WebView?, title: String?) {
                     this@MainActivity.title =
                         title?.takeIf { it.isNotBlank() } ?: "Sandeep UPI Gateway"
@@ -65,7 +67,7 @@ class MainActivity : Activity() {
             }
         }
 
-        root.addView(progress, LinearLayout.LayoutParams(
+        root.addView(pageProgress, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(3)
         ))
         root.addView(webView, LinearLayout.LayoutParams(
@@ -85,24 +87,21 @@ class MainActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
             handleNavigation(Uri.parse(url))
 
-        private fun handleNavigation(uri: Uri): Boolean {
-            return when (uri.scheme?.lowercase()) {
-                "http", "https", "about", "blob", "data" -> false
-                "upi" -> { openUpi(uri); true }
-                "intent" -> { openIntent(uri.toString()); true }
-                "tel", "mailto", "market" -> { openExternal(Intent(Intent.ACTION_VIEW, uri)); true }
-                else -> {
-                    Toast.makeText(this@MainActivity, "This link type is not supported.", Toast.LENGTH_SHORT).show()
-                    true
-                }
+        private fun handleNavigation(uri: Uri): Boolean = when (uri.scheme?.lowercase()) {
+            "http", "https", "about", "blob", "data" -> false
+            "upi" -> { openUpi(uri); true }
+            "intent" -> { openIntent(uri.toString()); true }
+            "tel", "mailto", "market" -> { openExternal(Intent(Intent.ACTION_VIEW, uri)); true }
+            else -> {
+                Toast.makeText(this@MainActivity, "This link type is not supported.", Toast.LENGTH_SHORT).show()
+                true
             }
         }
     }
 
     private fun openUpi(uri: Uri) {
         val paymentIntent = Intent(Intent.ACTION_VIEW, uri)
-        val handlers = packageManager.queryIntentActivities(paymentIntent, 0)
-        if (handlers.isEmpty()) {
+        if (packageManager.queryIntentActivities(paymentIntent, 0).isEmpty()) {
             Toast.makeText(this, "No compatible UPI app found. Please scan the QR code instead.", Toast.LENGTH_LONG).show()
             return
         }
@@ -124,7 +123,7 @@ class MainActivity : Activity() {
                 startActivity(parsed)
             } catch (_: ActivityNotFoundException) {
                 val fallback = parsed.data
-                if (fallback?.scheme.equals("upi", ignoreCase = true) && fallback != null) {
+                if (fallback != null && fallback.scheme.equals("upi", ignoreCase = true)) {
                     openUpi(fallback)
                 } else {
                     Toast.makeText(this, "That UPI app is unavailable. Choose another app or scan the QR code.", Toast.LENGTH_LONG).show()
@@ -148,7 +147,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
-    @Deprecated("Deprecated in Android API; retained for older devices")
+    @Deprecated("Deprecated for older Android versions")
     override fun onBackPressed() {
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
         else super.onBackPressed()
