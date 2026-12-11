@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "798171833576-bd012etup00ve82mrmvbueu8l685aeot.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sandeep.upigateway",
+            "certificate_hash": "c2910f230858cd387dbf8b1bce04d60e13c46036"
+          }
+        },
+        {
           "client_id": "798171833576-2hkdta3poipiru30tso8m79iapeg4lnh.apps.googleusercontent.com",
           "client_type": 3
         }
