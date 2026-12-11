@@ -261,7 +261,7 @@ export default function SandboxUpiButton({
     // shouldOverrideUrlLoading on every Android/WebView version.
     const nativeBridge = (window as Window & {
       AndroidAuthBridge?: {
-        launchUpiPayment?: (uri: string) => void;
+        launchUpiPayment?: (uri: string, payeeAddress: string, amountValue: string) => void;
       };
     }).AndroidAuthBridge;
     if (nativeBridge?.launchUpiPayment) {
