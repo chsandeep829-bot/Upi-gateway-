@@ -46,7 +46,8 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");\n  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<View>("overview");
 
@@ -70,7 +71,16 @@ export default function Home() {
     finally { setBusy(false); }
   }
 
-  async function handleForgotPassword() {\n    setError(""); setNotice("");\n    if (!email.trim()) { setError("Enter your email address first, then choose Forgot password."); return; }\n    setBusy(true);\n    try { await sendPasswordReset(email); setNotice("Password reset email sent. Check your inbox and spam folder."); }\n    catch (err) { setError(friendlyAuthError(err)); }\n    finally { setBusy(false); }\n  }\n\n  async function handleGoogleSignIn() {
+  async function handleForgotPassword() {
+    setError(""); setNotice("");
+    if (!email.trim()) { setError("Enter your email address first, then choose Forgot password."); return; }
+    setBusy(true);
+    try { await sendPasswordReset(email); setNotice("Password reset email sent. Check your inbox and spam folder."); }
+    catch (err) { setError(friendlyAuthError(err)); }
+    finally { setBusy(false); }
+  }
+
+  async function handleGoogleSignIn() {
     setError(""); setBusy(true);
     try { await signInWithGoogle(); }
     catch (err) { setError(friendlyAuthError(err)); setBusy(false); }
@@ -113,7 +123,8 @@ export default function Home() {
             <h1>UPI activity,<br /><span>all in one place.</span></h1>
             <p>Manage your payment API, connect merchant providers and review transaction records.</p>
             <div className="feature-line"><Code2 size={18} /> Merchant API tools</div>
-            <div className="feature-line"><CreditCard size={18} /> Merchant provider connections</div>\n            <img className="auth-brand-art" src="/brand/sandeep-upi-logo.svg" alt="Sandeep UPI Gateway logo" />
+            <div className="feature-line"><CreditCard size={18} /> Merchant provider connections</div>
+            <img className="auth-brand-art" src="/brand/sandeep-upi-logo.svg" alt="Sandeep UPI Gateway logo" />
           </div>
           <div className="login-card">
             <img className="login-brand-logo" src="/brand/sandeep-upi-logo.svg" alt="Sandeep UPI Gateway" />
@@ -132,7 +143,8 @@ export default function Home() {
             <div className="separator"><span>OR</span></div>
             <button className="google-button" onClick={handleGoogleSignIn} disabled={!firebaseReady || busy}><span className="google-g">G</span> Continue with Google <ArrowUpRight size={16} /></button>
             {!firebaseReady && <p className="hint">Firebase configuration is missing. Add the NEXT_PUBLIC_FIREBASE values to your deployment environment.</p>}
-            {notice && <p className="auth-success" role="status">{notice}</p>}\n            {error && <p className="error" role="alert">{error}</p>}
+            {notice && <p className="auth-success" role="status">{notice}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="secure-note"><ShieldCheck size={14} /> Authentication powered by Firebase</div>
           </div>
         </section>
