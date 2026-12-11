@@ -1,22 +1,27 @@
 # Sandeep UPI Gateway Android app
 
-This is a native Android application shell using Android WebView to display the existing production gateway inside the app:
+The Android application hosts the existing production gateway inside a native Android Activity using WebView. Normal dashboard navigation does not launch Chrome.
 
+Production site:
 `https://upi-gateway.fancy-sunset-3893.workers.dev/?view=overview`
 
-The app no longer launches the dashboard in a Chrome Custom Tab. Navigation, page rendering, JavaScript, local storage and the existing website UI run inside the Android app. The web application remains the source of truth for account data, API requests and payment status.
+## Android features
 
-## Native UPI app handoff
+- Existing website pages render inside the app.
+- JavaScript, DOM storage, cookies, page loading progress and Android back navigation are enabled.
+- Native Android routing handles `upi://pay` and `intent://` checkout links and launches an installed UPI app through Android.
+- If no compatible UPI app is installed, the app explains that the customer can use the checkout QR instead.
+- Custom gold-and-navy launcher logo with adaptive and legacy Android icon resources.
 
-The Android layer intercepts the existing checkout's `upi://pay` links and `intent://pay` app-specific links, then asks Android to open an installed UPI app. It also provides a chooser fallback when a selected app is not installed. This is only an app handoff: returning from Google Pay, PhonePe, Paytm or BHIM does not confirm payment.
+## Payment and authentication boundaries
 
-The existing checkout code and payment verification/matching, webhooks, payment statuses and payment database are not changed by this Android project.
+The website remains the source of truth for authentication, APIs, checkout, payment matching, verification, webhooks, payment status and payment database logic. This Android work does not modify those payment internals.
 
-## Authentication note
+Opening a UPI app is only a handoff. The app never marks an order paid based on a return intent, screenshot, QR scan or user statement.
 
-The website currently uses Firebase web Google sign-in popups. Google sign-in is restricted inside embedded WebViews by Google's OAuth security rules. The app shell does not bypass those rules. If Google sign-in is needed inside this native app, the next step is a proper Android Firebase Authentication integration (native Google credential flow), not weakening WebView security or scraping browser sessions. Existing website login flows should be tested on-device before production rollout.
+The web project uses Firebase web Google sign-in. Google may block OAuth sign-in inside embedded WebViews. If Google sign-in fails on a device, the correct long-term fix is to add the matching Firebase Android app and use Firebase Android Authentication; do not weaken Google's embedded-browser protections.
 
-## Build locally
+## Build
 
 Requirements: JDK 17, Android SDK 35 and Gradle 8.9.
 
@@ -25,16 +30,15 @@ gradle -p android/gateway-app assembleDebug
 ```
 
 APK output:
-
 `android/gateway-app/app/build/outputs/apk/debug/app-debug.apk`
 
 ## GitHub Actions signing
 
-The workflow always builds an installable debug APK. For a signed release APK, add these repository Actions secrets:
+The workflow always builds an installable debug APK. A signed release APK additionally requires these repository Actions secrets:
 
-- `ANDROID_KEYSTORE_BASE64`: base64-encoded upload keystore
+- `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Keep the keystore and passwords private; do not commit them.
+Keep the keystore and passwords private; never commit them.
