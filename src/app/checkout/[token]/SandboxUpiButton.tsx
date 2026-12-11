@@ -266,7 +266,12 @@ export default function SandboxUpiButton({
     }).AndroidAuthBridge;
     if (nativeBridge?.launchUpiPayment) {
       try {
-        nativeBridge.launchUpiPayment(upiUri);
+        const numericAmount = Number(amount.replace(/,/g, ""));
+        if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !upiId.trim()) {
+          setGooglePayMessage("The checkout is missing a valid UPI ID or amount. Please ask the merchant to recreate the payment link.");
+          return;
+        }
+        nativeBridge.launchUpiPayment(upiUri, upiId.trim(), numericAmount.toFixed(2));
       } catch {
         setGooglePayMessage("Android could not open the UPI app chooser. Please scan the QR code.");
       }
