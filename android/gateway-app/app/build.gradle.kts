@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -27,12 +29,11 @@ android {
         create("release") {
             val propsFile = rootProject.file("key.properties")
             if (propsFile.exists()) {
-                val props = java.util.Properties().apply {
-                    propsFile.inputStream().use { load(it) }
-                }
+                val props = Properties()
+                propsFile.inputStream().use { stream -> props.load(stream) }
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
-                storeFile = props.getProperty("storeFile")?.let { file(it) }
+                storeFile = props.getProperty("storeFile")?.let { path -> file(path) }
                 storePassword = props.getProperty("storePassword")
             }
         }
