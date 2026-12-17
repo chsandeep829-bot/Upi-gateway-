@@ -29,6 +29,16 @@ class NotificationCaptureService : NotificationListenerService() {
 
         val safeTitle = PrivacyRedactor.redact(title).take(180)
         val safePreview = PrivacyRedactor.redact(preview).take(1200)
+        val orderRef = Regex("""(?i)\b(?:ORDER\s*)?(MBG[-_][A-Z0-9-]{6,})\b""")
+            .find("$title\n$preview")?.groupValues?.get(1).orEmpty()
+        LocalEventStore.append(applicationContext, JSONObject()
+            .put("time", java.time.Instant.ofEpochMilli(sbn.postTime).toString())
+            .put("stage", "captured")
+            .put("app", packageName)
+            .put("title", safeTitle)
+            .put("order_ref", orderRef.ifBlank { "[not found in notification]" })
+            .put("detail", if (orderRef.isBlank()) "No MBG order reference found in notification fields" else "Order reference extracted")
+        )
         val source = if (packageName == "com.google.android.apps.nbu.paisa.user") "google_pay" else "bank_sms"
         val event = JSONObject()
             .put("source", source)
