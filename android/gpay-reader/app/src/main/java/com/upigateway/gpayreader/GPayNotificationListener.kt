@@ -72,7 +72,7 @@ class GPayNotificationListener : NotificationListenerService() {
         }
         val combinedText = "$title\n$message"
         val orderRef = Regex(
-            """(?:^|[^A-Z0-9])(?:ORDER\\s*)?(MBG[-_\\s]*(?!SUPPORT\\b)[A-Z0-9]{6,})\\b""",
+            """(?:^|[^A-Z0-9])(?:ORDER\s*)?(MBG[-_\s]*(?!SUPPORT\b)[A-Z0-9]{6,})\b""",
             RegexOption.IGNORE_CASE
         ).find(combinedText)?.groupValues?.get(1).orEmpty()
         val hasInrAmount = Regex("(₹|INR\\s*|Rs\\.?\\s*)[\\d,]+(?:\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
