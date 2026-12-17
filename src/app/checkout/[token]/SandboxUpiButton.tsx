@@ -80,14 +80,8 @@ export default function SandboxUpiButton({
     return () => window.clearInterval(timer);
   }, [statusUrl]);
 
-  useEffect(() => {
-    if (status !== "paid") return;
-    // After a regular payment link is verified, return the customer to the
-    // UPI Gateway home/Overview page. Premium orders retain their plans flow.
-    const destination = isPremium ? "/?view=premium" : "/?view=overview";
-    const timer = window.setTimeout(() => window.location.assign(destination), 3000);
-    return () => window.clearTimeout(timer);
-  }, [isPremium, status]);
+  // Keep customers on the public checkout receipt after a confirmed payment.
+  // Redirecting to the merchant console would incorrectly require customer login.
 
   function launchUpiIntent(intentUrl: string) {
     // Launching a UPI app is only a handoff. The existing server-side status
@@ -379,7 +373,7 @@ export default function SandboxUpiButton({
         ) : renderLayout()}
         {status === "pending" && /^\d{4}$/.test(googlePayMcc) && googlePayWebButton}
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
-        {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
+        {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button></div> }
         {statusPanel()}
         {status !== "paid" && (
           <section className="pc-payment-support" aria-labelledby="pc-payment-support-title">
