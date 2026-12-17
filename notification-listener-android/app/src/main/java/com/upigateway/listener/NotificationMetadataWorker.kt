@@ -13,6 +13,7 @@ class NotificationMetadataWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val raw = inputData.getString("event_json") ?: return Result.failure()
+        val event = try { org.json.JSONObject(raw) } catch (_: Exception) { return Result.failure() }
         val token = SecureSettings.get(applicationContext, "gateway_device_token") ?: return Result.failure()
         val base = BuildConfig.API_BASE_URL.trimEnd('/')
         if (!base.startsWith("https://")) return Result.failure()
@@ -27,7 +28,15 @@ class NotificationMetadataWorker(
             }
             try {
                 connection.outputStream.use { it.write(raw.toByteArray(Charsets.UTF_8)) }
-                when (connection.responseCode) {
+                val status = connection.responseCode
+                LocalEventStore.append(applicationContext, org.json.JSONObject()
+                    .put("time", java.time.Instant.now().toString())
+                    .put("stage", "gateway_response")
+                    .put("app", event.optString("app"))
+                    .put("order_ref", event.optString("order_ref").ifBlank { "[not included]" })
+                    .put("detail", "Gateway HTTP $status")
+                )
+                when (status) {
                     in 200..299 -> Result.success()
                     408, 425, 429 -> Result.retry()
                     in 500..599 -> Result.retry()
@@ -38,6 +47,11 @@ class NotificationMetadataWorker(
                 }
             } finally { connection.disconnect() }
         } catch (error: Exception) {
+            LocalEventStore.append(applicationContext, org.json.JSONObject()
+                .put("time", java.time.Instant.now().toString())
+                .put("stage", "delivery_error")
+                .put("detail", (error.message ?: "Network error").take(160))
+            )
             android.util.Log.w("GatewayForwarder", "Notification delivery failed; WorkManager will retry.", error)
             Result.retry()
         }
