@@ -342,6 +342,11 @@ export default function SandboxUpiButton({
   return (
     <div className={`pc-root theme-${theme}`}>
       <style>{styles}</style>
+      <div className="pc-brandbar" aria-label="UPI Gateway secure checkout">
+        <span className="pc-brandbar-mark">U</span>
+        <span className="pc-brandbar-name">UPI <strong>GATEWAY</strong><small>SECURE CHECKOUT</small></span>
+        <span className="pc-brandbar-trust">● SECURE UPI</span>
+      </div>
       <article className={`pc-card layout-${theme}`}>
         {status === "paid" ? (
           <section className="pc-paid-confirmation" role="status" aria-live="polite">
@@ -358,6 +363,22 @@ export default function SandboxUpiButton({
         <footer className="pc-footer"><span>🔒</span><strong>Secure UPI checkout</strong><small>Do not share your PIN or OTP</small></footer>
         {isPremium && <div className="pc-return-premium"><button type="button" onClick={() => window.location.assign("/?view=premium")}>Cancel / Return to Premium</button>{status === "paid" && <small>Returning to Premium plans…</small>}</div> }
         {statusPanel()}
+        {status !== "paid" && (
+          <section className="pc-payment-support" aria-labelledby="pc-payment-support-title">
+            <div className="pc-support-icon" aria-hidden="true">?</div>
+            <div className="pc-support-copy">
+              <strong id="pc-payment-support-title">Amount debited but order not confirmed?</strong>
+              <p>Contact UPI Gateway support with this checkout's order ID and exact amount already filled in.</p>
+              <a
+                className="pc-support-button"
+                href={`mailto:ChSandeep829@gmail.com?subject=${encodeURIComponent(`Payment debited but order not confirmed — ${orderRef}`)}&body=${encodeURIComponent(`Hello UPI Gateway Support,\n\nMy amount was debited but my order is not confirmed. Please review this transaction.\n\nOrder ID: ${orderRef}\nAmount: INR ${Number(amount.replace(/,/g, "")).toFixed(2)}\nMerchant: ${merchantName}\nIssue: Amount debited, order not confirmed\n\nUPI transaction reference (if available):\nPayment date/time (IST):\n\nI have checked my UPI app/bank account.\n\nI will not share my UPI PIN or OTP.`)}`}
+              >
+                Contact payment support <span aria-hidden="true">↗</span>
+              </a>
+              <small>Never include your UPI PIN, OTP, bank password or card details.</small>
+            </div>
+          </section>
+        )}
         {safeNote}
         <div className="pc-copy-feedback" aria-live="polite">{copyText}</div>
       </article>
