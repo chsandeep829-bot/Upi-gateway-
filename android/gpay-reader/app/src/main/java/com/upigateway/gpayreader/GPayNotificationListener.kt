@@ -38,9 +38,22 @@ class GPayNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
             ?.takeIf { it.isNotBlank() }
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
-            ?.joinToString("\n") { it.toString() }.orEmpty()
-        val message = listOf(text, lines).filter { it.isNotBlank() }.distinct().joinToString("\n")
+        // Google Pay can place order references in expanded/subtitle fields rather
+        // than EXTRA_TEXT. Collect notification-visible CharSequence fields too.
+        val extraParts = mutableListOf(title, text)
+        listOf(
+            Notification.EXTRA_SUB_TEXT,
+            Notification.EXTRA_SUMMARY_TEXT,
+            Notification.EXTRA_INFO_TEXT,
+            Notification.EXTRA_TITLE_BIG
+        ).forEach { key -> extras.getCharSequence(key)?.toString()?.let(extraParts::add) }
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { extraParts.add(it.toString()) }
+        extras.keySet().forEach { key ->
+            val value = extras.get(key)
+            if (value is CharSequence) extraParts.add(value.toString())
+            if (value is Array<*>) value.filterIsInstance<CharSequence>().forEach { extraParts.add(it.toString()) }
+        }
+        val message = extraParts.filter { it.isNotBlank() }.distinct().joinToString("\n").take(8000)
         val now = Instant.now().toString()
 
         prefs.edit()
@@ -58,12 +71,16 @@ class GPayNotificationListener : NotificationListenerService() {
             return
         }
         val combinedText = "$title\n$message"
-        val hasGatewayOrder = Regex("MBG[-_\\s]*[A-Z0-9]{6,}", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
+        val orderRef = Regex(
+            """(?:^|[^A-Z0-9])(?:ORDER\\s*)?(MBG[-_\\s]*(?!SUPPORT\\b)[A-Z0-9]{6,})\\b""",
+            RegexOption.IGNORE_CASE
+        ).find(combinedText)?.groupValues?.get(1).orEmpty()
         val hasInrAmount = Regex("(₹|INR\\s*|Rs\\.?\\s*)[\\d,]+(?:\\.[0-9]{1,2})?", RegexOption.IGNORE_CASE).containsMatchIn(combinedText)
-        if (!hasGatewayOrder || !hasInrAmount) return
+        if (orderRef.isBlank() || !hasInrAmount) return
 
         val payload = JSONObject().apply {
             put("source", "upi_notification")
+            put("order_id", orderRef)
             put("package", sbn.packageName)
             put("app", sbn.packageName)
             put("title", title)
@@ -88,14 +105,18 @@ class GPayNotificationListener : NotificationListenerService() {
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val responseMessage = runCatching {
-                    JSONObject(responseText).optString("message").ifBlank {
-                        JSONObject(responseText).optString("error")
-                    }
+                    val json = JSONObject(responseText)
+                    val messageText = json.optString("message").ifBlank { json.optString("error") }
+                    val mismatch = json.optString("mismatch")
+                    val matchedRef = json.optString("matchedOrderRef")
+                    listOf(messageText, mismatch.takeIf { it.isNotBlank() }?.let { "mismatch=$it" },
+                        matchedRef.takeIf { it.isNotBlank() }?.let { "matched=$it" })
+                        .filterNotNull().filter { it.isNotBlank() }.joinToString(" | ")
                 }.getOrDefault("")
                 saveDiagnostic(
                     "last_forward_result",
-                    if (code in 200..299) "Server accepted notification (HTTP $code)"
-                    else "Server rejected notification (HTTP $code): ${responseMessage.take(180)}"
+                    if (code in 200..299) "Gateway response (HTTP $code): ${responseMessage.take(180)}"
+                    else "Gateway rejected notification (HTTP $code): ${responseMessage.take(180)}"
                 )
                 saveDiagnostic("last_forwarded_at", Instant.now().toString())
             } catch (error: Exception) {
