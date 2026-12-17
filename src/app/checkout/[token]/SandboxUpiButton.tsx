@@ -371,7 +371,7 @@ export default function SandboxUpiButton({
               <p>Contact UPI Gateway support with this checkout's order ID and exact amount already filled in.</p>
               <a
                 className="pc-support-button"
-                href={"https://wa.me/919494524588?text=" + encodeURIComponent("Hello UPI Gateway Support,\n\nMy amount was debited but my order is not confirmed. Please review this transaction.\n\nOrder ID: " + orderRef + "\nAmount: INR " + Number(amount.replace(/,/g, "").toFixed(2) + "\nMerchant: " + merchantName + "\nIssue: Amount debited, order not confirmed\n\nUPI transaction reference (if available):\nPayment date/time (IST):\n\nI have checked my UPI app/bank account.\n\nI will not share my UPI PIN or OTP." )}`}
+                href={"https://wa.me/919494524588?text=" + encodeURIComponent("Hello UPI Gateway Support,\n\nMy amount was debited but my order is not confirmed. Please review this transaction.\n\nOrder ID: " + orderRef + "\nAmount: INR " + Number(amount.replace(/,/g, "")).toFixed(2) + "\nMerchant: " + merchantName + "\nIssue: Amount debited, order not confirmed\n\nUPI transaction reference (if available):\nPayment date/time (IST):\n\nI have checked my UPI app/bank account.\n\nI will not share my UPI PIN or OTP." )}`}
               >
                 Contact payment support <span aria-hidden="true">↗</span>
               </a>
