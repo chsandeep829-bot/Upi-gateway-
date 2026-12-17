@@ -11,3 +11,12 @@ out/
 .open-next/
 .wrangler/
 cloudflare-env.d.ts
+
+# Android local build output and signing credentials
+**/build/
+**/.gradle/
+**/local.properties
+**/key.properties
+**/*.jks
+**/*.keystore
+**/google-services.json
