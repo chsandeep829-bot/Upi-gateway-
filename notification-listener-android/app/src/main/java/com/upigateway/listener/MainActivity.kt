@@ -110,6 +110,25 @@ class MainActivity : Activity() {
             actionButton("Choose apps", true) { showAppChooser() }
         }
         space(16)
+        space(14)
+        card {
+            addView(text("4 · DIAGNOSTIC LOGS", 12, true, cyan))
+            space(7)
+            addView(text("Recent notification capture and gateway delivery events. Sensitive notification text is not stored in these logs.", 12, false, muted))
+            space(10)
+            val logs = LocalEventStore.read(this@MainActivity)
+            if (logs.length() == 0) addView(text("No logs yet. Enable notification access and receive a test payment notification.", 13, false, muted))
+            else for (i in 0 until logs.length()) {
+                val item = logs.optJSONObject(i) ?: continue
+                addView(text(item.optString("stage").uppercase() + " · " + item.optString("app"), 13, true, white))
+                addView(text(item.optString("time"), 11, false, muted))
+                addView(text("Order: " + item.optString("order_ref", "Not available"), 12, false, cyan))
+                addView(text(item.optString("detail"), 12, false, muted))
+                space(8)
+            }
+            actionButton("Clear diagnostic logs", false) { LocalEventStore.clear(this@MainActivity); render() }
+        }
+        space(14)
         root.addView(text("Privacy: this app does not read your SMS inbox or forward OTPs. Notifications are redacted before upload. All received alerts remain unverified; payments are never automatically marked paid.", 12, false, muted))
     }
 
