@@ -22,7 +22,7 @@ function extractPayerName(text: string): string {
 }
 function parsePayment(text: string, structured: Record<string, unknown> = {}) {
   // MBG-SUPPORT is a shared campaign reference, never a unique payment order ID.
-  const notificationOrderRef = text.match(/\bMBG[-_\s]*(?!SUPPORT\b)[A-Z0-9]{6,}\b/i)?.[0] || "";
+  const notificationOrderRef = text.match(/(?:^|[^A-Z0-9])(?:ORDER\s*)?(MBG[-_\s]*(?!SUPPORT\b)[A-Z0-9]{6,})\b/i)?.[1] || "";
   const structuredOrderRef = safeText(structured.order_id ?? structured.order_ref, 80);
   const ref = notificationOrderRef || (/^MBG[-_\s]*SUPPORT$/i.test(structuredOrderRef) ? "" : structuredOrderRef);
   // Prefer the amount immediately following GPay's "Paid you" title.
