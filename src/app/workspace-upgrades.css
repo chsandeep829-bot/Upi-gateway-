@@ -66,3 +66,271 @@
 .workspace-upgrades.appearance-system{--wu-bg:#fff}
 @media(max-width:850px){.wu-layout{grid-template-columns:1fr}.wu-sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.wu-nav{padding:9px}.wu-nav small{display:none}.wu-content{min-height:0}}
 @media(max-width:560px){.wu-heading{align-items:flex-start;flex-direction:column}.wu-safe-label{white-space:normal}.wu-content{padding:15px}.wu-grid{grid-template-columns:1fr}.wu-form-grid{grid-template-columns:1fr}.wu-form-grid .wu-full{grid-column:auto}.wu-sidebar{grid-template-columns:1fr 1fr}.wu-nav{gap:7px}.wu-nav strong{font-size:11px}.wu-nav>svg:last-child{display:none}.wu-preference-row{align-items:flex-start;flex-direction:column}.wu-choice{max-width:100%;flex-wrap:wrap}}
+
+
+/* APP-WIDE NEON GLASS THEME — matched to the checkout's neon-shield palette */
+:root{
+  color-scheme:dark;
+  --bg:#0a0c16;
+  --panel:#171b29;
+  --line:#39445b;
+  --text:#f5f7ff;
+  --muted:#a7afc2;
+  --blue:#00eaf2;
+  --purple:#a044f2;
+  --surface-glass:rgba(23,27,41,.88);
+  --glow-blue:rgba(0,234,242,.14);
+  --glow-purple:rgba(160,68,242,.16);
+  --neon-cyan:#00eaf2;
+  --neon-violet:#a044f2;
+}
+html,body{
+  min-height:100%;
+  background:#0a0c16!important;
+  color:#f5f7ff!important;
+}
+body{
+  background:
+    radial-gradient(ellipse at 8% 4%,rgba(0,234,242,.12),transparent 34%),
+    radial-gradient(ellipse at 92% 15%,rgba(160,68,242,.14),transparent 36%),
+    radial-gradient(ellipse at 12% 88%,rgba(0,217,229,.09),transparent 32%),
+    linear-gradient(145deg,#080a13 0%,#101321 55%,#090b15 100%)!important;
+  background-attachment:fixed!important;
+  color:#f5f7ff!important;
+}
+::selection{background:#00eaf2;color:#080b16}
+.shell,.dashboard,.app-dashboard,.app-main-column,.app-main-content{color:#f5f7ff}
+.topbar{
+  background:linear-gradient(110deg,rgba(20,25,40,.96),rgba(18,21,34,.92));
+  border-bottom:1px solid #00eaf233;
+  box-shadow:0 10px 34px #0006,0 1px 0 #ffffff08;
+  backdrop-filter:blur(18px);
+}
+.brand,.brand:hover{color:#f5f7ff}
+.brand-mark{
+  background:linear-gradient(135deg,#00eaf2,#a044f2);
+  color:#080b16;
+  box-shadow:0 0 22px #00eaf244,0 0 28px #9d4edd2b,inset 0 1px #ffffff70;
+}
+.brand .muted{color:#a7afc2}
+.status,.connected{
+  background:#111827;border-color:#00dce955;color:#bceff0;
+  box-shadow:0 0 16px #00eaf20d;
+}
+.status i{background:#36e6b5;box-shadow:0 0 10px #36e6b588}
+.menu-trigger{background:#171b29;border-color:#00dce955;color:#eafcff}
+.eyebrow{color:#57e9ed}
+.intro h1,.welcome-row h1,.overview-header h1,.app-mobile-heading strong{color:#f5f7ff}
+.intro h1 span,.home-hero-copy h2 span{
+  background:linear-gradient(90deg,#00eaf2,#4d9cff 48%,#b45cff);
+  background-clip:text;-webkit-background-clip:text;color:transparent;
+}
+.intro>p,.welcome-row p,.overview-header p,.home-hero-copy p{color:#a7afc2}
+.feature-line{color:#d4dced}
+.feature-line svg{color:#54e8ee}
+.login-card,.profile-card,.metric-card,.notice,.profile-setup,.tools-panel,
+.bank-form-card,.bank-saved-card,.dashboard-snapshot,.snapshot-activity,
+.payment-not-found,.policy-page,.home-shortcut,.overview-plan-teaser{
+  color:#f5f7ff!important;
+  border:1px solid #65728b66!important;
+  background:linear-gradient(155deg,rgba(28,34,49,.96),rgba(17,21,34,.97) 72%)!important;
+  box-shadow:0 22px 65px #0007,0 0 25px #00d9e50b,inset 0 1px #ffffff0a!important;
+  backdrop-filter:blur(18px);
+}
+.login-card,.profile-setup,.tools-panel,.dashboard-snapshot,.policy-page{border-radius:22px}
+.login-card h2,.tools-heading h2,.api-doc-toolbar h2,.overview-section-title h2,
+.snapshot-heading h2,.snapshot-activity-heading strong,.policy-page h1,
+.policy-section h2,.home-section-heading h2{color:#f5f7ff}
+.login-card>p,.separator,.secure-note,.tool-help,.tool-row p,
+.notice p,.snapshot-heading p,.snapshot-activity-row small,
+.snapshot-activity-row time,.policy-intro,.policy-section p{color:#a7afc2}
+.login-icon,.card-icon,.shortcut-icon,.overview-art-icon,.bank-account-icon{
+  background:linear-gradient(135deg,#00eaf222,#a044f233)!important;
+  border:1px solid #00eaf244!important;color:#63edf0!important;
+  box-shadow:0 0 18px #00eaf214,inset 0 1px #ffffff12;
+}
+.auth-tabs{background:#0d1220;border-color:#46516a}
+.auth-tab{color:#a7afc2}
+.auth-tab.active,.tools-tabs button.active{
+  background:linear-gradient(120deg,#00dce9,#8e4bdc)!important;
+  border-color:#00eaf2!important;color:#08101b!important;
+  box-shadow:0 0 18px #00eaf229;
+}
+.field-label,.tool-form label,.bank-form-title>div{color:#d6dfef}
+.field-label input,.inline-create input,.tool-form input,.tool-form textarea,
+.field-label select,.tool-form select,.transaction-filters input,
+.transaction-filters select,.wu-form-grid input,.wu-form-grid textarea,
+.wu-field-label select,.wu-field-label textarea{
+  background:#0d1422!important;border:1px solid #59657d!important;
+  color:#f5f7ff!important;border-radius:10px;
+}
+.field-label input::placeholder,.inline-create input::placeholder,
+.tool-form input::placeholder,.transaction-filters input::placeholder{color:#8290a8}
+.field-label input:focus,.inline-create input:focus,.tool-form input:focus,
+.tool-form textarea:focus,.transaction-filters input:focus,
+.transaction-filters select:focus{
+  border-color:#00eaf2!important;box-shadow:0 0 0 3px #00eaf21c,0 0 16px #00eaf211!important;
+}
+.submit-button,.inline-create button,.tool-form button,.hero-action,
+.api-doc-copy-button,.wu-primary{
+  background:linear-gradient(105deg,#00dce9 0%,#258fe9 48%,#a044f2 100%)!important;
+  color:#fff!important;border:1px solid #00eaf2!important;
+  box-shadow:0 8px 24px #00eaf233,0 0 18px #9d4edd20!important;
+}
+.google-button,.overview-secondary,.wu-secondary{
+  background:#171d2b!important;border:1px solid #59657d!important;color:#f5f7ff!important;
+}
+.google-button:hover,.overview-secondary:hover,.wu-secondary:hover{border-color:#00eaf2!important;background:#202a3b!important}
+.secure-note{border-color:#ffffff20}
+.signout,.refresh-button{
+  border:1px solid #00dce955!important;
+  background:linear-gradient(145deg,#1b2638,#151b29)!important;
+  color:#dffcff!important;
+}
+.signout:hover,.refresh-button:hover{border-color:#00eaf2!important;box-shadow:0 0 18px #00eaf21c}
+.overview-hero,.home-hero{
+  position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid #7860a0aa!important;border-radius:26px;
+  background:
+    radial-gradient(ellipse at 82% 18%,#00eaf222,transparent 35%),
+    radial-gradient(ellipse at 10% 100%,#a044f222,transparent 42%),
+    linear-gradient(125deg,#202638 0%,#151b2b 70%,#192c39 100%)!important;
+  box-shadow:0 26px 85px #0009,0 0 34px #00d9e51a,0 0 38px #9d4edd20!important;
+}
+.overview-hero:before,.home-hero:before{
+  content:"";position:absolute;z-index:-1;inset:auto -8% -58% 34%;height:95%;
+  border-radius:50%;border:1px solid #00eaf233;
+  background:repeating-radial-gradient(ellipse at center,#00eaf20c 0 1px,transparent 2px 16px);
+  transform:rotate(-16deg);pointer-events:none;
+}
+.overview-hero:after,.home-hero:after{
+  content:"";position:absolute;z-index:-1;width:300px;height:300px;right:10%;top:-190px;
+  border-radius:50%;background:#a044f21c;filter:blur(34px);pointer-events:none;
+}
+.overview-hero-copy h2,.home-hero-copy h2{color:#fff}
+.overview-hero-copy p{color:#b9c3d6}
+.overview-chip{border:1px solid #00eaf255;background:#00eaf20d;color:#70edf0}
+.overview-art-card,.hero-phone{
+  border:1px solid #00dce977!important;
+  background:linear-gradient(155deg,#252d3d,#1b2231)!important;
+  color:#f5f7ff!important;box-shadow:0 18px 50px #0008,0 0 24px #00eaf21a!important;
+}
+.overview-art-top,.overview-art-card small{color:#a7afc2!important}
+.overview-art-top span:last-child{color:#52dfb0!important}
+.overview-art-icon{background:linear-gradient(135deg,#00eaf2,#a044f2)!important;color:#101321!important}
+.overview-art-float,.hero-float{
+  border:1px solid #00dce977!important;background:#142536ed!important;
+  color:#75e9dc!important;box-shadow:0 12px 30px #0007,0 0 18px #00eaf214!important;
+}
+.overview-section-title h2,.home-section-heading h2{color:#f5f7ff}
+.overview-text-button,.site-footer a,.policy-contact a,.policy-back{color:#64e9ed}
+.overview-plan-teaser{border-color:#00dce955!important}
+.overview-plan-teaser>div>strong{color:#f5f7ff}
+.home-shortcut{border-color:#53617a!important}
+.home-shortcut:hover,.metric-card:hover{border-color:#00eaf2!important;box-shadow:0 18px 40px #0008,0 0 24px #00eaf21a!important}
+.home-shortcut>svg{color:#61e9ed}
+.tools-panel{background:linear-gradient(155deg,#1c2231f5,#111522f8 72%)!important}
+.tools-tabs{border-color:#ffffff20}
+.tools-tabs button,.tools-tabs button:not(.active){background:#171d2b;color:#b9c3d6;border-color:#4c5a72}
+.tool-row,.asset-item,.forwarded-event,.webhook-sample,
+.snapshot-metric,.snapshot-activity-row,.tool-content .empty-state{
+  background:linear-gradient(145deg,#252d3d,#1b2231)!important;
+  border-color:#65728b88!important;color:#f5f7ff!important;
+}
+.tool-row:hover,.asset-item:hover{border-color:#00eaf2!important;background:#202a3b!important}
+.tool-row p,.tool-row small,.asset-item small,.tool-help{color:#a7afc2}
+.tool-row code,.secret-once code{color:#73edf0}
+.danger-button{background:#3b202d!important;border-color:#8d425a!important;color:#ffc1d0!important}
+.tool-error{background:#3b1e2a;color:#ffb5b5}
+.tool-notice{background:#12372f;color:#a1f2d1;border:1px solid #237b67}
+.secret-once{background:#282333;border-color:#8b65bd}
+.secret-once strong{color:#e0c5ff}
+.notice{border-color:#00dce955!important;color:#70edf0!important}
+.notice p{color:#a7afc2!important}
+.profile-card{background:linear-gradient(110deg,#1c2a3b,#171b29)!important}
+.profile-card p,.profile-card small{color:#a7afc2}
+.profile-card .connected{color:#69e0ad;border-color:#28674e;background:#0b493d55}
+.profile-setup{background:linear-gradient(145deg,#1c2231,#111522)!important}
+.profile-meta span{background:#0d1422;border-color:#46516a;color:#b9c3d6}
+.policy-page{background:linear-gradient(145deg,#1c2231,#111522)!important}
+.policy-page h1,.policy-section h2{color:#f5f7ff}
+.policy-intro,.policy-section p{color:#a7afc2}
+.policy-section{border-color:#ffffff20}
+.policy-contact{border-color:#00dce955;background:#172536;color:#bdeff0}
+.bank-form-card,.bank-saved-card{background:linear-gradient(145deg,#1c2231,#111522)!important}
+.bank-form-card .field-label input[readonly]{background:#171d2b!important;color:#9eabc0!important}
+.ifsc-lookup-result,.bank-validation-note{border-color:#00dce955;background:#142536;color:#8debed}
+.ifsc-lookup-result.success{border-color:#237b67;background:#12372f;color:#a1f2d1}
+.bank-validation-note p{color:#a7afc2}
+.bank-saved-icon{background:#12372f;color:#83e5b5}
+.bank-saved-main strong{color:#9be8bd}
+.bank-saved-main span{color:#e5eaf4}
+.bank-verified-pill{background:#12372f;color:#9be8bd}
+.app-primary-nav{
+  border-color:#7860a0aa!important;
+  background:linear-gradient(165deg,#1c2231f5,#111522f8 78%)!important;
+  box-shadow:0 20px 55px #0008,0 0 24px #00eaf20e!important;
+}
+.app-nav-brand{color:#f5f7ff}
+.app-nav-brand small{color:#55e7e9}
+.app-nav-label{color:#8493ad}
+.app-nav-item{color:#dce4f3}
+.app-nav-item svg{color:#58e8eb}
+.app-nav-item:hover{background:#00eaf20c;border-color:#00eaf244}
+.app-nav-item.active{
+  background:linear-gradient(110deg,#00dce9,#8e4bdc)!important;
+  border-color:#00eaf2!important;color:#08101b!important;
+  box-shadow:0 0 20px #00eaf22a!important;
+}
+.app-nav-item.active svg{color:#08101b}
+.app-nav-bottom{border-color:#ffffff20}
+.app-nav-secure,.app-nav-bottom>button{color:#b9c3d6}
+.app-bottom-nav{
+  border-color:#00dce977!important;
+  background:#111522f5!important;
+  box-shadow:0 12px 38px #0009,0 0 22px #00eaf21a!important;
+}
+.app-bottom-nav button{color:#b9c3d6}
+.app-bottom-nav button svg{color:#58e8eb}
+.app-bottom-nav button.active{background:linear-gradient(145deg,#00dce9,#8e4bdc)!important;color:#08101b}
+.app-bottom-nav button.active svg{color:#08101b}
+.app-avatar{border-color:#00dce977!important;background:linear-gradient(135deg,#00eaf2,#a044f2)!important;color:#08101b!important}
+.site-footer{color:#8995aa}
+.site-footer a{color:#65e8ec}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid #00eaf2!important;outline-offset:3px;
+}
+
+/* Workspace tools use the same glass panels, inputs and neon selection states */
+.workspace-upgrades{--wu-bg:#171b29;--wu-soft:#202638;--wu-line:#46516a;--wu-text:#f5f7ff;--wu-muted:#a7afc2;--wu-accent:#00eaf2;color:#f5f7ff!important}
+.wu-heading h1,.wu-panel-heading h2,.wu-intro-card h3,.wu-info-card strong,
+.wu-notice-row strong,.wu-resource strong,.wu-preference-row strong{color:#f5f7ff}
+.wu-heading p,.wu-intro-card p,.wu-info-card p,.wu-panel-heading>div>span,
+.wu-notice-row p,.wu-resource small,.wu-preference-row p,.wu-footnote{color:#a7afc2}
+.wu-eyebrow{color:#60e8ed}
+.wu-safe-label,.wu-local-tag,.wu-sidebar,.wu-content,.wu-intro-card,
+.wu-info-card,.wu-notice-row,.wu-resource,.wu-choice{
+  border-color:#46516a!important;background:linear-gradient(145deg,#202638,#171b29)!important;color:#eaf0fb!important;
+}
+.wu-nav{color:#b9c3d6}
+.wu-nav strong{color:#eaf0fb}
+.wu-nav small{color:#94a1b7}
+.wu-nav.active{background:linear-gradient(110deg,#00dce9,#8e4bdc)!important;border-color:#00eaf2!important;color:#08101b}
+.wu-nav.active strong{color:#08101b}
+.wu-icon-box,.wu-card-icon,.wu-notice-icon,.wu-resource-icon{background:#00eaf21a;color:#64e9ed;border:1px solid #00eaf244}
+.wu-note{border-color:#00dce955;background:#142536;color:#bdeff0}
+.wu-note p{color:#a7afc2}
+.wu-note strong{color:#e8faff}
+.wu-form-grid label,.wu-field-label{color:#d6dfef}
+.wu-primary{border-color:#00eaf2}
+.wu-secondary{background:#171d2b;color:#f5f7ff;border-color:#59657d}
+.wu-choice button{color:#b9c3d6}
+.wu-choice button.selected{background:linear-gradient(110deg,#00dce9,#8e4bdc);color:#08101b}
+.wu-new-pill{background:#00eaf21a;color:#72edf0}
+@media(max-width:680px){
+  .app-bottom-nav{background:#111522f5!important}
+  .app-mobile-heading strong{color:#f5f7ff}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
