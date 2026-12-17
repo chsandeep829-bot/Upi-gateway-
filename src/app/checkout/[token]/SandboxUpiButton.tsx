@@ -494,4 +494,110 @@ const styles = `
 .pc-return-premium button{color:#80602b}
 .pc-powered{color:#887d6c}
 @media(max-width:600px){.pc-root{padding:10px 8px 24px}.pc-card{border-radius:21px}.pc-hero{padding:23px 18px}}
+
+/* DARK NEON GLASS — visual theme only; checkout structure and behavior unchanged */
+.pc-root{
+  --bg:#0a0c16;--surface:#171b29;--surface2:#222838;--text:#f5f7ff;
+  --muted:#a7afc2;--accent:#00eaf2;--accent2:#a044f2;--line:#69748b66;
+  min-height:100vh;padding:22px 12px 34px;
+  background:
+    radial-gradient(ellipse at 85% 12%,#7c2ac633,transparent 34%),
+    radial-gradient(ellipse at 12% 88%,#00d9e522,transparent 32%),
+    linear-gradient(145deg,#080a13,#101321 55%,#090b15);
+  color:var(--text);
+}
+.pc-card{
+  border:1px solid #7860a0aa;border-radius:28px;
+  background:linear-gradient(155deg,#1c2231f5,#111522f8 72%);
+  box-shadow:0 26px 85px #0009,0 0 34px #00d9e51a,0 0 38px #9d4edd20;
+}
+.pc-brandbar{
+  display:flex;align-items:center;gap:10px;width:min(100%,520px);
+  padding:12px 18px;margin:0 0 10px;border:1px solid #4d627e88;
+  border-radius:16px;background:#121827d9;color:#f6f7ff;
+  box-shadow:0 0 22px #00eaf21a;
+}
+.pc-brandbar-mark{
+  display:grid;place-items:center;width:38px;height:38px;border-radius:12px;
+  background:linear-gradient(135deg,#00eaf2,#a044f2);color:#080b16;
+  font-size:22px;font-weight:950;
+}
+.pc-brandbar-name{display:flex;flex-direction:column;font-size:15px;font-weight:700;letter-spacing:.4px}
+.pc-brandbar-name strong{display:inline;color:#fff}
+.pc-brandbar-name small{margin-top:2px;color:#45d9c0;font-size:8px;letter-spacing:1.4px}
+.pc-brandbar-trust{margin-left:auto;padding:7px 10px;border:1px solid #168c7880;border-radius:99px;background:#0b493d55;color:#50d9ad;font-size:9px;font-weight:900;letter-spacing:.5px}
+.pc-hero{
+  background:
+    radial-gradient(circle at 90% 5%,#9d4edd24,transparent 35%),
+    linear-gradient(125deg,#202638,#151b2b 70%,#192c39);
+  color:#f7f8ff;border-bottom:1px solid #ffffff20;
+}
+.pc-hero:after{border-color:#00eaf244;box-shadow:0 0 0 25px #9d4edd10,0 0 0 50px #00eaf208}
+.pc-brand{color:#f5f7ff}.pc-brand b{border-color:#00eaf277;color:#7ceef0;background:#00eaf20d}
+.pc-hero h1{color:#fff}.pc-hero p,.pc-hero-copy small{color:#b9c3d6}
+.pc-score-strip{border-color:#00dce977;background:#0b1727cc;color:#fff;box-shadow:0 0 20px #00eaf21c}
+.pc-score-strip span{color:#aab8ca}.pc-score-strip strong{color:#fff}
+.pc-layout-grid{background:linear-gradient(145deg,#141a29,#101522)}
+.pc-order,.pc-qr,.pc-apps{
+  background:linear-gradient(145deg,#252d3d,#1b2231);
+  border-color:#65728b88;color:#f5f7ff;
+  box-shadow:0 10px 28px #0005,inset 0 1px #ffffff0b;
+}
+.pc-order-kicker,.pc-section-label{color:#51e7e9}
+.pc-merchant,.pc-detail strong{color:#f5f7ff}
+.pc-amount{color:#e8e8ff}
+.pc-detail{border-color:#ffffff20}
+.pc-detail span,.pc-qr small{color:#aab3c5}
+.pc-qr-frame{
+  padding:9px;border:1px solid #ffffff55;border-radius:12px;
+  background:#fff;box-shadow:0 0 0 5px #00eaf21b,0 0 28px #00eaf233;
+}
+.pc-qr-orb .pc-qr-frame{box-shadow:0 0 0 5px #9d4edd22,0 0 28px #00eaf244}
+.pc-qr-ticket .pc-qr-frame{box-shadow:7px 7px 0 #9d4edd}
+.pc-qr-download,.pc-copy-details button,.pc-status button{
+  border-color:#00dce988;background:#202a3b;color:#69e9ed;
+}
+.pc-app{background:#ffffff0b;border-color:#7a849966;color:#f6f7ff}
+.pc-app-mark{background:linear-gradient(135deg,#00eaf2,#a044f2);color:#101321}
+.pc-pay-button{
+  justify-content:center;gap:12px;min-height:58px;border:1px solid #00eaf2;
+  border-radius:14px;background:linear-gradient(105deg,#00dce9 0%,#258fe9 48%,#a044f2 100%);
+  color:#fff;box-shadow:0 0 22px #00eaf244,0 0 30px #9d4edd2b;
+}
+.pc-copy-details,.pc-google-pay-web{
+  background:#1b2231;border-color:#64718a88;color:#f5f7ff;
+}
+.pc-google-pay-web button{background:linear-gradient(100deg,#00bfc9,#8c42d8);color:#fff}
+.pc-google-pay-web small{color:#aab3c5}
+.pc-status{
+  border:1px solid #00dce955!important;border-radius:14px;
+  background:#1c2636!important;color:#f5f7ff!important;
+}
+.pc-status p{color:#c0c9d9!important}
+.pc-paid-confirmation{background:linear-gradient(145deg,#063b31,#09251f);color:#effff9}
+.pc-paid-confirmation p{color:#c2ded4}
+.pc-paid-reference{border-color:#ffffff25}.pc-paid-reference span{color:#a9c9bd}
+.pc-footer{border-top:1px solid #ffffff1c;color:#aab3c5}
+.pc-return-premium button{color:#7ceef0}
+.pc-powered{color:#8893a8}
+.pc-payment-support{
+  margin:14px 16px;padding:14px;border:1px solid #00dce955;border-radius:15px;
+  background:linear-gradient(135deg,#1c2a3b,#241d38);color:#f5f7ff;
+  box-shadow:0 0 20px #00eaf211;
+}
+.pc-support-copy p,.pc-support-copy small{color:#b6c0d1}
+.pc-support-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 15px;border:1px solid #00dce9;border-radius:10px;
+  background:linear-gradient(100deg,#00cbd7,#8944df);color:#fff;
+  font-weight:800;text-decoration:none;
+}
+.pc-safe-note{color:#aab3c5}
+.pc-copy-feedback{color:#63e9df}
+@media(max-width:600px){
+  .pc-root{padding:10px 8px 24px}
+  .pc-card{border-radius:21px}
+  .pc-hero{padding:23px 18px}
+}
+
 `;
