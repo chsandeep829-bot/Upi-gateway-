@@ -46,6 +46,7 @@ class NotificationCaptureService : NotificationListenerService() {
             .put("sender", packageName)
             .put("title", safeTitle)
             .put("message", safePreview)
+            .put("order_ref", orderRef)
             .put("received_at", java.time.Instant.ofEpochMilli(sbn.postTime).toString())
 
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
