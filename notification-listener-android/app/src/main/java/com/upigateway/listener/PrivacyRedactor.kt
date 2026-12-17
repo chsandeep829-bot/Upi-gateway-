@@ -14,7 +14,12 @@ object PrivacyRedactor {
     private val otpContext = Regex("(?i)\\b(otp|one[- ]time password|verification code|security code)\\s*[:：-]?\\s*\\d{4,8}\\b")
 
     fun redact(value: String): String {
-        var result = value
+        // Preserve merchant order references before generic long-number masking.
+        val orderRefs = mutableListOf<String>()
+        var result = Regex("""(?i)\b(?:ORDER\s*)?(MBG[-_][A-Z0-9-]{6,})\b""").replace(value) { match ->
+            orderRefs.add(match.value)
+            "ZXQORDER" + (orderRefs.lastIndex) + "QXZ"
+        }
         result = otpContext.replace(result) { match -> "${match.groupValues[1]}: [hidden]" }
         result = email.replace(result) { match -> "••••@${match.groupValues[1]}" }
         result = upiId.replace(result, "[UPI ID hidden]")
@@ -27,6 +32,7 @@ object PrivacyRedactor {
             val digits = match.value.filter(Char::isDigit)
             if (digits.length in 8..18) "[number hidden]" else match.value
         }
+        orderRefs.forEachIndexed { index, orderRef -> result = result.replace("ZXQORDER" + index + "QXZ", orderRef) }
         return result
     }
 }
