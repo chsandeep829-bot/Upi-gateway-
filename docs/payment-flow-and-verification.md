@@ -20,7 +20,7 @@
 - Payment-link creation inserts a matching `payment_orders` row in the same Turso transaction. Order ID and reference are generated server-side. Migration 0019 backfills order records for existing payment links.
 - Public checkout status is read-only and keyed by the high-entropy checkout token. Client callbacks never change payment state.
 - Merchant reconciliation is available at `GET /api/merchant/reconciliation` with Firebase bearer authentication. Optional filters: `status=pending|paid|failed`, `limit=1..100`.
-- Checkout polls `GET /api/checkout/{token}/status`; only a verified provider webhook changes an order to paid or failed.
+- Checkout polls `GET /api/checkout/{token}/status`. In the current implementation, an authenticated Android/SMS notification with one exact active order-reference and amount match can change the order to `paid`; this is notification-based acceptance, not independent bank settlement proof. The generic signed webhook intake records successful events as `needs_review` and does not itself mark an order paid.
 
 ## Signed webhook adapter contract
 Endpoint: `POST /api/webhooks/payments`
