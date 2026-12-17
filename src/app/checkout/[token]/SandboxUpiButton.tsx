@@ -339,6 +339,24 @@ export default function SandboxUpiButton({
   }
 
   const copyText = copied ? (copied === "Copy unavailable" ? copied : copied + " copied") : "";
+  const supportMessage = [
+    "Hello UPI Gateway Support,",
+    "",
+    "My amount was debited but my order is not confirmed. Please review this transaction.",
+    "",
+    "Order ID: " + orderRef,
+    "Amount: INR " + Number(amount.replace(/,/g, "")).toFixed(2),
+    "Merchant: " + merchantName,
+    "Issue: Amount debited, order not confirmed",
+    "",
+    "UPI transaction reference (if available):",
+    "Payment date/time (IST):",
+    "",
+    "I have checked my UPI app/bank account.",
+    "",
+    "I will not share my UPI PIN or OTP."
+  ].join("\\n");
+  const supportUrl = "https://wa.me/919494524588?text=" + encodeURIComponent(supportMessage);
   return (
     <div className={`pc-root theme-${theme}`}>
       <style>{styles}</style>
@@ -371,7 +389,7 @@ export default function SandboxUpiButton({
               <p>Contact UPI Gateway support with this checkout's order ID and exact amount already filled in.</p>
               <a
                 className="pc-support-button"
-                href={"https://wa.me/919494524588?text=" + encodeURIComponent("Hello UPI Gateway Support,\n\nMy amount was debited but my order is not confirmed. Please review this transaction.\n\nOrder ID: " + orderRef + "\nAmount: INR " + Number(amount.replace(/,/g, "")).toFixed(2) + "\nMerchant: " + merchantName + "\nIssue: Amount debited, order not confirmed\n\nUPI transaction reference (if available):\nPayment date/time (IST):\n\nI have checked my UPI app/bank account.\n\nI will not share my UPI PIN or OTP." )}`}
+                href={supportUrl}
               >
                 Contact payment support <span aria-hidden="true">↗</span>
               </a>
