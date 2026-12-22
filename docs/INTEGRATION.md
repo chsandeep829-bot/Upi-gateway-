@@ -1,253 +1,31 @@
-# UPI Gateway — live UPI checkout, API and webhook guide
+# UPI Gateway — checkout and payment confirmation
 
-This guide describes what is actually implemented in the current repository. The application creates merchant-owned UPI checkout links and can accept an incoming authenticated Android/SMS notification as a payment when both the exact order reference and exact INR amount match one active pending order. This is notification-based acceptance, not independent bank-settlement verification. The application is **not a bank, UPI switch, or licensed payment aggregator**. Do not describe a notification match or generic webhook event as bank-verified.
+## Current checkout behaviour
 
-## 1. Environments and base URL
+The merchant dashboard saves a merchant-owned UPI ID. Checkout creates a UPI intent/QR containing the merchant VPA, fixed INR amount and unique order reference. The customer completes the transfer in their chosen UPI app.
 
-Use your deployed HTTPS origin:
+This is a direct UPI handoff, not a bank-side collect API. Displaying the QR, opening an app, returning to the website or showing a screenshot is not proof of settlement.
 
-```bash
-export GATEWAY_URL="https://upi-gateway.fancy-sunset-3893.workers.dev"
-```
+## Payment confirmation status
 
-Keep API keys and all server credentials on a trusted backend. Never place them in browser JavaScript, Android source code, a public repository, or customer-visible pages.
+The Android notification forwarder has been removed. There is no notification-based payment acceptance or notification-derived order status.
 
-## 2. What is live today
+The generic signed webhook endpoint at POST /api/webhooks/payments is a review-only intake. It validates the configured HMAC signature and checks provider/account/order/amount fields, but it does not independently query a bank or mark an order paid.
 
-### Live UPI checkout links (dashboard)
+Automatic payment confirmation requires an authorized bank/acquirer/PSP integration for the merchant's actual payment flow:
+1. Receive the provider's authenticated callback, or query its official transaction-status endpoint.
+2. Validate the provider's signature and replay protections.
+3. Match the provider merchant account, merchant VPA, order reference, amount and INR currency.
+4. Persist the provider transaction reference idempotently.
+5. Mark the order paid only after an authoritative successful result.
+6. Deliver the merchant's outbound webhook after the verified state is committed.
 
-The merchant dashboard's Payment Links flow creates a persistent order and a checkout URL. Checkout builds a UPI intent/QR containing the merchant's saved UPI ID, fixed INR amount and unique `MBG-` order reference. The customer completes the payment in their UPI app.
+A UPI payment made directly to an arbitrary VPA cannot be verified by polling a generic bank API unless the bank/PSP has explicitly onboarded that VPA and exposes the relevant transaction feed/status API to this application.
 
-This is a **live UPI app handoff**, not a server-side collect API. The server cannot infer settlement merely because the QR was displayed, the UPI app opened, or the customer returned to the website.
+## Public API status
 
-### Android notification matching
+POST /api/v1/orders and GET /api/v1/orders?id=... are test-only. The live order API creates a UPI intent checkout handoff and returns a pending order; it does not collect or confirm funds.
 
-The Android/SMS Notification Forwarder can forward selected app notifications or SMS messages to the authenticated endpoint. The backend requires BOTH the exact order reference and exact INR amount in paise to match one active pending link belonging to that merchant. On a unique match, it changes the payment link and payment order to `paid`, records the transaction reference when present, and writes an audit event identifying `notification_exact_order_id_and_amount_match`. Duplicate transaction references, missing order IDs, amount mismatches, expired orders and ambiguous matches are rejected. This is notification-based acceptance; it is not independent bank-settlement verification. Notifications can be delayed, duplicated, edited or spoofed.
+## Secrets
 
-The native Google Pay reader source is now included in [`android/gpay-reader`](../android/gpay-reader). Open that folder in Android Studio, build the APK, install it on the merchant's Android phone, enter the device token generated in Connect Merchant, and enable its notification access. The app forwards only notifications from the official Google Pay package. The repository currently contains source code, not a prebuilt signed APK; build and sign a release before distributing it.
-
-## 3. Public API status — important
-
-`POST /api/v1/orders` and `GET /api/v1/orders?id=...` are **test-only** in this codebase. They authenticate with test keys, write `provider_code='demo'`, return `mode: "test"` and `paymentInitiated: false`, and do not create a live UPI intent or collect money.
-
-The dashboard's live UPI checkout is implemented through the authenticated merchant Payment Links route, not through the test API. Do not issue or document a "live API key" for `/api/v1/orders` until a production API-key scope, live order adapter, checkout response contract, payment-status reconciliation and tests are implemented.
-
-### Live UPI intent API
-
-**POST** `/api/v1/live/orders`
-
-Headers: `Authorization: Bearer $UPI_GATEWAY_LIVE_KEY`, `Content-Type: application/json`, and `Idempotency-Key` (8–100 safe characters).
-
-```bash
-curl -X POST "$GATEWAY_URL/api/v1/live/orders" \
-  -H "Authorization: Bearer $UPI_GATEWAY_LIVE_KEY" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: merchant-order-0001" \
-  -d '{"amountMinor":12500,"currency":"INR","description":"Order 1001","customerName":"Customer","expiresInMinutes":1440}'
-```
-
-The response includes a hosted `checkoutUrl`, unique `orderRef`, and `status: pending`. It creates a real UPI intent checkout handoff to the merchant's configured VPA. `paymentInitiated: false` means the server has created the checkout but has not initiated or verified a transfer. Customer completes payment in their UPI app.
-
-**GET** `/api/v1/live/orders?id=ORDER_ID` returns only the authenticated merchant's order status. When an incoming notification contains an exact order ID and exact amount matching one unique active pending link, the returned status is `paid` with verification method `notification_exact_order_id_and_amount_match`. This is notification-based acceptance, not independent bank verification.
-
-Use integer paise: `12500` means ₹125.00. The same idempotency key and same amount/currency return the existing checkout; different amount/currency returns HTTP 409. Live API rate limit: 60 requests per API key per UTC minute.
-
-### Test order API (development only)
-
-**POST** `/api/v1/orders`
-
-Headers:
-- `Authorization: Bearer $UPI_GATEWAY_TEST_KEY`
-- `Content-Type: application/json`
-- `Idempotency-Key: unique-order-key-0001` (8–100 safe characters)
-
-```bash
-curl -X POST "$GATEWAY_URL/api/v1/orders" \
-  -H "Authorization: Bearer $UPI_GATEWAY_TEST_KEY" \
-  -H "Content-Type: application/json" \
-  -H "Idempotency-Key: merchant-order-0001" \
-  -d '{"amountMinor":12500,"currency":"INR","description":"Development test"}'
-```
-
-`amountMinor` is integer paise; `12500` means ₹125.00. INR only. Reusing the same idempotency key and amount returns the existing order; a different amount returns HTTP 409. The response is always test-mode and is not payment evidence.
-
-**GET** `/api/v1/orders?id=ORDER_ID` retrieves only the authenticated merchant's test order.
-
-## 4. Android notification receiver
-
-**POST** `/api/macrodroid/notification`
-
-The notification receiver accepts events from the native Android reader, MacroDroid and third-party SMS-forwarding apps. Send the device token as `Authorization: Bearer <device-token>`. Supported source values include `google_pay`, `bank_sms`, `phonepe`, `paytm`, `bhim`, `upi_notification`, `other` and `test`. SMS forwarder aliases `sms`, `sms_forwarder` and `smsforwarder` are normalized to `bank_sms`.
-
-The endpoint accepts JSON or the MacroDroid text format below:
-
-```text
-source=bank_sms
-title=<notification title>
-body=<full SMS text>
-received_at=<timestamp>
-```
-
-For JSON payloads, notification text can be supplied as `message`, `notification`, `text`, `body`, `sms`, `sms_body`, `notification_body`, `message_body` or `content`. A nested `data.message`, `data.body` or `data.text` is also accepted. The receiver filters likely OTP content, stores eligible events and parses incoming credit amounts.
-
-The gateway assigns a randomized 1–10 paise adjustment and checks, inside the payment-link creation transaction, that the payable amount is not already assigned to another active pending link for that merchant. If all ten adjustment values are occupied, creation returns HTTP 409 rather than reusing an amount.
-
-An exact order-ID plus exact-amount notification match changes both `payment_links.payment_status` and `payment_orders.status` to `paid`. The receiver rejects missing/mismatched order IDs, amount mismatches, expired orders, ambiguous matches and reused transaction references. This is notification-based acceptance, not cryptographic proof from a bank; forwarded notification text can be spoofed. Premium subscription activation remains separate and is not performed by this notification route.
-
-## 5. Generic signed webhook intake
-
-Endpoint: **POST** `/api/webhooks/payments`
-
-The current route is a generic signed-event **review intake**, not a provider adapter. It verifies an HMAC-SHA256 signature and checks provider code, merchant account assignment, order reference, amount and INR currency. A `payment.succeeded` event is stored as `needs_review`; the response is HTTP 202 with `paid: false`. It does not independently query a provider or mark an order paid.
-
-### Required runtime configuration
-
-- `PAYMENT_PROVIDER_CODE`: expected provider identifier.
-- `PAYMENT_WEBHOOK_SECRET`: random shared secret used by this app's generic HMAC contract.
-
-Only configure a sender that can generate this exact signature contract. A provider with a different signing method needs a dedicated adapter based on its official documentation. Do not change a provider's signature scheme to fit this example.
-
-### Signature contract
-
-Header: `X-Payment-Signature: sha256=<64-character-hex-HMAC>`
-
-The HMAC is calculated over the exact UTF-8 raw request body using `PAYMENT_WEBHOOK_SECRET`. Do not parse and reserialize JSON before signing.
-
-### Payload shape
-
-```json
-{
-  "eventId": "evt_20261206_000001",
-  "eventType": "payment.succeeded",
-  "orderRef": "MBG-A1B2C3D4E5",
-  "amountMinor": 12500,
-  "currency": "INR",
-  "transactionId": "sender-transaction-reference",
-  "providerCode": "your_configured_sender",
-  "merchantAccountId": "merchant-account-reference"
-}
-```
-
-Allowed event types: `payment.succeeded`, `payment.failed`, `payment.pending`. Event IDs are deduplicated. Amount is paise. A 202 response means accepted into review, not paid. 401 signature invalid; 403 provider/account mismatch; 404 order not found; 409 amount/currency mismatch; 503 webhook configuration absent.
-
-**Do not fabricate production payment events or use a self-generated HMAC to mark a real order paid.** Test signatures only against a local/test environment and clearly labelled test records.
-
-### Merchant outbound webhook destination and test event
-
-Merchants can configure an HTTPS receiver and their own signing secret in **Dashboard → Webhook settings**. The secret is encrypted before storage and is not displayed again. The gateway currently provides a **Test webhook** action to check the receiver URL and signature handling.
-
-After saving and enabling the destination, select **Test webhook**. The gateway sends one signed JSON request to the saved URL:
-
-- Method: `POST`
-- Content type: `application/json`
-- `X-Webhook-Event: webhook.test`
-- `X-Webhook-Signature: sha256=<64-character lowercase hex HMAC-SHA256>`
-
-Example test body:
-
-```json
-{
-  "id": "evt_test_<random-id>",
-  "type": "webhook.test",
-  "test": true,
-  "createdAt": "2026-12-06T12:00:00.000Z",
-  "data": {
-    "message": "This is a test webhook from your UPI Gateway. No payment was made and no order status was changed.",
-    "merchantId": "your-merchant-id"
-  }
-}
-```
-
-The signature is HMAC-SHA256 of the **exact raw UTF-8 request body** using the merchant's configured signing secret. Verify it before parsing or trusting the JSON:
-
-```js
-import { createHmac, timingSafeEqual } from "node:crypto";
-
-export function verifyWebhook(rawBody, signatureHeader, secret) {
-  const supplied = (signatureHeader || "").replace(/^sha256=/, "");
-  if (!/^[a-f0-9]{64}$/.test(supplied)) return false;
-  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest();
-  const actual = Buffer.from(supplied, "hex");
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-```
-
-A successful test in the dashboard means the receiver returned an HTTP 2xx response. Non-2xx responses, redirects and timeouts are reported as delivery failures. The test event is only a connectivity/signature test: it does not create a payment, represent a real transaction, mark an order paid, or prove bank settlement. This test action does not imply that real payment lifecycle events are automatically delivered; production outbound event delivery must be implemented separately.
-
-
-## 6. Secrets and deployment configuration
-
-The repository's GitHub Actions deployment workflow reads GitHub Actions **Secrets**, deploys the Worker, then applies runtime secrets using Wrangler. Add values under GitHub → repository → Settings → Secrets and variables → Actions → New repository secret. Do not use ordinary Variables for credentials.
-
-### Required GitHub Actions secrets for current deployment
-
-| Secret name | Purpose |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | Deploy Worker and set Worker secrets |
-| `TURSO_DATABASE_URL` | Turso database URL |
-| `TURSO_AUTH_TOKEN` | Turso database access token |
-| `FIREBASE_ADMIN_PROJECT_ID` | Firebase Admin project |
-| `FIREBASE_ADMIN_CLIENT_EMAIL` | Firebase Admin service identity |
-| `FIREBASE_ADMIN_PRIVATE_KEY` | Firebase Admin private key |
-| `B2_ENDPOINT`, `B2_REGION`, `B2_BUCKET` | Backblaze B2 configuration |
-| `B2_KEY_ID`, `B2_APPLICATION_KEY` | Backblaze B2 credentials |
-| `APP_ENCRYPTION_KEY` | Exactly 64 hexadecimal characters (32 random bytes) |
-| `APP_BASE_URL` | Canonical deployed HTTPS origin |
-
-### Optional webhook secrets
-
-| Secret name | Purpose |
-|---|---|
-| `PAYMENT_WEBHOOK_SECRET` | HMAC secret for generic webhook review intake |
-| `PAYMENT_PROVIDER_CODE` | Expected sender/provider code |
-
-These two webhook values are passed to the Worker when present. They enable only the generic review intake described above, not a live provider adapter or automatic bank verification.
-
-Generate independent random values (do not reuse the encryption key):
-
-```bash
-openssl rand -hex 32
-```
-
-The current deploy workflow also sets the runtime Worker secrets from the GitHub Actions secrets listed above. Keep GitHub Actions and Cloudflare Worker secrets in sync. If deploying outside this workflow, configure the same runtime values in Cloudflare Workers → upi-gateway → Settings → Variables and Secrets. Mark credentials as encrypted secrets.
-
-### Public Firebase web configuration
-
-The `NEXT_PUBLIC_FIREBASE_*` values in `.env.example` are web client configuration, not server credentials. Configure them in the build environment used by the deployment workflow if the app build requires them. Never place Firebase Admin private key or database tokens in any `NEXT_PUBLIC_*` variable.
-
-Never commit `.env.local`, service-account JSON, database tokens, B2 keys, API keys, device tokens, webhook secrets or private keys. Rotate any credential that was exposed.
-
-## 7. Current API key behaviour
-
-The dashboard API key screen now offers separate Test and Live UPI keys. Live keys use the UPI_GATEWAY_LIVE_ prefix and are authenticated separately from test keys. The live API creates real UPI intent checkout links using the merchant's saved UPI ID; it does not collect funds through a payment aggregator or independently verify bank settlement. The secret is shown once at creation and stored only as a hash. Revoke exposed keys immediately.
-
-## 8. Current subscription entitlements
-
-- Free: 10 payment links per calendar month.
-- Starter: 25 payment links per calendar month.
-- Growth: 100 payment links per calendar month.
-- Business Premium: 500 payment links per calendar month.
-- Owner admin: 1,000,000 payment links per calendar month.
-
-Plan upgrades are software entitlements. The current release does not automatically collect subscription fees.
-
-## 9. Production go-live requirements
-
-Before presenting a public API as live payment processing, implement and test:
-1. A production API-key type and separate authentication scope.
-2. A live API order-creation route that creates the same durable UPI checkout/order records as the dashboard.
-3. Idempotency, merchant isolation, rate limits and audit events.
-4. An authenticated payment-status endpoint with explicit states such as `pending`, `notification_matched`, `needs_review` and `verified`.
-5. A provider/bank-authorised server-side status interface and provider-specific signature validation before any `verified` state.
-6. Duplicate, replay, wrong-amount, wrong-merchant, late, cancelled, refunded and delayed-event tests.
-7. A signed Android release process and documented install/update procedure.
-
-Do not claim RBI authorisation, bank verification or guaranteed settlement unless the actual legal arrangement and authoritative integration support those claims.
-
-## 10. Premium subscription checkout
-
-The Premium page now creates a subscription checkout using the same merchant UPI checkout flow. Select Starter, Growth or Business and monthly/yearly billing; the server calculates the configured plan price, creates a unique MBG order reference and hosted checkout link, and redirects the user to checkout.
-
-The selected plan remains pending until the subscription activation flow is explicitly completed. The Android notification route can mark a matching payment order paid using exact order-ID and amount matching, but it does not activate a merchant subscription.
-
-Before enabling customer purchases, confirm the merchant UPI ID and display name are configured, the notification forwarder is connected and tested, and the Premium checkout completes end-to-end in a low-value controlled test.
+Keep all provider credentials and webhook secrets server-side. Never collect or store a customer's UPI PIN, MPIN, OTP or banking password. Use only the bank/PSP's official production documentation and approved merchant integration.
